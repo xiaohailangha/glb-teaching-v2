@@ -1,4 +1,4 @@
-// American dictionary forms. Function words also have weak forms in sentences.
+// Shared British dictionary IPA. Function words also have weak sentence forms.
 final courseLexicon = <String, ({String clip, String ipa, String meaning})>{};
 
 /// Install vocabulary from the same immutable release as lesson and audio data.

@@ -24,12 +24,12 @@ const lessonWords = <LessonWord>[
   ),
   LessonWord(
     'banana',
-    '/bəˈnæn.ə/',
+    '/bəˈnɑːnə/',
     '香蕉',
     'This banana is yellow.',
     '这根香蕉是黄色的。',
-    '重音落在中间的 /næ/，开头和结尾读轻一些。',
-    ['b', 'ə', 'n', 'æ', 'n', 'ə'],
+    '重音落在中间的 /nɑː/，开头和结尾读轻一些。',
+    ['b', 'ə', 'n', 'ɑː', 'n', 'ə'],
   ),
   LessonWord(
     'cat',
@@ -42,12 +42,12 @@ const lessonWords = <LessonWord>[
   ),
   LessonWord(
     'dog',
-    '/dɔɡ/',
+    '/dɒɡ/',
     '狗',
     'The dog can run.',
     '小狗会跑。',
     '中间的元音嘴唇略圆，结尾 /ɡ/ 不要加一个“呃”。',
-    ['d', 'ɔ', 'ɡ'],
+    ['d', 'ɒ', 'ɡ'],
   ),
   LessonWord(
     'fish',
@@ -87,12 +87,12 @@ const lessonWords = <LessonWord>[
   ),
   LessonWord(
     'hello',
-    '/həˈloʊ/',
+    '/həˈləʊ/',
     '你好',
     'Hello, my friend!',
     '你好，我的朋友！',
-    '第二个音节读重一些，/oʊ/ 时嘴唇逐渐收圆。',
-    ['h', 'ə', 'l', 'oʊ'],
+    '第二个音节读重一些，/əʊ/ 时嘴唇逐渐收圆。',
+    ['h', 'ə', 'l', 'əʊ'],
   ),
   LessonWord(
     'thank',

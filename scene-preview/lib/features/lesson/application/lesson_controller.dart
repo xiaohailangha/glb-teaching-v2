@@ -813,7 +813,7 @@ class LessonController extends ChangeNotifier {
   }
 
   void playPhoneme(String symbol) {
-    if (!word.sounds.contains(symbol) || ['əl', 'oʊ'].contains(symbol)) return;
+    if (!word.sounds.contains(symbol) || ['əl', 'əʊ'].contains(symbol)) return;
     _playPronunciation('phoneme', symbol);
   }
 

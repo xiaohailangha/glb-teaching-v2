@@ -90,10 +90,11 @@ void main() {
             layout.avatar.left,
             closeTo(size.width - layout.reading.right, .001),
           );
-          if (layout.stacked)
+          if (layout.stacked) {
             expect(layout.avatar.bottom, lessThan(layout.reading.top));
-          else
+          } else {
             expect(layout.avatar.right, lessThan(layout.reading.left));
+          }
           for (final text in [
             'apple',
             'Could you tell me where the nearest railway station is?',
@@ -139,8 +140,9 @@ void main() {
             expect(rect.right, lessThanOrEqualTo(layout.reading.right + .1));
             expect(find.byType(Scrollable), findsNothing);
             expect(find.byType(Scrollbar), findsNothing);
-            if (scale == 1 && text == 'apple')
+            if (scale == 1 && text == 'apple') {
               fontSizes.add(tester.widget<Text>(word).style!.fontSize!);
+            }
           }
         }
       }
@@ -152,39 +154,54 @@ void main() {
     (tester) async {
       final c = LayoutController();
       addTearDown(c.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: IpaText(
-              '/aɪ/ /eɪ/ /oʊ/ /tʃ/',
-              controller: c,
-              style: const TextStyle(fontSize: 24),
+      for (final compact in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: IpaText(
+                '/aɪ/ /eɪ/ /əʊ/ /tʃ/',
+                controller: c,
+                compact: compact,
+                minimumTargetHeight: 44,
+                style: const TextStyle(fontSize: 24),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      for (final symbol in ['aɪ', 'eɪ', 'oʊ']) {
-        await tester.tap(find.text(symbol));
-        expect(c.sounds.last, symbol);
+        );
+        await tester.pumpAndSettle();
+        for (final symbol in ['aɪ', 'eɪ', 'əʊ']) {
+          await tester.tap(find.text(symbol));
+          expect(c.sounds.last, symbol);
+          expect(
+            tester
+                .getSize(
+                  find
+                      .ancestor(
+                        of: find.text(symbol),
+                        matching: find.byType(InkWell),
+                      )
+                      .first,
+                )
+                .height,
+            greaterThanOrEqualTo(44),
+          );
+        }
+        expect(find.text('a'), findsNothing);
+        expect(find.text('ɪ'), findsNothing);
+        expect(find.text('tʃ'), findsOneWidget);
+        expect(find.text('ʃ'), findsNothing);
+        final colors = ['aɪ', 'eɪ', 'əʊ']
+            .map(
+              (symbol) => tester.widget<Text>(find.text(symbol)).style!.color,
+            )
+            .toSet();
         expect(
-          tester
-              .getSize(
-                find
-                    .ancestor(
-                      of: find.text(symbol),
-                      matching: find.byType(InkWell),
-                    )
-                    .first,
-              )
-              .height,
-          greaterThanOrEqualTo(44),
+          colors.length,
+          greaterThan(1),
+          reason:
+              'Compact teaching IPA must retain multiple sound-unit colors.',
         );
       }
-      expect(find.text('a'), findsNothing);
-      expect(find.text('ɪ'), findsNothing);
-      expect(find.text('tʃ'), findsOneWidget);
-      expect(find.text('ʃ'), findsNothing);
     },
   );
   testWidgets(

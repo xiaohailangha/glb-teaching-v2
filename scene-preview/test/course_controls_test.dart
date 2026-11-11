@@ -13,8 +13,9 @@ import 'package:snow_speaks/features/lesson/presentation/ipa_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_navigation.dart';
 
 TeachingDirector course() => TeachingDirector.fruit(
-  (jsonDecode(File('test/fixtures/legacy-course/adult-fruit.json').readAsStringSync())
-          as Map)['stages']
+  (jsonDecode(
+        File('test/fixtures/legacy-course/adult-fruit.json').readAsStringSync(),
+      ) as Map)['stages']
       as List,
 );
 void main() {
@@ -75,20 +76,19 @@ void main() {
   test(
     'all course and explanation IPA sounds resolve to independent recordings',
     () {
-      final units = jsonDecode(
-        File('test/fixtures/legacy-course/pronunciation-units.json').readAsStringSync(),
+      final pack = jsonDecode(
+        File('test/fixtures/content/phonetic-reference.json')
+            .readAsStringSync(),
       ) as Map;
-      final rows =
-          (jsonDecode(
-                File('test/fixtures/legacy-course/adult-fruit.json')
-                    .readAsStringSync(),
-              ) as Map)['stages']
-              as List;
+      final units = pack['assets'] as Map;
+      final transcriptions = jsonDecode(
+        File('test/fixtures/content/standard-ipa.json').readAsStringSync(),
+      ) as List;
       final texts = [
         ...courseLexicon.values.map((v) => v.ipa),
         ...wordGuide.values,
         ...phoneNames.values.map((s) => '/$s/'),
-        ...rows.map((s) => s['text'].toString()),
+        ...transcriptions.cast<String>(),
       ];
       final sounds = ipaSounds.keys.toList()
         ..sort((a, b) => b.length.compareTo(a.length));
@@ -100,8 +100,8 @@ void main() {
             expect(matches, isNotEmpty, reason: body);
             final symbol = matches.first,
                 unit = units['phoneme_${ipaSounds[symbol]}'];
-            expect(unit['reference'], true);
-            expect(unit['sourceWord'], isNull);
+            expect(unit['source']['language'], 'en-gb');
+            expect(unit['source']['engine'], 'Kokoro-82M-v1.0');
             body = body.substring(symbol.length);
           }
         }

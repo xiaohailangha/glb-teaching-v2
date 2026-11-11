@@ -187,7 +187,7 @@ const Map<String, dynamic> mouthData = {
     "ɜ",
     "i / ɪ",
     "u / w",
-    "oʊ",
+    "əʊ",
     "aʊ",
     "ɔɪ",
     "aɪ",

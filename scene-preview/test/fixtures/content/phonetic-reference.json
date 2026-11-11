@@ -1,0 +1,1344 @@
+{
+  "schema": "snow-speaks.phonetic-reference/1",
+  "pronunciationStandard": "en-GB-traditional-IPA",
+  "generation": "all-new-20261111",
+  "corePhonemes": 44,
+  "symbols": {
+    "iː": "phoneme_iy",
+    "ɪ": "phoneme_ih",
+    "e": "phoneme_eh",
+    "æ": "phoneme_ae",
+    "ɜː": "phoneme_er",
+    "ə": "phoneme_schwa",
+    "ʌ": "phoneme_ah",
+    "uː": "phoneme_uu",
+    "ʊ": "phoneme_uh",
+    "ɔː": "phoneme_aw",
+    "ɒ": "phoneme_oh",
+    "ɑː": "phoneme_aa",
+    "eɪ": "phoneme_ey",
+    "aɪ": "phoneme_ay",
+    "ɔɪ": "phoneme_oy",
+    "əʊ": "phoneme_ow",
+    "aʊ": "phoneme_au",
+    "ɪə": "phoneme_ia",
+    "eə": "phoneme_ea",
+    "ʊə": "phoneme_ua",
+    "p": "phoneme_p",
+    "b": "phoneme_b",
+    "t": "phoneme_t",
+    "d": "phoneme_d",
+    "k": "phoneme_k",
+    "ɡ": "phoneme_g",
+    "f": "phoneme_f",
+    "v": "phoneme_v",
+    "θ": "phoneme_th",
+    "ð": "phoneme_dh",
+    "s": "phoneme_s",
+    "z": "phoneme_z",
+    "ʃ": "phoneme_sh",
+    "ʒ": "phoneme_zh",
+    "h": "phoneme_h",
+    "tʃ": "phoneme_ch",
+    "dʒ": "phoneme_jh",
+    "m": "phoneme_m",
+    "n": "phoneme_n",
+    "ŋ": "phoneme_ng",
+    "l": "phoneme_l",
+    "r": "phoneme_r",
+    "w": "phoneme_w",
+    "j": "phoneme_y",
+    "i": "phoneme_weakiy",
+    "u": "phoneme_weaku"
+  },
+  "assets": {
+    "phoneme_iy": {
+      "file": "phoneme_iy.wav",
+      "sha256": "e20396ce65c4370f2f8812b621094c888c7b44f1489ca88e307b0a3527a00c08",
+      "size": 28748,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.897,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "iː",
+        "modelPhonemes": "ˈiː.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ih": {
+      "file": "phoneme_ih.wav",
+      "sha256": "8a9788023cb2ca73df01e2ff2b6e4e1e5d370e6b17c6e314d7c62c1e13f1b9ba",
+      "size": 22156,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.691,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ɪ",
+        "modelPhonemes": "ˈɪ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_eh": {
+      "file": "phoneme_eh.wav",
+      "sha256": "9de73d01c354d59b5cb1c7850e70237d7e88052c7c408a5686395d1bb5aa80d5",
+      "size": 20180,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.62925,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "e",
+        "modelPhonemes": "ˈɛ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ae": {
+      "file": "phoneme_ae.wav",
+      "sha256": "ea34d8384ed4270b3690204c387d6584358b41cd527c318f02e2a160f004281e",
+      "size": 21964,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.685,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "æ",
+        "modelPhonemes": "ˈæ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_er": {
+      "file": "phoneme_er.wav",
+      "sha256": "7ef3653ebe7d4f25d3c2e0e449d287d5ee3607d292d59a5eb2cbdd38c712a8e5",
+      "size": 25592,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.798375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ɜː",
+        "modelPhonemes": "ˈɜː.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_schwa": {
+      "file": "phoneme_schwa.wav",
+      "sha256": "75e800d369d42cc91472ee326598613780d5e9f51af0da027b84e8cfa87e7536",
+      "size": 18900,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.58925,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ə",
+        "modelPhonemes": "ə.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ah": {
+      "file": "phoneme_ah.wav",
+      "sha256": "d6cf726ee69cef1c0dfcc77566e834d60ad71e5ea6120af87af316d56b38022f",
+      "size": 22612,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.70525,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ʌ",
+        "modelPhonemes": "ˈʌ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_uu": {
+      "file": "phoneme_uu.wav",
+      "sha256": "5e4e64e41f28ca82fe85dcbc6de53d633f15259c51d222918b010f557427ba53",
+      "size": 26440,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.824875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "uː",
+        "modelPhonemes": "ˈuː.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_uh": {
+      "file": "phoneme_uh.wav",
+      "sha256": "70553182108aa2820975cba3c2c462b4798d281020b5b7a7227952e0e917a449",
+      "size": 22076,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.6885,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ʊ",
+        "modelPhonemes": "ˈʊ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_aw": {
+      "file": "phoneme_aw.wav",
+      "sha256": "07f61723d768920dbffd6421e6d308917bd137d37506d9a9eb24ddd06dabe28c",
+      "size": 20792,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.648375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ɔː",
+        "modelPhonemes": "ˈɔː.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_oh": {
+      "file": "phoneme_oh.wav",
+      "sha256": "19ccd63c5609b4328a7a7f4339efce01d482c72fd9f6f7380d29625f14a3aac9",
+      "size": 23512,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.733375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ɒ",
+        "modelPhonemes": "ˈɒ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_aa": {
+      "file": "phoneme_aa.wav",
+      "sha256": "0afcb7df784a8532194e080ad7761b0e07b1a34957b892333818bb24fae1a5b3",
+      "size": 25424,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.793125,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ɑː",
+        "modelPhonemes": "ˈɑː.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ey": {
+      "file": "phoneme_ey.wav",
+      "sha256": "541b296a1a81885cc67e003c9fb096b94f3cf896848b94078914fc4ef3fce138",
+      "size": 29592,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.923375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "eɪ",
+        "modelPhonemes": "ˈeɪ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ay": {
+      "file": "phoneme_ay.wav",
+      "sha256": "32c412d7c37ce6e8c58171db1fd6b2238534b440c11fad56feee0d01a8b49a66",
+      "size": 25520,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.796125,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "aɪ",
+        "modelPhonemes": "ˈaɪ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_oy": {
+      "file": "phoneme_oy.wav",
+      "sha256": "443513f6527038cedf966dc837ad8a484ef08a3cccd3d831dd3a04b5014f2e92",
+      "size": 24168,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.753875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ɔɪ",
+        "modelPhonemes": "ˈɔɪ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ow": {
+      "file": "phoneme_ow.wav",
+      "sha256": "8779ea2502aec7bb7fe1330fc81b49fa5a87a082a4cf584728106c6f77667569",
+      "size": 24204,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.755,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "əʊ",
+        "modelPhonemes": "ˈəʊ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_au": {
+      "file": "phoneme_au.wav",
+      "sha256": "ba07ad5374808c5834b0fd668af4365e8b733f51aa7cfaf9127df1b2de79cf22",
+      "size": 24196,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.75475,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "aʊ",
+        "modelPhonemes": "ˈaʊ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ia": {
+      "file": "phoneme_ia.wav",
+      "sha256": "11e274d6f975637023d7a1f8edadbd8d542c7d0280f335318c55ed0dd8946d95",
+      "size": 29584,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.923125,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ɪə",
+        "modelPhonemes": "ˈɪə.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ea": {
+      "file": "phoneme_ea.wav",
+      "sha256": "43669d0df6b5625ccde0a7041ae6527bda3ebf886cbf9f408dee59a497b7b1ac",
+      "size": 28792,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.898375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "eə",
+        "modelPhonemes": "ˈɛə.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ua": {
+      "file": "phoneme_ua.wav",
+      "sha256": "58c48c46826cf74873baed8336c19b1908dbdbcd239f544587c8d3b168191e95",
+      "size": 22450,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.7001875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ʊə",
+        "modelPhonemes": "ˈʊə.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_p": {
+      "file": "phoneme_p.wav",
+      "sha256": "ba4d1eb810c78406f51009b7f59d6ea730b5fc62d2d6b28a8feaf6afd218fe19",
+      "size": 10504,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.326875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "p",
+        "modelPhonemes": "p.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_b": {
+      "file": "phoneme_b.wav",
+      "sha256": "52f11a67e29d8f5af6ce09e24559f1c23085b42a268f8ab24b2dbd0d324f64f7",
+      "size": 11956,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.37225,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "b",
+        "modelPhonemes": "b.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_t": {
+      "file": "phoneme_t.wav",
+      "sha256": "ae05e197348c0862ed2f2b19ac744cd4b63beaf48dd1ea8cf30213ca9be3e9af",
+      "size": 10834,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.3371875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "t",
+        "modelPhonemes": "t.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_d": {
+      "file": "phoneme_d.wav",
+      "sha256": "842442bd6faae0a5cecde0e0d9de752f3688ea7875d8a551edc18bacd6d4110c",
+      "size": 11508,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.35825,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "d",
+        "modelPhonemes": "d.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_k": {
+      "file": "phoneme_k.wav",
+      "sha256": "a88d62852384f5e6312a567f959cb7362e8ff04fb21990bbc9f4db4f8d24d478",
+      "size": 11104,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.345625,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "k",
+        "modelPhonemes": "k.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_g": {
+      "file": "phoneme_g.wav",
+      "sha256": "bf257430f501a856287a4b54d9c020ece7067d2f4a54975b44a99912e81309ce",
+      "size": 11448,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.356375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ɡ",
+        "modelPhonemes": "ɡ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_f": {
+      "file": "phoneme_f.wav",
+      "sha256": "9e4fc486476a3c72a83f73603324dc34d6019b117c0472cd871a9256827e3cce",
+      "size": 11192,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.348375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "f",
+        "modelPhonemes": "f.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_v": {
+      "file": "phoneme_v.wav",
+      "sha256": "2e6c8b60aef95cf262c24b13500889ceb6e6e4d64ee5106109aa2d81b173e78d",
+      "size": 11784,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.366875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "v",
+        "modelPhonemes": "v.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_th": {
+      "file": "phoneme_th.wav",
+      "sha256": "a8001e97594d04a1491e7503d7804c5c575080aa0b7ba01f921a62f9625e44bb",
+      "size": 11192,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.348375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "θ",
+        "modelPhonemes": "θ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_dh": {
+      "file": "phoneme_dh.wav",
+      "sha256": "59a56ecbf4e85d056ac5d1ba19696421265097ffa5e2db3ffaf6f1d5213ab4be",
+      "size": 10516,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.32725,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ð",
+        "modelPhonemes": "ð.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_s": {
+      "file": "phoneme_s.wav",
+      "sha256": "d16b5779887b848d2408999f2d24f81e042c90248e3e8f2ba82007b7e9bb2dfb",
+      "size": 12776,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.397875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "s",
+        "modelPhonemes": "s.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_z": {
+      "file": "phoneme_z.wav",
+      "sha256": "a519c5799af904d5a09e26b7113d71c999a76627813db97f30754f5e11b05d4e",
+      "size": 12434,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.3871875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "z",
+        "modelPhonemes": "z.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_sh": {
+      "file": "phoneme_sh.wav",
+      "sha256": "c6809b5e043dc2a52558c7ea6c3ecd30b3754688b0fcc46556ce71ee45cf27e9",
+      "size": 19210,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.5989375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ʃ",
+        "modelPhonemes": "ʃ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_zh": {
+      "file": "phoneme_zh.wav",
+      "sha256": "2cf4e36d966a74e990d3bb1df658d3c1f29f824ccee2bf7875185851ffc73f9d",
+      "size": 11956,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.37225,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ʒ",
+        "modelPhonemes": "ʒ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_h": {
+      "file": "phoneme_h.wav",
+      "sha256": "1ec0f186ff122ad76b18065d50a24a3b5f96739cc439a3fa19c6630ae6ab77e0",
+      "size": 10528,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.327625,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "h",
+        "modelPhonemes": "h.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ch": {
+      "file": "phoneme_ch.wav",
+      "sha256": "5286dbf550db5bd68c89a7dfa3263c76ee144bdd332e592ac614334bb222c5fb",
+      "size": 16916,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.52725,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "tʃ",
+        "modelPhonemes": "ʧ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_jh": {
+      "file": "phoneme_jh.wav",
+      "sha256": "fb644c082b982cb769a9ceab0aaeea944c184735c1d72183ea4d73f04e7cd561",
+      "size": 18080,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.563625,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "dʒ",
+        "modelPhonemes": "ʤ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_m": {
+      "file": "phoneme_m.wav",
+      "sha256": "43809dc1d346883b6cf9895062840061cd656e5fc214c2776b21144f4b1222a1",
+      "size": 12110,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.3770625,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "m",
+        "modelPhonemes": "m.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_n": {
+      "file": "phoneme_n.wav",
+      "sha256": "60796942e8d9f7311d28eb2e598e1158b75f5c519281b829459f0497e2e5070d",
+      "size": 11974,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.3728125,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "n",
+        "modelPhonemes": "n.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_ng": {
+      "file": "phoneme_ng.wav",
+      "sha256": "9497ee44f5c4b883baf2bfbe8cbed0938060a7de4fbe4650513369f76ae90c73",
+      "size": 12008,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.373875,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "ŋ",
+        "modelPhonemes": "ŋ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_l": {
+      "file": "phoneme_l.wav",
+      "sha256": "e92b5185435785a5fed7d596c5f8d31ac1fca1be3e48323a4ac573bdde858c42",
+      "size": 11454,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.3565625,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "l",
+        "modelPhonemes": "l.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_r": {
+      "file": "phoneme_r.wav",
+      "sha256": "e494c917ec72e16459e731c971ae66c89a922fe169880f21bdbc7b67dca1ac2c",
+      "size": 12792,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.398375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "r",
+        "modelPhonemes": "ɹ.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_w": {
+      "file": "phoneme_w.wav",
+      "sha256": "eacfffe274b1e5fc9d7617a0b44928a0b3b5fb02b8817b8917746e2bbbc7898c",
+      "size": 11284,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.35125,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "w",
+        "modelPhonemes": "w.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_y": {
+      "file": "phoneme_y.wav",
+      "sha256": "987c56294f63650aa63087819b7f62b27698ecc59733adc03eb9cc9931f346b1",
+      "size": 19672,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.613375,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "j",
+        "modelPhonemes": "j.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_weakiy": {
+      "file": "phoneme_weakiy.wav",
+      "sha256": "89ad7f1becc6eacc4e2a5abf391b7a73351db54cc359d3e56888a587b6b88430",
+      "size": 18870,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.5883125,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "i",
+        "modelPhonemes": "i.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    },
+    "phoneme_weaku": {
+      "file": "phoneme_weaku.wav",
+      "sha256": "0105d83fca499b8a1842c2ea4976c87782ad691a470b01486d6b6674b8b86de4",
+      "size": 18560,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 0.578625,
+          "id": 0
+        }
+      ],
+      "source": {
+        "engine": "Kokoro-82M-v1.0",
+        "runtime": "kokoro-onnx-0.6.1",
+        "voice": "bf_emma",
+        "language": "en-gb",
+        "inputIpa": "u",
+        "modelPhonemes": "u.",
+        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+      }
+    }
+  }
+}

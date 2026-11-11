@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../application/lesson_controller.dart';
 import '../domain/ipa_sounds.dart';
+import '../domain/ipa_units.dart';
 
 /// Color and spacing identify complete sound units; diphthongs stay intact.
 class IpaText extends StatelessWidget {
@@ -30,29 +31,15 @@ class IpaText extends StatelessWidget {
   Widget build(BuildContext context) {
     final spans = <InlineSpan>[];
     var last = 0, group = 0;
-    final symbols = {
-      ...ipaSounds.keys,
-      'tʃ',
-      'dʒ',
-      'aʊ',
-      'ɔɪ',
-      'ɜːr',
-      'ər',
-    }.toList()..sort((a, b) => b.length.compareTo(a.length));
     for (final match in RegExp(r'/[^/\n]+/').allMatches(text)) {
       spans.add(TextSpan(text: text.substring(last, match.start)));
-      final ipa = match[0]!;
-      var i = 0;
-      while (i < ipa.length) {
-        final found = symbols.where((s) => ipa.startsWith(s, i));
-        if (found.isEmpty) {
-          spans.add(TextSpan(text: ipa[i++]));
+      for (final unit in ipaUnits(match[0]!)) {
+        if (!unit.isSound) {
+          spans.add(TextSpan(text: unit.text));
           continue;
         }
-        final symbol = found.first, playable = ipaSounds.containsKey(symbol);
-        final color = compact && highlight == null
-            ? const Color(0xFFEAF5F3)
-            : colors[group++ % colors.length];
+        final symbol = unit.text, playable = ipaSounds.containsKey(symbol);
+        final color = colors[group++ % colors.length];
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
@@ -76,11 +63,9 @@ class IpaText extends StatelessWidget {
                       heightFactor: 1,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: compact && symbol != highlight
-                              ? Colors.transparent
-                              : color.withValues(
-                                  alpha: symbol == highlight ? .35 : .09,
-                                ),
+                          color: color.withValues(
+                            alpha: symbol == highlight ? .35 : .09,
+                          ),
                           border: symbol == highlight
                               ? Border.all(color: color)
                               : null,
@@ -88,7 +73,7 @@ class IpaText extends StatelessWidget {
                         ),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: compact ? .5 : 3,
+                            horizontal: compact ? 1.5 : 3,
                             vertical: 1,
                           ),
                           child: Text(
@@ -111,7 +96,6 @@ class IpaText extends StatelessWidget {
           ),
         );
         spans.add(const TextSpan(text: '\u200b'));
-        i += symbol.length;
       }
       last = match.end;
     }
