@@ -1,0 +1,85 @@
+{
+  "checkedAt": "2026-11-11T02:56:09.951Z",
+  "scope": [
+    "N26-U006-L04",
+    "N26-U084-L01"
+  ],
+  "changes": [
+    "English and Chinese are consistently stacked",
+    "Word IPA follows its own word before the meaning",
+    "Compact IPA has stronger contrast and no shaded tiles",
+    "Single English words keep one line with inherited font metrics",
+    "Focus words use sentence-scale type",
+    "Welcome heading capped at 24–36 logical pixels"
+  ],
+  "online": {
+    "checkedAt": "2026-11-11T02:44:34.350Z",
+    "mainSha256": "beef87b827fa467f8261e9fd3108e49f07ce7a92dcb71093e97a1ee0bef8c07e",
+    "mainFile": "main.beef87b827fa467f.dart.js",
+    "bootstrapFile": "flutter_bootstrap.969abaa7bf4f5705.js",
+    "rootAndManifestVerified": true,
+    "mainBytesVerified": true,
+    "bootstrapBytesVerified": true
+  },
+  "tests": {
+    "flutter": {
+      "passed": 118,
+      "failed": 0
+    },
+    "node": {
+      "passed": 7,
+      "failed": 0
+    },
+    "analysis": {
+      "errors": 0,
+      "warnings": 0,
+      "existingStyleInfos": 40
+    }
+  },
+  "browser": {
+    "sizes": [
+      "844x390",
+      "1440x810"
+    ],
+    "stages": [
+      "A01",
+      "B05",
+      "B11",
+      "B03"
+    ],
+    "continuousAudio": true,
+    "mediaPauseOrSeekInjected": false,
+    "contextLost": 0,
+    "isolatedData": true
+  },
+  "iphone": {
+    "release": "beef87b827fa467f8261e9fd3108e49f07ce7a92dcb71093e97a1ee0bef8c07e",
+    "viewport": [
+      832,
+      364
+    ],
+    "dpr": 3,
+    "layoutStages": [
+      "welcome",
+      "A01",
+      "B05",
+      "B11",
+      "B03"
+    ],
+    "realMicrophoneAcceptance": false,
+    "continuousPlaybackAccepted": false,
+    "limitation": "Synthetic inspector clicks did not provide normal audio playback activation. Physical-device verification is limited to layout; no live microphone assessment was made.",
+    "realProgressWrites": 0,
+    "isolatedRequestCount": 52,
+    "proxyErrors": [
+      ""
+    ]
+  },
+  "production": {
+    "apiChanged": false,
+    "courseAudioChanged": false,
+    "formal555ProgressChanged": false,
+    "productionResumed": false
+  },
+  "screenshots": "C:/Users/dyw/Documents/CodexActive/2026-11-11/snow-speaks-d-git-app-d/outputs/课堂排版核对"
+}

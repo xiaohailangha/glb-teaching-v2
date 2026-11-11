@@ -51,6 +51,7 @@ class LessonType {
   double get body => compact ? 16 : (18 * scale).clamp(16, 26);
   double get caption => compact ? 13 : (14 * scale).clamp(13, 18);
   double get title => compact ? 17 : (18 * scale).clamp(17, 27);
+  double get welcomeTitle => (28 * scale).clamp(24, 36);
   double get ipa => compact ? 20 : (size.width * .033).clamp(22, 34);
   double get header => (size.height * .12).clamp(38, 112);
   double get gap => (size.height * .024).clamp(8, 24);

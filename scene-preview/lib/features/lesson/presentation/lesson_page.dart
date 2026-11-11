@@ -372,9 +372,7 @@ class _LessonPageState extends State<LessonPage> with WidgetsBindingObserver {
                                         ),
                                         "${teaching.address('你好')}\n${teaching.activeCourse.title}",
                                         style: TextStyle(
-                                          fontSize: type
-                                              .main(teaching.activeCourse.title)
-                                              .clamp(28, 72),
+                                          fontSize: type.welcomeTitle,
                                           height: 1.3,
                                           color: Colors.white,
                                           fontWeight: FontWeight.w600,

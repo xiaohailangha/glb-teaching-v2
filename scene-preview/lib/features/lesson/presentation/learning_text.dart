@@ -49,20 +49,27 @@ class _LearningTextState extends State<LearningText> {
       final c = widget.controller,
           focus = c.teachingCard?['focus'] as List? ?? const [];
       var size = widget.size;
-      final base = TextStyle(
-        fontFamily: 'NotoSansIPA',
-        fontSize: size,
-        height: 1.22,
-        fontWeight: FontWeight.w600,
-        color: Colors.white,
+      final singleWord = RegExp(r"^[A-Za-z]+[.,!?;:]*$")
+          .hasMatch(widget.text.trim());
+      final base = DefaultTextStyle.of(context).style.merge(
+        TextStyle(
+          fontFamily: 'NotoSansIPA',
+          fontSize: size,
+          height: 1.22,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
       );
-      if (RegExp(r"^[A-Za-z]+[.,!?;:]*$").hasMatch(widget.text.trim())) {
+      if (singleWord) {
         final p = TextPainter(
           text: TextSpan(text: widget.text, style: base),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
         )..layout();
-        if (p.width > box.maxWidth) size *= box.maxWidth / p.width;
+        final availableWidth = (box.maxWidth - 1).clamp(0.0, double.infinity);
+        if (p.width > availableWidth) {
+          size *= availableWidth / p.width;
+        }
         p.dispose();
       }
       final spans = <InlineSpan>[];
@@ -116,9 +123,12 @@ class _LearningTextState extends State<LearningText> {
           TextSpan(children: spans),
           key: const ValueKey('learning-shaped-text'),
           style: base.copyWith(fontSize: size),
+          softWrap: !singleWord,
+          maxLines: singleWord ? 1 : null,
         ),
       );
-      if (!widget.animate || MediaQuery.disableAnimationsOf(context)) return text;
+      if (!widget.animate || MediaQuery.disableAnimationsOf(context))
+        return text;
       return TweenAnimationBuilder<double>(
         key: ValueKey(widget.text),
         tween: Tween(begin: 0, end: 1),

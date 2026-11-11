@@ -51,7 +51,7 @@ class IpaText extends StatelessWidget {
         }
         final symbol = found.first, playable = ipaSounds.containsKey(symbol);
         final color = compact && highlight == null
-            ? const Color(0xFFBED1CF)
+            ? const Color(0xFFEAF5F3)
             : colors[group++ % colors.length];
         spans.add(
           WidgetSpan(
@@ -68,15 +68,19 @@ class IpaText extends StatelessWidget {
                   onTap: playable ? () => controller.previewIpa(symbol) : null,
                   borderRadius: BorderRadius.circular(7),
                   child: Container(
-                    constraints: BoxConstraints(minHeight: minimumTargetHeight ?? (compact ? 0 : 44)),
+                    constraints: BoxConstraints(
+                      minHeight: minimumTargetHeight ?? (compact ? 0 : 44),
+                    ),
                     child: Center(
                       widthFactor: 1,
                       heightFactor: 1,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: color.withValues(
-                            alpha: symbol == highlight ? .35 : .09,
-                          ),
+                          color: compact && symbol != highlight
+                              ? Colors.transparent
+                              : color.withValues(
+                                  alpha: symbol == highlight ? .35 : .09,
+                                ),
                           border: symbol == highlight
                               ? Border.all(color: color)
                               : null,
@@ -84,7 +88,7 @@ class IpaText extends StatelessWidget {
                         ),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: compact ? 1.5 : 3,
+                            horizontal: compact ? .5 : 3,
                             vertical: 1,
                           ),
                           child: Text(

@@ -61,7 +61,7 @@ class TeachingTrialPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (block['showWords'] == true)
-                    copy(word, t, size: t.caption, color: _mint),
+                    english(word, t, size: t.focusWord),
                   ipa(word, t),
                 ],
               ),
@@ -80,58 +80,30 @@ class TeachingTrialPanel extends StatelessWidget {
 
     for (var i = 0; i < board.length; i++) {
       final b = board[i] as Map, kind = b['kind'];
-      // Word and meaning share a heading; the pronunciation always occupies
-      // its own next line. This leaves room for the phrase in small landscapes.
-      if (kind == 'english' &&
-          b['role'] == 'word' &&
-          i + 2 < board.length &&
-          board[i + 1]['kind'] == 'pronunciations' &&
-          board[i + 2]['kind'] == 'meaning') {
+      if (kind == 'pronunciations') {
+        add(pronunciations(b, t));
+      } else if (kind == 'pair') {
+        // Keep a comparison word with its own IPA, before its Chinese meaning.
+        final next = i + 1 < board.length ? board[i + 1] as Map : null;
+        final hasPronunciation =
+            next?['kind'] == 'pronunciations' &&
+            next?['showWords'] != true &&
+            (next?['words'] as List).length == 1 &&
+            next?['words'][0] == b['text'];
         add(
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Flexible(child: english(b['text'], t, size: t.word)),
-              SizedBox(width: t.gap * 2),
-              Flexible(child: copy(board[i + 2]['text'], t, color: _mint)),
+              english(b['text'], t, size: t.phrase),
+              if (hasPronunciation)
+                pronunciations(next!, t)
+              else
+                SizedBox(height: t.gap / 2),
+              copy(b['meaning'], t, color: _mint),
             ],
           ),
         );
-        add(pronunciations(board[i + 1], t));
-        i += 2;
-        continue;
-      }
-      if (kind == 'pronunciations') {
-        add(pronunciations(b,t));
-      } else if (kind == 'pair') {
-        if (RegExp(r'^[A-Za-z]+$').hasMatch(b['text'])) {
-          add(
-            Row(
-              children: [
-                Flexible(
-                  child: english(
-                    b['text'],
-                    t,
-                    size: math.max(20, 25 * t.scale),
-                  ),
-                ),
-                SizedBox(width: t.gap * 2),
-                Flexible(child: copy(b['meaning'], t, color: _mint)),
-              ],
-            ),
-          );
-        } else {
-          add(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                english(b['text'], t, size: math.max(20, 25 * t.scale)),
-                SizedBox(height: t.gap / 2),
-                copy(b['meaning'], t, color: _mint),
-              ],
-            ),
-          );
-        }
+        if (hasPronunciation) i++;
       } else if (kind == 'english') {
         add(
           english(

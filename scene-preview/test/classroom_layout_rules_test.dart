@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snow_speaks/features/lesson/presentation/adult_course_panel.dart';
@@ -170,6 +171,82 @@ void main() {
           lessThan(size.height - LessonLayout.controlSize(size)),
         );
       }
+    },
+  );
+  testWidgets(
+    'comparison meanings stay below English, long words stay whole and focus labels remain readable',
+    (tester) async {
+      await loadTrialFonts();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(844, 390);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final f = TrialFixture('N26-U084-L01');
+      await f.c.initialize();
+      f.c.courseMode = true;
+      Finder english(String text) =>
+          find.byWidgetPredicate((w) => w is LearningText && w.text == text);
+      Future<void> show(String id) async {
+        f.c.coursePosition = f.c.steps.indexWhere((s) => s['id'] == id);
+        f.c.prepareStage();
+        await tester.pumpWidget(
+          trialFrame(
+            f,
+            const Size(844, 390),
+            safe: const EdgeInsets.fromLTRB(47, 0, 47, 21),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
+
+      await show('B05');
+      for (final entry in {
+        'difficult': '困难的',
+        'difficulty': '困难',
+        'the difficulty': '这个困难',
+      }.entries) {
+        expect(
+          tester.getRect(find.text(entry.value)).top,
+          greaterThanOrEqualTo(tester.getRect(english(entry.key)).bottom),
+        );
+      }
+      final ipa = tester.getRect(find.byType(IpaText));
+      expect(
+        ipa.top,
+        greaterThanOrEqualTo(tester.getRect(english('difficulty')).bottom),
+      );
+      expect(
+        ipa.bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('困难')).top),
+      );
+
+      await show('B11');
+      final rich = find.descendant(
+        of: english('nonetheless'),
+        matching: find.byType(RichText),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(rich);
+      final boxes = paragraph.getBoxesForSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 11),
+      );
+      expect(boxes, isNotEmpty);
+      expect(
+        boxes.every((b) => (b.top - boxes.first.top).abs() < .1),
+        isTrue,
+        reason: 'The final s must stay on the same line as nonetheless.',
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(boxes.last.right, lessThanOrEqualTo(paragraph.size.width));
+
+      await show('B03');
+      final focus = tester.widget<LearningText>(english('although'));
+      final sentence = tester.widget<LearningText>(
+        english('Although this is difficult, I can try.'),
+      );
+      expect(focus.size, greaterThanOrEqualTo(sentence.size));
+      await tester.pumpWidget(const SizedBox());
+      f.close();
     },
   );
 }

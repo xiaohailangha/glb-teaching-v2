@@ -16,13 +16,17 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    const output =
-        '../outputs/classroom-verification';
+    final output =
+        Platform.environment['SNOW_VISUAL_OUTPUT'] ??
+        '../work/classroom-verification';
     Directory(output).createSync(recursive: true);
     for (final entry in {
       'word': 'A02',
       'sentence': 'B08',
       'comparison': 'B07',
+      'word-meaning': 'B05',
+      'long-word': 'B11',
+      'focus-word': 'B03',
       'vocabulary': 'B21',
     }.entries) {
       final f = TrialFixture(
@@ -37,7 +41,16 @@ void main() {
         tester.view.physicalSize = size;
         final key = GlobalKey();
         await tester.pumpWidget(
-          RepaintBoundary(key: key, child: trialFrame(f, size)),
+          RepaintBoundary(
+            key: key,
+            child: trialFrame(
+              f,
+              size,
+              safe: size.width == 844
+                  ? const EdgeInsets.fromLTRB(47, 0, 47, 21)
+                  : EdgeInsets.zero,
+            ),
+          ),
         );
         await tester.pump();
         expect(tester.takeException(), isNull);

@@ -13,7 +13,8 @@ class TrialType {
   double get label => math.max(14.5, 17 * scale);
   double get body => math.max(14.5, 18 * scale);
   double get caption => math.max(12.5, 14 * scale);
-  double get word => math.max(29, 42 * scale);
+  double get word => math.max(26, 34 * scale);
+  double get focusWord => math.max(22, 28 * scale);
   double get sentence => math.max(22, 28 * scale);
   double get phrase => math.max(22, 27 * scale);
   double get ipa => math.max(20, 25 * scale);
