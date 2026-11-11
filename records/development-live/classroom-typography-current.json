@@ -1,67 +1,43 @@
 {
-  "checkedAt": "2026-11-11T03:58:07.110Z",
+  "checkedAt": "2026-11-11T05:42:57.573Z",
   "scope": [
     "N26-U006-L04",
     "N26-U084-L01"
   ],
-  "presentation": "Grouped learning blocks with restrained semantic tags",
+  "presentation": "Open text layout with small semantic tags",
   "changes": [
-    "Trial toolbar separated from the quiet course heading",
-    "Keyword, IPA and meaning grouped together; example follows as a distinct section",
-    "Word-form comparison uses aligned adjective/noun columns with one phrase below",
-    "Sentence focus and explanation share a secondary block",
-    "Opening overview presents three specific learning steps",
-    "Paused status moved into the header"
+    "Removed all broad filled and bordered card surfaces",
+    "Aligned word comparisons and examples with the reading edge",
+    "Retained small word-class and structure tags"
   ],
   "online": {
-    "checkedAt": "2026-11-11T03:56:38.815Z",
     "schema": "snow-speaks.web-release/1",
     "revision": "stable-teaching-20261110-v1",
-    "mainSha256": "7a27aab9b47adfe7cf3862944fc88342219ecdfbfd8554814deba680405d6597",
-    "mainFile": "main.7a27aab9b47adfe7.dart.js",
-    "bootstrapFile": "flutter_bootstrap.1215401ef8b308ad.js",
-    "indexFile": "index.8d436e9d68b607d3.html",
-    "entryManifestAndActualBytesVerified": true,
-    "contentSha256": "da0faad5202ee27d73e72df9be06f40303434e0deacb0b99f1a36f7c54a252b2",
-    "apiActive": true,
-    "overviewSections": 3,
-    "voices": 213,
-    "stages": [
-      8,
-      21
-    ]
+    "mainSha256": "ccb5b2b7b7f780583ee15386dbcbc6cdda18c406547ecc99c00dda049d19af6b",
+    "mainFile": "main.ccb5b2b7b7f78058.dart.js",
+    "bootstrapFile": "flutter_bootstrap.f43d70f4036c60c4.js",
+    "indexFile": "index.63697bf0165d1f6c.html",
+    "entryManifestAndActualBytesVerified": true
   },
   "validation": {
-    "flutterPassed": 118,
-    "nodePassed": 7,
-    "serverPassed": 65,
-    "focusedAnalyzer": "No issues found",
-    "phoneSafeArea": "844x390, insets 47/0/47/21",
-    "allBoardsAndAuthoredAfterBoardsFit": true,
+    "layoutRegressionTestsPassed": 5,
+    "allAuthoredBoardsAndAfterBoardsFit": true,
+    "safeArea": "844x390; 47/0/47/21",
     "browserSizes": [
       "844x390",
       "1440x810"
     ],
-    "continuousRepresentativeStages": [
+    "stages": [
       "A02",
-      "B01",
       "B05",
-      "B07",
       "B03"
     ],
-    "mediaPauseOrSeekInjected": false,
     "contextLost": 0,
     "isolatedAuthAndProgress": true,
     "realProgressWrites": 0,
     "paidSpeechBlocked": true,
-    "realDevice": "Not connected in this round"
+    "continuousPlaybackVerified": false,
+    "realDevice": "Not tested in this round"
   },
-  "preserved": {
-    "voicesAndCues": true,
-    "stepTargetsAndOrder": true,
-    "revision": true,
-    "formal555Progress": true,
-    "productionPaused": true
-  },
-  "screenshots": "C:/Users/dyw/Documents/CodexActive/2026-11-11/snow-speaks-d-git-app-d/outputs/课堂分区新版"
+  "screenshots": "C:/Users/dyw/Documents/CodexActive/2026-11-11/snow-speaks-d-git-app-d/outputs/轻量排版"
 }

@@ -80,16 +80,6 @@ class TeachingTrialPanel extends StatelessWidget {
     child: copy(text, t, color: accent ? _mint : Colors.white60, size: t.tag),
   );
 
-  Widget surface(Widget child, TrialType t) => Container(
-    padding: EdgeInsets.symmetric(horizontal: t.inset, vertical: 4 * t.scale),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .035),
-      border: Border.all(color: Colors.white.withValues(alpha: .07)),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: child,
-  );
-
   Widget pair(Map block, TrialType t) {
     final parts = (block['meaning'] as String).split(' · ');
     final label =
@@ -109,27 +99,24 @@ class TeachingTrialPanel extends StatelessWidget {
     );
   }
 
-  Widget focusGroup(Map pronunciation, List<Map> notes, TrialType t) => surface(
-    Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
+  Widget focusGroup(Map pronunciation, List<Map> notes, TrialType t) => Row(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Expanded(
+        flex: notes.isEmpty ? 1 : 5,
+        child: pronunciations({...pronunciation, 'showWords': true}, t),
+      ),
+      if (notes.isNotEmpty) ...[
+        SizedBox(width: t.inset),
         Expanded(
-          flex: notes.isEmpty ? 1 : 5,
-          child: pronunciations({...pronunciation, 'showWords': true}, t),
-        ),
-        if (notes.isNotEmpty) ...[
-          SizedBox(width: t.inset),
-          Expanded(
-            flex: 6,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final note in notes) copy(note['text'], t)],
-            ),
+          flex: 6,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final note in notes) copy(note['text'], t)],
           ),
-        ],
+        ),
       ],
-    ),
-    t,
+    ],
   );
 
   Widget overview(Map info, TrialType t) => Column(
@@ -182,32 +169,29 @@ class TeachingTrialPanel extends StatelessWidget {
             ) &&
         items[2]['kind'] == 'pronunciations') {
       add(
-        surface(
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < 2; i++) ...[
-                if (i != 0) SizedBox(width: t.inset),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      tag(
-                        items[i]['tag'] ?? (i == 0 ? '已认识' : '当前重点'),
-                        t,
-                        accent: i == 1,
-                      ),
-                      SizedBox(height: t.gap / 2),
-                      english(items[i]['text'], t, size: t.focusWord),
-                      ipa(items[i]['text'], t),
-                      copy(items[i]['meaning'], t, color: _mint),
-                    ],
-                  ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < 2; i++) ...[
+              if (i != 0) SizedBox(width: t.inset),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    tag(
+                      items[i]['tag'] ?? (i == 0 ? '已认识' : '当前重点'),
+                      t,
+                      accent: i == 1,
+                    ),
+                    SizedBox(height: t.gap / 2),
+                    english(items[i]['text'], t, size: t.focusWord),
+                    ipa(items[i]['text'], t),
+                    copy(items[i]['meaning'], t, color: _mint),
+                  ],
                 ),
-              ],
+              ),
             ],
-          ),
-          t,
+          ],
         ),
       );
       for (final item in items.skip(3)) {
@@ -223,22 +207,19 @@ class TeachingTrialPanel extends StatelessWidget {
         items[1]['kind'] == 'pronunciations' &&
         items[2]['kind'] == 'meaning') {
       add(
-        surface(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: english(items[0]['text'], t, size: t.word)),
-                  SizedBox(width: t.gap),
-                  tag('关键词', t, accent: true),
-                ],
-              ),
-              pronunciations(items[1], t),
-              copy(items[2]['text'], t, color: _mint),
-            ],
-          ),
-          t,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: english(items[0]['text'], t, size: t.word)),
+                SizedBox(width: t.gap),
+                tag('关键词', t, accent: true),
+              ],
+            ),
+            pronunciations(items[1], t),
+            copy(items[2]['text'], t, color: _mint),
+          ],
         ),
       );
       final remaining = items.skip(3).toList();
