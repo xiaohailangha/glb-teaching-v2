@@ -22,11 +22,15 @@ void main() {
     Directory(output).createSync(recursive: true);
     for (final entry in {
       'word': 'A02',
+      'choice': 'A01',
+      'introduction': 'B01',
       'sentence': 'B08',
       'comparison': 'B07',
       'word-meaning': 'B05',
       'long-word': 'B11',
       'focus-word': 'B03',
+      'structure': 'B09',
+      'relations': 'B20',
       'vocabulary': 'B21',
     }.entries) {
       final f = TrialFixture(

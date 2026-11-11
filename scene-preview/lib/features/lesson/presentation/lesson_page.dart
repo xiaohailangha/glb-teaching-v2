@@ -288,6 +288,7 @@ class _LessonPageState extends State<LessonPage> with WidgetsBindingObserver {
                 final layout = LessonLayout(
                   box.biggest,
                   safe: MediaQuery.paddingOf(context),
+                  teachingTrial: teaching.teachingCard != null,
                 );
                 final type = LessonType(layout.reading.size);
                 return Stack(

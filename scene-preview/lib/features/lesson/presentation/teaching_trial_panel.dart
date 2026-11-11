@@ -71,62 +71,224 @@ class TeachingTrialPanel extends StatelessWidget {
     );
   }
 
+  Widget tag(String text, TrialType t, {bool accent = false}) => Container(
+    padding: EdgeInsets.symmetric(horizontal: t.gap, vertical: 2),
+    decoration: BoxDecoration(
+      color: (accent ? _mint : Colors.white).withValues(alpha: .08),
+      borderRadius: BorderRadius.circular(5),
+    ),
+    child: copy(text, t, color: accent ? _mint : Colors.white60, size: t.tag),
+  );
+
+  Widget surface(Widget child, TrialType t) => Container(
+    padding: EdgeInsets.symmetric(horizontal: t.inset, vertical: 4 * t.scale),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .035),
+      border: Border.all(color: Colors.white.withValues(alpha: .07)),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: child,
+  );
+
+  Widget pair(Map block, TrialType t) {
+    final parts = (block['meaning'] as String).split(' · ');
+    final label =
+        block['tag'] as String? ?? (parts.length > 1 ? parts.last : null);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        english(block['text'], t, size: t.context),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            Expanded(child: copy(parts.first, t, color: _mint)),
+            if (label != null) ...[SizedBox(width: t.gap), tag(label, t)],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget focusGroup(Map pronunciation, List<Map> notes, TrialType t) => surface(
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          flex: notes.isEmpty ? 1 : 5,
+          child: pronunciations({...pronunciation, 'showWords': true}, t),
+        ),
+        if (notes.isNotEmpty) ...[
+          SizedBox(width: t.inset),
+          Expanded(
+            flex: 6,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final note in notes) copy(note['text'], t)],
+            ),
+          ),
+        ],
+      ],
+    ),
+    t,
+  );
+
+  Widget overview(Map info, TrialType t) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      copy(info['text'], t, color: Colors.white, size: t.sentence),
+      SizedBox(height: t.gap),
+      copy(info['lead'], t),
+      SizedBox(height: t.sectionGap),
+      for (final item in info['overview'])
+        Padding(
+          padding: EdgeInsets.only(bottom: t.gap),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 108 * t.scale.clamp(1, 2),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: tag(item['label'], t, accent: true),
+                ),
+              ),
+              Expanded(child: copy(item['text'], t, color: Colors.white70)),
+            ],
+          ),
+        ),
+    ],
+  );
+
   List<Widget> blocks(List<dynamic> board, TrialType t) {
+    if (board.isEmpty) return [];
+    final items = board.cast<Map>();
+    if (items.first['overview'] is List) return [overview(items.first, t)];
     final out = <Widget>[];
-    void add(Widget w) {
-      if (out.isNotEmpty) out.add(SizedBox(height: t.gap));
-      out.add(w);
+    void add(Widget widget, {bool section = false}) {
+      if (out.isNotEmpty) {
+        out.add(SizedBox(height: section ? t.sectionGap : t.gap));
+      }
+      out.add(widget);
     }
 
-    for (var i = 0; i < board.length; i++) {
-      final b = board[i] as Map, kind = b['kind'];
-      if (kind == 'pronunciations') {
-        add(pronunciations(b, t));
-      } else if (kind == 'pair') {
-        // Keep a comparison word with its own IPA, before its Chinese meaning.
-        final next = i + 1 < board.length ? board[i + 1] as Map : null;
-        final hasPronunciation =
-            next?['kind'] == 'pronunciations' &&
-            next?['showWords'] != true &&
-            (next?['words'] as List).length == 1 &&
-            next?['words'][0] == b['text'];
+    // A word-form comparison is one unit, with one useful phrase below it.
+    if (items.length >= 4 &&
+        items
+            .take(2)
+            .every(
+              (b) =>
+                  b['kind'] == 'pair' &&
+                  RegExp(r'^[A-Za-z]+$').hasMatch(b['text']),
+            ) &&
+        items[2]['kind'] == 'pronunciations') {
+      add(
+        surface(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < 2; i++) ...[
+                if (i != 0) SizedBox(width: t.inset),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      tag(
+                        items[i]['tag'] ?? (i == 0 ? '已认识' : '当前重点'),
+                        t,
+                        accent: i == 1,
+                      ),
+                      SizedBox(height: t.gap / 2),
+                      english(items[i]['text'], t, size: t.focusWord),
+                      ipa(items[i]['text'], t),
+                      copy(items[i]['meaning'], t, color: _mint),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+          t,
+        ),
+      );
+      for (final item in items.skip(3)) {
+        add(pair(item, t), section: true);
+      }
+      return out;
+    }
+
+    // A keyword, its IPA and its meaning form one readable learning block.
+    if (items.length >= 3 &&
+        items[0]['kind'] == 'english' &&
+        items[0]['role'] == 'word' &&
+        items[1]['kind'] == 'pronunciations' &&
+        items[2]['kind'] == 'meaning') {
+      add(
+        surface(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: english(items[0]['text'], t, size: t.word)),
+                  SizedBox(width: t.gap),
+                  tag('关键词', t, accent: true),
+                ],
+              ),
+              pronunciations(items[1], t),
+              copy(items[2]['text'], t, color: _mint),
+            ],
+          ),
+          t,
+        ),
+      );
+      final remaining = items.skip(3).toList();
+      if (remaining.isNotEmpty) {
         add(
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              english(b['text'], t, size: t.phrase),
-              if (hasPronunciation)
-                pronunciations(next!, t)
-              else
-                SizedBox(height: t.gap / 2),
-              copy(b['meaning'], t, color: _mint),
+              for (final item in remaining)
+                if (item['kind'] == 'english')
+                  english(item['text'], t, size: t.context)
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: copy(
+                      item['text'],
+                      t,
+                      color: item['kind'] == 'caption' ? _mint : Colors.white70,
+                    ),
+                  ),
             ],
           ),
-        );
-        if (hasPronunciation) i++;
-      } else if (kind == 'english') {
-        add(
-          english(
-            b['text'],
-            t,
-            size: b['role'] == 'word'
-                ? t.word
-                : b['role'] == 'context'
-                ? math.max(20, 25 * t.scale)
-                : t.sentence,
-          ),
-        );
-      } else {
-        add(
-          copy(
-            b['text'],
-            t,
-            color: kind == 'meaning' || kind == 'caption'
-                ? _mint
-                : Colors.white70,
-          ),
+          section: true,
         );
       }
+      return out;
+    }
+
+    final notes = items.where((b) => b['kind'] == 'note').toList();
+    for (final item in items) {
+      final kind = item['kind'];
+      if (kind == 'note') continue;
+      if (kind == 'pronunciations') {
+        add(focusGroup(item, notes, t), section: true);
+      } else if (kind == 'pair') {
+        add(pair(item, t));
+      } else if (kind == 'english') {
+        add(english(item['text'], t));
+      } else {
+        add(copy(item['text'], t, color: _mint));
+      }
+    }
+    if (!items.any((b) => b['kind'] == 'pronunciations') && notes.isNotEmpty) {
+      add(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (final note in notes) copy(note['text'], t)],
+        ),
+        section: true,
+      );
     }
     return out;
   }
@@ -214,7 +376,9 @@ class TeachingTrialPanel extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (card['hasSpeechTarget'] == true && !summary)
+                      if (card['paused'] == true)
+                        tag('已暂停', t)
+                      else if (card['hasSpeechTarget'] == true && !summary)
                         SizedBox(width: 42, child: _Listening(controller: c)),
                     ],
                   ),
@@ -244,10 +408,6 @@ class TeachingTrialPanel extends StatelessWidget {
                           repairView(card, t)
                         else
                           ...blocks(card['board'], t),
-                        if (card['paused'] == true) ...[
-                          SizedBox(height: t.gap),
-                          copy('点人物继续当前小段。', t, size: t.caption),
-                        ],
                         if (c.automaticFeedback.isNotEmpty &&
                             card['repair'] == null &&
                             !c.playing &&
@@ -289,10 +449,11 @@ class _Vocabulary extends StatelessWidget {
       final size = rows * columns,
           pages = (words.length / size).ceil().clamp(1, 100),
           page = (c.reviewPage - 1).clamp(0, pages - 1);
-      if (c.reviewPageSize != size)
+      if (c.reviewPageSize != size) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) c.configureReviewPageSize(size);
         });
+      }
       final current = words.skip(page * size).take(size).toList();
       final counts =
           c.teachingCard?['learningSummary']?['counts'] as Map? ?? {};

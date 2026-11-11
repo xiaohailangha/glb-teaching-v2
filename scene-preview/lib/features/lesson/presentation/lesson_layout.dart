@@ -4,14 +4,18 @@ import 'package:flutter/material.dart';
 
 /// One stage grid owns both outside margins, the character and reading lane.
 class LessonLayout {
-  LessonLayout(Size size, {EdgeInsets safe = EdgeInsets.zero}) {
+  LessonLayout(
+    Size size, {
+    EdgeInsets safe = EdgeInsets.zero,
+    bool teachingTrial = false,
+  }) {
     final w = size.width, h = size.height;
     stacked = w < 700 && h > w;
     margin = math.max(
       math.max(safe.left, safe.right),
       (w * .075).clamp(20, 240),
     );
-    final top = math.max(safe.top + 52, h * .14);
+    final top = math.max(safe.top + (teachingTrial ? 76 : 52), h * .14);
     final bottom = safe.bottom + controlSize(size) + 16;
     if (stacked) {
       final split = math.max(210.0, h * .39);

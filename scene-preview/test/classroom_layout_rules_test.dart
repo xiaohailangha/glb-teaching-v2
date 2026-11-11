@@ -32,7 +32,7 @@ Widget trialFrame(
       body: Stack(
         children: [
           Positioned.fromRect(
-            rect: LessonLayout(size, safe: safe).reading,
+            rect: LessonLayout(size, safe: safe, teachingTrial: true).reading,
             child: AnimatedBuilder(
               animation: f.c,
               builder: (context, _) => AdultCoursePanel(controller: f.c),
@@ -81,10 +81,11 @@ void main() {
               );
               await tester.pump();
               final error = tester.takeException();
-              if (error != null)
+              if (error != null) {
                 failures.add(
                   '$id ${f.c.currentCard['id']} $size after=$after: $error',
                 );
+              }
               expect(find.byType(Scrollable), findsNothing);
               expect(find.byType(FittedBox), findsNothing);
               if (f.c.currentCard['summary'] != true) {
@@ -163,6 +164,8 @@ void main() {
     () {
       for (final size in [const Size(844, 390), const Size(1920, 1080)]) {
         final l = LessonLayout(size);
+        final trial = LessonLayout(size, teachingTrial: true);
+        expect(trial.reading.top, greaterThanOrEqualTo(76));
         expect(l.avatar.left, closeTo(size.width - l.reading.right, .01));
         expect(l.reading.left, greaterThan(l.avatar.right));
         expect(l.reading.width, greaterThan(330));
@@ -211,7 +214,17 @@ void main() {
           greaterThanOrEqualTo(tester.getRect(english(entry.key)).bottom),
         );
       }
-      final ipa = tester.getRect(find.byType(IpaText));
+      expect(find.text('形容词'), findsOneWidget);
+      expect(find.text('名词'), findsOneWidget);
+      expect(
+        tester.getRect(english('difficult')).top,
+        closeTo(tester.getRect(english('difficulty')).top, .1),
+      );
+      final ipa = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is IpaText && w.text == f.c.reviewIpa('difficulty'),
+        ),
+      );
       expect(
         ipa.top,
         greaterThanOrEqualTo(tester.getRect(english('difficulty')).bottom),
@@ -245,6 +258,10 @@ void main() {
         english('Although this is difficult, I can try.'),
       );
       expect(focus.size, greaterThanOrEqualTo(sentence.size));
+      await show('B01');
+      expect(find.text('连接两层意思'), findsOneWidget);
+      expect(find.text('换一种转折'), findsOneWidget);
+      expect(find.text('说明关系'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       f.close();
     },

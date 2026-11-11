@@ -604,7 +604,22 @@
           "board": [
             {
               "kind": "meaning",
-              "text": "有困难，仍想试试"
+              "text": "有困难，仍想试试",
+              "lead": "今天分三步，把意思说清楚。",
+              "overview": [
+                {
+                  "label": "连接两层意思",
+                  "text": "虽然有困难，还是想试试。"
+                },
+                {
+                  "label": "换一种转折",
+                  "text": "先说明情况，再说自己的想法。"
+                },
+                {
+                  "label": "说明关系",
+                  "text": "反对什么、在谁之中、除了谁。"
+                }
+              ]
             },
             {
               "kind": "note",
@@ -908,12 +923,14 @@
             {
               "kind": "pair",
               "text": "difficult",
-              "meaning": "困难的"
+              "meaning": "困难的",
+              "tag": "形容词"
             },
             {
               "kind": "pair",
               "text": "difficulty",
-              "meaning": "困难"
+              "meaning": "困难",
+              "tag": "名词"
             },
             {
               "kind": "pronunciations",
@@ -925,7 +942,8 @@
             {
               "kind": "pair",
               "text": "the difficulty",
-              "meaning": "这个困难"
+              "meaning": "这个困难",
+              "tag": "名词短语"
             }
           ],
           "focus": [
