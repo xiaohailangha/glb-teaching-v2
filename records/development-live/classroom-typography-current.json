@@ -1,43 +1,49 @@
 {
-  "checkedAt": "2026-11-11T05:42:57.573Z",
+  "checkedAt": "2026-11-11T06:50:29.377Z",
   "scope": [
     "N26-U006-L04",
-    "N26-U084-L01"
+    "N26-U084-L01",
+    "shared-IPA"
   ],
-  "presentation": "Open text layout with small semantic tags",
+  "presentation": "Open text layout with small multicolor phoneme tags",
   "changes": [
-    "Removed all broad filled and bordered card surfaces",
-    "Aligned word comparisons and examples with the reading edge",
-    "Retained small word-class and structure tags"
+    "Restored small multicolor IPA tags grouped by complete phonemes",
+    "All 46 independent phoneme sounds newly synthesized with British phoneme inputs",
+    "Shared British IPA delivery for 3037 vocabulary items; immutable course release preserved"
   ],
   "online": {
     "schema": "snow-speaks.web-release/1",
     "revision": "stable-teaching-20261110-v1",
-    "mainSha256": "ccb5b2b7b7f780583ee15386dbcbc6cdda18c406547ecc99c00dda049d19af6b",
-    "mainFile": "main.ccb5b2b7b7f78058.dart.js",
-    "bootstrapFile": "flutter_bootstrap.f43d70f4036c60c4.js",
-    "indexFile": "index.63697bf0165d1f6c.html",
+    "mainSha256": "b9d833d863794b09a42f626cc92d967551ef33e4c605dfce38879e229d83a8a9",
+    "mainFile": "main.b9d833d863794b09.dart.js",
+    "bootstrapFile": "flutter_bootstrap.049ac0b57119fcf3.js",
+    "indexFile": "index.a5c459f67a137f05.html",
     "entryManifestAndActualBytesVerified": true
   },
+  "phoneticReference": {
+    "sounds": 46,
+    "corePhonemes": 44,
+    "weakVowels": 2,
+    "allOldSoundsReplaced": true,
+    "standard": "en-GB-traditional-IPA",
+    "serverManifestSha256": "b3bad6e5b55303c691816d7c7ef4a159067a6f6c8337a673904386b0c4bb8110",
+    "all46LiveBytesVerified": true
+  },
   "validation": {
-    "layoutRegressionTestsPassed": 5,
-    "allAuthoredBoardsAndAfterBoardsFit": true,
-    "safeArea": "844x390; 47/0/47/21",
+    "flutterTests": 121,
+    "nodeTests": 7,
+    "apiTests": 66,
     "browserSizes": [
       "844x390",
       "1440x810"
     ],
     "stages": [
-      "A02",
-      "B05",
-      "B03"
+      "B05"
     ],
-    "contextLost": 0,
-    "isolatedAuthAndProgress": true,
     "realProgressWrites": 0,
-    "paidSpeechBlocked": true,
-    "continuousPlaybackVerified": false,
-    "realDevice": "Not tested in this round"
+    "contextLost": 0,
+    "realDevice": "Not tested in this round",
+    "humanPhoneticListeningReview": false
   },
-  "screenshots": "C:/Users/dyw/Documents/CodexActive/2026-11-11/snow-speaks-d-git-app-d/outputs/轻量排版"
+  "screenshots": "C:/Users/dyw/Documents/CodexActive/2026-11-11/snow-speaks-d-git-app-d/outputs/通用音标新版"
 }
