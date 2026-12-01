@@ -1,5 +1,7 @@
 # Formal cloud curriculum — 2026-11-04
 
+> 2026-11-04 历史发布记录。当前仓库入口与发布规范见 [AGENTS.md](../AGENTS.md)。
+
 The production App source is `C:/Users/dyw/Documents/CodexActive/2026-11-03/snow-speaks/app/scene-preview`. Backend/deployment SDK: `D:/AI语言训练/v2`. Independent admin: `D:/AI语言训练/admin`. Build the authoritative App with `tools/flutter-scene.ps1 -WorkingDirectory <the App path>`; an older App checkout is not the production build source.
 
 ## Active release

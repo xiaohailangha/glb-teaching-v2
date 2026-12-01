@@ -1,0 +1,128 @@
+import 'package:flutter_test/flutter_test.dart';
+// Exercise the actual tick/repaint gate used by SceneView.maxFrameRate.
+// ignore: implementation_imports
+import 'package:flutter_scene/src/widgets/scene_tick_clock.dart';
+import 'package:snow_speaks/core/avatar/scene/render_budget.dart';
+import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
+
+void main() {
+  test(
+    'mobile high and default presets preserve quality while idling at 15 fps',
+    () {
+      for (final quality in ['high', 'medium', 'low', 'default']) {
+        final active = RenderBudget.resolve(quality, mobileBrowser: true);
+        final idle = RenderBudget.resolve(
+          quality,
+          mobileBrowser: true,
+          idle: true,
+        );
+        final resumed = RenderBudget.resolve(quality, mobileBrowser: true);
+        expect(active.fps, 30);
+        expect(idle.fps, 15);
+        expect(resumed.fps, 30);
+        expect(idle.scale, active.scale);
+        expect(idle.minScale, active.minScale);
+        expect(idle.shadows, active.shadows);
+      }
+    },
+  );
+
+  test('desktop quality budgets do not depend on lesson activity', () {
+    for (final preset in {'low': 30.0, 'medium': 60.0, 'high': 120.0}.entries) {
+      final active = RenderBudget.resolve(preset.key, mobileBrowser: false);
+      final idle = RenderBudget.resolve(
+        preset.key,
+        mobileBrowser: false,
+        idle: true,
+      );
+      expect(active.fps, preset.value);
+      expect(idle.fps, preset.value);
+      expect(idle.scale, active.scale);
+      expect(idle.minScale, active.minScale);
+      expect(idle.shadows, active.shadows);
+    }
+  });
+
+  test('SceneView pacing draws at 30 then 15 then restores 30 on phone vsync', () {
+    for (final vsync in [60, 120]) {
+      final clock = SceneTickClock();
+      var callback = 0;
+      for (final idle in [false, true, false]) {
+        // SceneView.didUpdateWidget clears this deadline when the cap changes.
+        clock.clearDeadline();
+        final budget = RenderBudget.resolve(
+          'high',
+          mobileBrowser: true,
+          idle: idle,
+        );
+        var rendered = 0;
+        for (var i = 0; i < vsync * 3; i++, callback++) {
+          final raw = Duration(
+            microseconds: (callback * 1000000 / vsync).round(),
+          );
+          if (clock.isDue(clock.normalize(raw), budget.fps)) rendered++;
+        }
+        // Include the initial immediately rendered frame at a cap transition.
+        expect(
+          rendered,
+          inInclusiveRange(budget.fps * 3 - 1, budget.fps * 3 + 1),
+        );
+      }
+    }
+  });
+
+  test(
+    'render activity survives avatar readiness without classroom rebuilds',
+    () {
+      final controller = LessonController();
+      final commands = <Map<String, Object?>>[];
+      var rebuilds = 0;
+      controller.attach(commands.add);
+      controller.addListener(() => rebuilds++);
+      controller.setRenderIdle(true);
+      expect(controller.renderIdle, true);
+      expect(commands, isEmpty);
+      expect(rebuilds, 0);
+      controller.handle({'event': 'ready'});
+      expect(commands.last, {'type': 'render-activity', 'idle': true});
+      commands.clear();
+      rebuilds = 0;
+      controller.setRenderIdle(true);
+      expect(commands, isEmpty);
+      controller.setRenderSettings({
+        'type': 'render-settings',
+        'quality': 'high',
+        'adaptive': true,
+      });
+      expect(controller.renderIdle, true);
+      controller.setRenderIdle(false);
+      expect(commands.last, {'type': 'render-activity', 'idle': false});
+      controller.setRenderIdle(false);
+      controller.setRenderIdle(true);
+      expect(
+        commands.where((command) => command['type'] == 'render-activity'),
+        [
+          {'type': 'render-activity', 'idle': false},
+          {'type': 'render-activity', 'idle': true},
+        ],
+      );
+      expect(rebuilds, 0);
+      controller.dispose();
+    },
+  );
+
+  test('active cap is resynchronized after a temporarily unready avatar', () {
+    final controller = LessonController();
+    final commands = <Map<String, Object?>>[];
+    controller.attach(commands.add);
+    controller.handle({'event': 'ready'});
+    expect(commands.last, {'type': 'render-activity', 'idle': false});
+    controller.setRenderIdle(true);
+    controller.ready = false;
+    controller.setRenderIdle(false);
+    commands.clear();
+    controller.handle({'event': 'ready'});
+    expect(commands.last, {'type': 'render-activity', 'idle': false});
+    controller.dispose();
+  });
+}

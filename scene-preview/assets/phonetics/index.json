@@ -1,0 +1,1349 @@
+{
+  "schema": "snow-speaks.phonetic-reference/1",
+  "pronunciationStandard": "en-GB-traditional-IPA",
+  "generation": "cambridge-uk-human-20261111",
+  "corePhonemes": 44,
+  "playbackEnabled": true,
+  "reviewStatus": "user-selected-cambridge-uk-human-source",
+  "sourcePage": "https://dictionary.cambridge.org/help/phonetics.html",
+  "sourcePageSha256": "28307b6cc7a50350bb3dd6008f8017c0ccd4b2506366cc9b4fd3ef3d33738f4e",
+  "usage": "private-personal-study",
+  "symbols": {
+    "iː": "phoneme_iy",
+    "ɪ": "phoneme_ih",
+    "e": "phoneme_eh",
+    "æ": "phoneme_ae",
+    "ɜː": "phoneme_er",
+    "ə": "phoneme_schwa",
+    "ʌ": "phoneme_ah",
+    "uː": "phoneme_uu",
+    "ʊ": "phoneme_uh",
+    "ɔː": "phoneme_aw",
+    "ɒ": "phoneme_oh",
+    "ɑː": "phoneme_aa",
+    "eɪ": "phoneme_ey",
+    "aɪ": "phoneme_ay",
+    "ɔɪ": "phoneme_oy",
+    "əʊ": "phoneme_ow",
+    "aʊ": "phoneme_au",
+    "ɪə": "phoneme_ia",
+    "eə": "phoneme_ea",
+    "ʊə": "phoneme_ua",
+    "p": "phoneme_p",
+    "b": "phoneme_b",
+    "t": "phoneme_t",
+    "d": "phoneme_d",
+    "k": "phoneme_k",
+    "ɡ": "phoneme_g",
+    "f": "phoneme_f",
+    "v": "phoneme_v",
+    "θ": "phoneme_th",
+    "ð": "phoneme_dh",
+    "s": "phoneme_s",
+    "z": "phoneme_z",
+    "ʃ": "phoneme_sh",
+    "ʒ": "phoneme_zh",
+    "h": "phoneme_h",
+    "tʃ": "phoneme_ch",
+    "dʒ": "phoneme_jh",
+    "m": "phoneme_m",
+    "n": "phoneme_n",
+    "ŋ": "phoneme_ng",
+    "l": "phoneme_l",
+    "r": "phoneme_r",
+    "w": "phoneme_w",
+    "j": "phoneme_y",
+    "i": "phoneme_weakiy",
+    "u": "phoneme_weaku"
+  },
+  "assets": {
+    "phoneme_iy": {
+      "file": "phoneme_iy.wav",
+      "sha256": "0c70a8674a262a47384bc34294d5223d2a8c67283a85dfc54a5fef7edd0492ca",
+      "size": 45388,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.417,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "iː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_sheep_2023feb.mp3",
+        "originalSha256": "1099cdcdcbf31461740f7973681b254216c03a5b1f004f013027973603132a4d",
+        "originalSize": 23277,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ih": {
+      "file": "phoneme_ih.wav",
+      "sha256": "e97ba6e66c274ead2cd932dfca1a0a31064c11c8ccec7641c045d35731ddc6f8",
+      "size": 43852,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.369,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɪ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_ship_2023feb.mp3",
+        "originalSha256": "c80dcb7f1633351357999ad747132b6f26d23f3cfee546a1f5b524d003893eea",
+        "originalSize": 22509,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_aa": {
+      "file": "phoneme_aa.wav",
+      "sha256": "372124366927aab5c47cb05f97c65adc12275e2e3a22796ad9e03bf8bf61c8a0",
+      "size": 46924,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.465,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɑː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_father_2023feb.mp3",
+        "originalSha256": "b6ba49ad0d90462fa278383222c48900a5045244cb443a7d695bc7ede3837c16",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ae": {
+      "file": "phoneme_ae.wav",
+      "sha256": "e4f8681b1cc05275c2816ff222cc7b7020932d29faf2053365a2dccf823f2ef7",
+      "size": 44620,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.393,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "æ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_hat_2023feb.mp3",
+        "originalSha256": "00183f32637a26ca36f32648bca8118ed139fa463ee5cfd63f4f4b6c63f54030",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ah": {
+      "file": "phoneme_ah.wav",
+      "sha256": "a179fa269804baf63c512154aed94277f93a2aed6fb64328215e56f22a048d70",
+      "size": 42316,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.321,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʌ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_cup_2023feb.mp3",
+        "originalSha256": "f16d967dafb71ffbe09572c028f64f3fd8a3135fb9abfd60f6ccba7c97b3788f",
+        "originalSize": 21741,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_aw": {
+      "file": "phoneme_aw.wav",
+      "sha256": "c30428576a983e1c08ccc640f04d56cdc66c52f2767c7fe864da586f9807323c",
+      "size": 46924,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.465,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɔː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_horse_2023feb.mp3",
+        "originalSha256": "e9671d7cceabb35ee37fe2aad7e4e2e555c20e72c013cfa0952ea87440158dd3",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_oh": {
+      "file": "phoneme_oh.wav",
+      "sha256": "75e2c2b16c61c99ed80b59155197c6ef9dec2e49ef7d57192cce1664ad85e7a8",
+      "size": 42316,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.321,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɒ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_sock_2023feb.mp3",
+        "originalSha256": "43c6965757bcac6f81921120f0f4dd38d1fd530ed942a904b4d0fcc7d717e3a0",
+        "originalSize": 21741,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_uu": {
+      "file": "phoneme_uu.wav",
+      "sha256": "aa584c92a2815db61a63dac0facc943c873236ce8b4a119ca571178459168027",
+      "size": 46156,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.441,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "uː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_blue_2023feb.mp3",
+        "originalSha256": "1fded600dbad944747fee036f01de6d4f7367ca3be8bcbc60d0b3b18460ef33a",
+        "originalSize": 23661,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_uh": {
+      "file": "phoneme_uh.wav",
+      "sha256": "b763ba824bcc0ed017fe718d2d7c9d3c385d9baa27a2f15beb431043b1ef77fe",
+      "size": 42316,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.321,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʊ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_foot_2023feb.mp3",
+        "originalSha256": "af347a3a2f0ebdaf79fb5453db8b283908bb9f8ab563b815466d75d2516705b7",
+        "originalSize": 21741,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_eh": {
+      "file": "phoneme_eh.wav",
+      "sha256": "60d1e7d60a39ad1836e0b85792106bb26d5e53331d10682dc65293f173675d20",
+      "size": 42316,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.321,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "e",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_head_2023feb.mp3",
+        "originalSha256": "9af095907616d7cc7de9c254d25831377c31f1ee568b4d6b556ecfad324eac81",
+        "originalSize": 21741,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_er": {
+      "file": "phoneme_er.wav",
+      "sha256": "f2db9cad6a790d1a18a7cba01a2737ea69d9065794f7833848d2093364e315a4",
+      "size": 47692,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.489,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɜː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_bird_2023feb.mp3",
+        "originalSha256": "e066b63b8bc95c5f9fd8ded169e2710351530d6650320c28b43c4864491abc97",
+        "originalSize": 24429,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_schwa": {
+      "file": "phoneme_schwa.wav",
+      "sha256": "51f9b733209a7daea561eb67a02e6bb4ec32a1a35783839350f8fc8e362efbfa",
+      "size": 41548,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.297,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ə",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_above_2023feb.mp3",
+        "originalSha256": "faf82942f194c1b75e35f062eb685034d6b88023224d0ab077a29b358255cc1a",
+        "originalSize": 21357,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ey": {
+      "file": "phoneme_ey.wav",
+      "sha256": "26b08d2ff2bf5c474e2f4f4d6bb48d0b9365ad00847240511344b0f86cd87c6c",
+      "size": 46924,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.465,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "eɪ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_day_2023feb_002.mp3",
+        "originalSha256": "7321fc2b9ecb31ca42fb562c8f7a567a1ca8ed6614ea243c7949412bb9ec9cd3",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ay": {
+      "file": "phoneme_ay.wav",
+      "sha256": "198f7e111e24ff113721a04e83cfb1489c017d09e6cc6a7b9070eda4b46d9f35",
+      "size": 46924,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.465,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "aɪ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_eye_2023feb.mp3",
+        "originalSha256": "1ef39c3754f6e9ea502b94af6749b1c66207cf7c83c20c2f6a81d63785b44c9a",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_oy": {
+      "file": "phoneme_oy.wav",
+      "sha256": "8b739dfe311bf94227783796f7f6142a80abc4f824f79f2f3aae594ddd9ce34f",
+      "size": 47692,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.489,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɔɪ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_boy_2023feb.mp3",
+        "originalSha256": "69c7340fe7e373026fab9851328de6e47c3be7059f67b3cab171a6ea553177f0",
+        "originalSize": 24429,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ow": {
+      "file": "phoneme_ow.wav",
+      "sha256": "7c460a8aaf272ad350e6ab31b2cdf1d228efb11156d56a134e2eb543dd4481cb",
+      "size": 44620,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.393,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "əʊ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_nose_2023feb.mp3",
+        "originalSha256": "de0b42fa20fc7c2fe242173da855d12076104051f42ded7ae33472fb15fa041f",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_au": {
+      "file": "phoneme_au.wav",
+      "sha256": "526328782b55f5deecb00a0a2989e0faba639341b9e885307418fc3ac9530c10",
+      "size": 45388,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.417,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "aʊ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_mouth_2023feb.mp3",
+        "originalSha256": "6e393a9c6b3d02a60c94b28ce0032c905984f241dbff8e60eeb1d6002ee3efb9",
+        "originalSize": 23277,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ia": {
+      "file": "phoneme_ia.wav",
+      "sha256": "6a6e5c78f312a3a35feea5e1c02bde158efb789d366d53d1574c54e51d9cafe3",
+      "size": 45388,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.417,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɪə",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_ear_2023feb.mp3",
+        "originalSha256": "27be58533077b51d1936a02ba9b8a0b7111786afe75c6eb32f7a5dda36cc5210",
+        "originalSize": 23277,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ea": {
+      "file": "phoneme_ea.wav",
+      "sha256": "2c7c098388750d491e644ec18d8dcc4d5787d685241528b4effe203ca30ed418",
+      "size": 49228,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.537,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "eə",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_hair_2023feb.mp3",
+        "originalSha256": "2f9ae1324f185de032cd64370554f8da4852a0e9050c2456bee21953465b9b77",
+        "originalSize": 25197,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ua": {
+      "file": "phoneme_ua.wav",
+      "sha256": "378338dc80c7bb837571342c872607028855eea091651544900800b14fc00be1",
+      "size": 48460,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.513,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʊə",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_pure_2023feb.mp3",
+        "originalSha256": "1bee1afb521e46aad341df5670d265239d4a8165ba1ae7d0e1b113a18644cfa7",
+        "originalSize": 24813,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_p": {
+      "file": "phoneme_p.wav",
+      "sha256": "f8eaaf6853e2a32040c5822920a362cb1f241fed000db77fcec222361d4e68a8",
+      "size": 40012,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.249,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "p",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_pen_2023feb.mp3",
+        "originalSha256": "252cbc199de20722a121d8269863a6369f980776dbe75bf26379e665d2e32e7b",
+        "originalSize": 20589,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_b": {
+      "file": "phoneme_b.wav",
+      "sha256": "fbbc296fed43a4006192b9bfc717ff797620c50a477abaa153aca6e3a494f692",
+      "size": 40780,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.273,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "b",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_book_2023feb.mp3",
+        "originalSha256": "2dda21b55671fa296b719de741d193e45e73cd9ab7ed30e459e284ac717dd118",
+        "originalSize": 20973,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_t": {
+      "file": "phoneme_t.wav",
+      "sha256": "4c3ae93c38309afcf46e567123b5c55c7cf0aa80d953795ccfe89a2e03a22c04",
+      "size": 41548,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.297,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "t",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_town_2023feb.mp3",
+        "originalSha256": "b0b4dc368558a548775f484634b7980b72f7f1b966ecc9b39dfbb82cf35fee95",
+        "originalSize": 21357,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_d": {
+      "file": "phoneme_d.wav",
+      "sha256": "c009f0356e3916650d680b13f07608833907f62f466c46659d9a2eaf9f8ff3ca",
+      "size": 40780,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.273,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "d",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_day_2023feb_001.mp3",
+        "originalSha256": "188e014938c6044f4eeed4705081c97e27e71834bfd6c545b90617d878600a98",
+        "originalSize": 20973,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_k": {
+      "file": "phoneme_k.wav",
+      "sha256": "d4c094237d989d2a170d68b18cf52ca32a62e2edab69eeb32f200fcfed93b040",
+      "size": 40780,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.273,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "k",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_cat_2023feb.mp3",
+        "originalSha256": "54663938cda299e55d5f28cd9110173aa2746bb695f325cae26cb28e716330f3",
+        "originalSize": 20973,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_g": {
+      "file": "phoneme_g.wav",
+      "sha256": "679a37d3021269ed7318ae5254ebfb5a7681a2491ea590eb63c3b053317c6d6c",
+      "size": 43084,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.345,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɡ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_give_2023feb.mp3",
+        "originalSha256": "515fc52f6f055a4dca9c44ac354f7060d5fca4cd8ee511e225c2aee8bea84570",
+        "originalSize": 22125,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_f": {
+      "file": "phoneme_f.wav",
+      "sha256": "e75692bea80e61895f0eaa01da60cd1680940292da14d8d99edef4cde3b1eceb",
+      "size": 44620,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.393,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "f",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_fish_2023feb.mp3",
+        "originalSha256": "f234413ecf3d5f73526563207cc6044cad330b5328a9c65a950dcacfe6299d42",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_v": {
+      "file": "phoneme_v.wav",
+      "sha256": "6b6a7d9a15e52b9e4bbea97a8b5d0263976bcd56d2ac6dd1b144e4d4d1a63a4e",
+      "size": 46924,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.465,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "v",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_very_2023feb.mp3",
+        "originalSha256": "f12f6873923152326b353669dcb1543a73912da55b27e765736759c88173a6a6",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_th": {
+      "file": "phoneme_th.wav",
+      "sha256": "a99c457d802be74ab277025572bcdbd6e3ff667e99e6d2d4a235dbf2dcba6e29",
+      "size": 43852,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.369,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "θ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_think_2023feb.mp3",
+        "originalSha256": "42b72a0b466dadfaceab78b434b86dd8912c5fa44268889a12965d8e520c3ba7",
+        "originalSize": 22509,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_dh": {
+      "file": "phoneme_dh.wav",
+      "sha256": "9133426926a01a48baa657ec49794aa6c0ce93bfcb91dd0c14807c5e01f67f76",
+      "size": 44620,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.393,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ð",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_this_2023feb.mp3",
+        "originalSha256": "6ea6330ed8e94e91060e7ee555af6b2dad4bb5e697f4b866226978e497a45ce7",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_s": {
+      "file": "phoneme_s.wav",
+      "sha256": "7bb5d350bd3a23db52f670d55b3cd4f6d324aa6bed91d655026946af15f99059",
+      "size": 46924,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.465,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "s",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_say_2023feb.mp3",
+        "originalSha256": "2cd828e9cc943d8479a735643678fc0fad0e9038e7303a3bb6c9a0f05736cdc2",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_z": {
+      "file": "phoneme_z.wav",
+      "sha256": "8d4a6534700015a58e4a9dc4e6b057c8adf9b012f22224653d169f85c99fbe16",
+      "size": 46156,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.441,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "z",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_zoo_2023feb.mp3",
+        "originalSha256": "c07969a5e0d33d93afa06e85cc7f734bdf5df0679ad24b2ed39c56c6534d0de6",
+        "originalSize": 23661,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_sh": {
+      "file": "phoneme_sh.wav",
+      "sha256": "e4db19c465dcd5ea5cb79bd02e8716a07ded290dd6b8645dceb1710651f1a8b2",
+      "size": 44620,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.393,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʃ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_she_2023feb.mp3",
+        "originalSha256": "e10fea51af2a881a274c3c35ecc4c658cd71b2fc6020c656102a28de9edb36c3",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_zh": {
+      "file": "phoneme_zh.wav",
+      "sha256": "2803c42494f25d94a8c349b58213931845af552d3e899937272d49d8deb094d6",
+      "size": 46156,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.441,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʒ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_vision_2023feb.mp3",
+        "originalSha256": "69af6788ebfeda92fa925910a2f55ccca738b9b2e75fef6d624987e3a790a750",
+        "originalSize": 23661,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ch": {
+      "file": "phoneme_ch.wav",
+      "sha256": "77bbd7280f38cdd4aaca9ad55005502f9e4586eafcee3662cff061e9217b438b",
+      "size": 43084,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.345,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "tʃ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_cheese_2023feb.mp3",
+        "originalSha256": "9df454f6aed12720d151368be6cc5eb0f1a4af83b9fb7ddd533f2303059a2c7d",
+        "originalSize": 22125,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_jh": {
+      "file": "phoneme_jh.wav",
+      "sha256": "db415271273d251b7760c7f3cc8cf61eaf7dc87e78cb73fd888481090e387b24",
+      "size": 48460,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.513,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "dʒ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_jump_2023feb.mp3",
+        "originalSha256": "27cc3e61a18e6fc62935766a5b8571bbb0299f3c5783f3b562fa293fc1d24ebd",
+        "originalSize": 24813,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_m": {
+      "file": "phoneme_m.wav",
+      "sha256": "8fddc952b781c39a2965ac99401c5580089a46797671c6390465c9cfd4415df1",
+      "size": 46156,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.441,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "m",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_moon_2023feb.mp3",
+        "originalSha256": "86b8e470ed517fc853780709abbe1188b658c7136b18a40e7ceebe72da208fb7",
+        "originalSize": 23661,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_n": {
+      "file": "phoneme_n.wav",
+      "sha256": "be1e10b842642653440168674b05371f99068a61df17f69c791193c576295a13",
+      "size": 47692,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.489,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "n",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_name_2023feb.mp3",
+        "originalSha256": "e9d7ca643d039356dbde625652453217983244a0ead97ca3e47850dd229e901c",
+        "originalSize": 24429,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ng": {
+      "file": "phoneme_ng.wav",
+      "sha256": "61ef21ad16f4ecbf8af6eaffbc3b58b5e1f245aca9425f0b91b7f016a02f422d",
+      "size": 48460,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.513,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ŋ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_sing_2023feb.mp3",
+        "originalSha256": "ec40e55fd150d8841ef260dedb4381e5a00a7f17ece05346b0519e4a320aca82",
+        "originalSize": 24813,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_l": {
+      "file": "phoneme_l.wav",
+      "sha256": "f0bb6a0b3cd208fd75608208ea89f663415db703387836ca5eeae722cb64817b",
+      "size": 46924,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.465,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "l",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_look_2023feb.mp3",
+        "originalSha256": "3933149456955d58cd3b775769a17d30690dad694fa7f97917851d2d3374fdd7",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_r": {
+      "file": "phoneme_r.wav",
+      "sha256": "c62dd4033a1f93b02a45f8c7270e09314471c1f9b70aa377f3ec478a75708b87",
+      "size": 44620,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.393,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "r",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_run_2023feb.mp3",
+        "originalSha256": "e2013d418e55dae80df9cffe2610f70fc50732091108c194b38fc2c1294873c9",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_w": {
+      "file": "phoneme_w.wav",
+      "sha256": "23e39fa8cdaeddb6112c1db59b49a65f9834919418d4de62bd2abb415a368706",
+      "size": 43084,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.345,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "w",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_we_2023feb.mp3",
+        "originalSha256": "724fdba2a678fd22eb8bca38b1a22b7ab8b29c837e1221975f961b1647f51ab3",
+        "originalSize": 22125,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_y": {
+      "file": "phoneme_y.wav",
+      "sha256": "59218ef1b86f1727eba14f18a1dc1c7e01824571a90b2d3cc8a95451867230d8",
+      "size": 43852,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.369,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "j",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_yes_2023feb.mp3",
+        "originalSha256": "6ef7c5fe3a432e573f9dad7065d9186d03124910d3e688d86e40a3c5e940b4aa",
+        "originalSize": 22509,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_h": {
+      "file": "phoneme_h.wav",
+      "sha256": "cef7605f8886e8c9527e6cba98e9e0ca12ab9038e4ef7e2eadebc1f0bab13743",
+      "size": 43084,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.345,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "h",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_hand_2023feb.mp3",
+        "originalSha256": "cf9b53d00a6e0c314c93f87d96e64eb48a652632dd43933bbfcb6f7f4e64b7c7",
+        "originalSize": 22125,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_weakiy": {
+      "file": "phoneme_weakiy.wav",
+      "sha256": "9a3e167e380f89518af3ea8b5f60a7d5b4501418bba7b6529c6efe4acfb2f75c",
+      "size": 43852,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.369,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "i",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_happy_2023feb.mp3",
+        "originalSha256": "2ccdb47d8453e3365428fe21f63b7f317d5c037b81c83f78ceabc20430d50790",
+        "originalSize": 22509,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_weaku": {
+      "file": "phoneme_weaku.wav",
+      "sha256": "8d4ccb438d942604648bc46aa56a7928696c04fb1089cbfdafee4aac33ca315d",
+      "size": 44620,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.393,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "u",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_situation_2023feb.mp3",
+        "originalSha256": "be361121584d2fd3051dcd755166cf0929604ff9de5ff1c4f2e2283ffd6e9a8f",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    }
+  }
+}

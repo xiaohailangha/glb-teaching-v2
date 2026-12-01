@@ -6,6 +6,16 @@ import 'course_resources.dart';
 import 'package:just_audio/just_audio.dart';
 
 class SpeechPlayer extends AudioPlayer {
+  Future<void> setVerifiedMedia(Uint8List bytes, String hash) async {
+    final generation = ++_sourceGeneration;
+    final file = File(
+      '${Directory.systemTemp.path}/snow-speaks-audio/$hash.mp3',
+    );
+    await file.parent.create(recursive: true);
+    if (!await file.exists()) await file.writeAsBytes(bytes, flush: true);
+    if (generation == _sourceGeneration) await setFilePath(file.path);
+  }
+
   int _sourceGeneration = 0;
   Future<void> setVerifiedBytes(Uint8List bytes, String hash) async {
     final generation = ++_sourceGeneration;
@@ -13,7 +23,7 @@ class SpeechPlayer extends AudioPlayer {
       '${Directory.systemTemp.path}/snow-speaks-audio/$hash.wav',
     );
     await file.parent.create(recursive: true);
-    await file.writeAsBytes(bytes, flush: true);
+    if (!await file.exists()) await file.writeAsBytes(bytes, flush: true);
     if (generation != _sourceGeneration) return;
     await setFilePath(file.path);
   }
@@ -49,6 +59,9 @@ class SpeechPlayer extends AudioPlayer {
   }
 
   Future<void> unlockFromGesture() async {}
+  void useDuplexSession() {}
+  void restoreAudioSession() {}
+  void cancelPendingSeek() {}
   Future<void> preloadAssets(
     List<String> paths, {
     bool strict = false,

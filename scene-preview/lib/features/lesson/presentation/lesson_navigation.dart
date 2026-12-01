@@ -4,21 +4,28 @@ import '../application/lesson_controller.dart';
 import 'lesson_layout.dart';
 
 class LessonNavigation extends StatelessWidget {
-  const LessonNavigation({super.key, required this.controller});
+  const LessonNavigation({
+    super.key,
+    required this.controller,
+    this.onNavigate,
+  });
   final LessonController controller;
+  final void Function(int)? onNavigate;
   Widget arrow(int direction, String label, bool enabled, double size) =>
       Semantics(
         button: true,
         label: label,
         enabled: enabled,
-        child: Tooltip(
-          message: label,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: enabled ? () => controller.navigateCourse(direction) : null,
-            child: SizedBox(
-              width: size,
-              height: size,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled
+              ? () => (onNavigate ?? controller.navigateCourse)(direction)
+              : null,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Align(
+              alignment: Alignment.centerRight,
               child: Icon(
                 direction < 0 ? Icons.west_rounded : Icons.east_rounded,
                 size: size * .5,

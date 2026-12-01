@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../lesson/presentation/lesson_page.dart';
+import '../lesson/presentation/step_trial_page.dart';
 import 'auth_api.dart';
 import '../lesson/application/app_session_clock.dart';
 import 'entry_design.dart';
@@ -33,6 +34,7 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
+  static const _stepTrial = bool.fromEnvironment('SNOW_STEP_TRIAL');
   late final shared = widget.controller ?? LessonController();
   int sceneAttempt = 0;
   bool waitingForScene = false;
@@ -86,7 +88,7 @@ class _AuthGateState extends State<AuthGate> {
       authReady = true;
       if (results[1]['user'] is Map) {
         user = LearnerAccount.fromJson(results[1]['user'] as Map);
-        AppSessionClock.begin(user!.id);
+        if (!_stepTrial) AppSessionClock.begin(user!.id);
         unawaited(_prepareContent());
       }
     } catch (_) {
@@ -112,6 +114,10 @@ class _AuthGateState extends State<AuthGate> {
 
   Future<void> _prepareContent() async {
     if (!widget.prepareScene) return;
+    if (_stepTrial) {
+      CourseResources.instance.initializeStepTrial();
+      return;
+    }
     try {
       await CourseResources.instance.initialize();
     } catch (_) {
@@ -124,7 +130,8 @@ class _AuthGateState extends State<AuthGate> {
 
   void _go(int value, {bool backwards = false}) {
     if (value == 4) unawaited(_prepareContent());
-    if (value == 4 && user != null) AppSessionClock.begin(user!.id);
+    if (!_stepTrial && value == 4 && user != null)
+      AppSessionClock.begin(user!.id);
     final transferFocus =
         value != 4 &&
         (phoneFocus.hasFocus || codeFocus.hasFocus || nameFocus.hasFocus);
@@ -290,11 +297,17 @@ class _AuthGateState extends State<AuthGate> {
     }
     if (user == null) throw const AuthFailure('请先登录');
 
-    await shared.bindAccount(
-      id: user!.id,
-      name: user!.nickname,
-      saveName: api.rename,
-    );
+    if (_stepTrial) {
+      shared.accountId = user!.id;
+      shared.nickname = user!.nickname;
+      shared.saveAccountNickname = api.rename;
+    } else {
+      await shared.bindAccount(
+        id: user!.id,
+        name: user!.nickname,
+        saveName: api.rename,
+      );
+    }
     if (!kIsWeb) {
       await SystemChrome.setPreferredOrientations(const [
         DeviceOrientation.landscapeLeft,
@@ -425,7 +438,15 @@ class _AuthGateState extends State<AuthGate> {
                       teachingLayout: inLesson,
                     ),
                   ),
-                if (inLesson)
+                if (inLesson && _stepTrial)
+                  StepTrialPage(
+                    key: ValueKey(user?.id ?? 'guest'),
+                    account: user,
+                    auth: api,
+                    onLeave: _leave,
+                    sharedController: shared,
+                  ),
+                if (inLesson && !_stepTrial)
                   LessonPage(
                     key: ValueKey(user?.id ?? 'guest'),
                     account: user,

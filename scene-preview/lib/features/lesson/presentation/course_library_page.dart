@@ -1,15 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../../core/avatar/scene/course_resources.dart';
-
-import '../application/lesson_controller.dart';
 import '../domain/course_catalog.dart';
 
 const _night = Color(0xFF111D26);
+const _accent = Color(0xFFBDE5DD);
+const _unavailable = [Color(0xFFBFC3C5), Color(0xFF999FA4)];
 const _palettes = [
   [Color(0xFFFFC985), Color(0xFFF48168)],
   [Color(0xFFB2EFE0), Color(0xFF56B8B6)],
@@ -23,12 +22,10 @@ const _palettes = [
 
 /// The teaching route stays mounted and visible through the frosted overlay.
 Future<void> showCourseLibrary(
-  BuildContext context,
-  LessonController controller, {
-  List<CourseInfo> additions = const [],
-  FormalDirectory? directory,
-  Future<void> Function(String)? onAdditionalSelected,
-  Future<void> Function(String)? onTrialSelected,
+  BuildContext context, {
+  required FormalDirectory directory,
+  String? initialCourseId,
+  required FutureOr<void> Function(CourseInfo) onSelected,
 }) {
   final reduced = MediaQuery.disableAnimationsOf(context);
   return Navigator.of(context).push<void>(
@@ -39,11 +36,9 @@ Future<void> showCourseLibrary(
       transitionDuration: Duration(milliseconds: reduced ? 0 : 220),
       reverseTransitionDuration: Duration(milliseconds: reduced ? 0 : 180),
       pageBuilder: (_, _, _) => CourseLibraryPage(
-        controller: controller,
-        additions: additions,
         directory: directory,
-        onAdditionalSelected: onAdditionalSelected,
-        onTrialSelected: onTrialSelected,
+        initialCourseId: initialCourseId,
+        onSelected: onSelected,
       ),
       transitionsBuilder: (_, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
@@ -54,118 +49,90 @@ Future<void> showCourseLibrary(
 class CourseLibraryPage extends StatefulWidget {
   const CourseLibraryPage({
     super.key,
-    required this.controller,
-    this.additions = const [],
-    this.directory,
-    this.onAdditionalSelected,
-    this.onTrialSelected,
+    required this.directory,
+    this.initialCourseId,
+    required this.onSelected,
   });
-  final List<CourseInfo> additions;
-  final FormalDirectory? directory;
-  final Future<void> Function(String)? onAdditionalSelected;
-  final Future<void> Function(String)? onTrialSelected;
-  final LessonController controller;
+  final FormalDirectory directory;
+  final String? initialCourseId;
+  final FutureOr<void> Function(CourseInfo) onSelected;
+
   @override
   State<CourseLibraryPage> createState() => _CourseLibraryPageState();
 }
 
 class _CourseLibraryPageState extends State<CourseLibraryPage>
     with SingleTickerProviderStateMixin {
-  late final bool _formal;
   String _unit = '';
-  List<CourseInfo> get catalog => _formal
-      ? widget.directory!.courses
-      : [...courseCatalog, ...widget.additions];
-  List<CourseType> get types => _formal
-      ? [
-          for (final name in widget.directory!.categories)
-            CourseType(
-              name,
-              name,
-              catalog
-                  .where((c) => c.category == name)
-                  .map((c) => c.id)
-                  .toList(),
-            ),
-        ]
-      : [
-          ...courseTypes,
-          if (widget.additions.isNotEmpty)
-            CourseType(
-              'b101',
-              '正式课程',
-              widget.additions.map((c) => c.id).toList(),
-            ),
-        ];
+  List<CourseInfo> get catalog => widget.directory.courses;
+  late final types = [
+    for (final name in widget.directory.categories)
+      CourseType(
+        name,
+        name,
+        catalog.where((c) => c.category == name).map((c) => c.id).toList(),
+      ),
+  ];
   late final AnimationController _position;
   late List<int> _indices;
   late String _type;
   bool _opening = false;
   double _stride = 220;
-  int get _page => _position.value.round() % _indices.length;
-  int get _index => _indices[_page];
+  int get _page => _position.value.round();
+  double _bounded(double position) => position.clamp(0, _indices.length - 1);
   @override
   void initState() {
     super.initState();
-    _formal = widget.directory != null;
-    final initial = catalog.indexWhere(
-      (c) => c.id == widget.controller.courseId,
-    );
+    final selectedId =
+        widget.initialCourseId ??
+        (catalog.where((course) => course.status == 'published').firstOrNull ??
+                catalog.first)
+            .id;
+    final initial = catalog.indexWhere((c) => c.id == selectedId);
     final type = types.firstWhere(
-      (type) => type.courseIds.contains(widget.controller.courseId),
+      (type) => type.courseIds.contains(selectedId),
       orElse: () => types.firstWhere(
         (t) => t.courseIds.contains(catalog.first.id),
         orElse: () => types.first,
       ),
     );
     _type = type.id;
-    if (_formal) {
-      _unit =
-          widget.directory!.units.firstWhere(
-                (u) => u['category'] == _type,
-              )['id']
+    _unit = initial >= 0
+        ? catalog[initial].unit
+        : widget.directory.units.firstWhere((u) => u['category'] == _type)['id']
               as String;
-    }
     _indices = [
       for (var i = 0; i < catalog.length; i++)
-        if (type.courseIds.contains(catalog[i].id) &&
-            (!_formal || catalog[i].unit == _unit))
+        if (type.courseIds.contains(catalog[i].id) && catalog[i].unit == _unit)
           i,
     ];
-    _position = AnimationController.unbounded(
+    _position = AnimationController(
       vsync: this,
-      value: (_indices.length * 1000 + math.max(0, _indices.indexOf(initial)))
-          .toDouble(),
+      upperBound: math.max(1, catalog.length - 1).toDouble(),
+      value: math.max(0, _indices.indexOf(initial)).toDouble(),
     );
   }
 
   void _filter(CourseType type) {
     if (_opening || _type == type.id) return;
-    final previous = _index;
     _position.stop();
     setState(() {
       _type = type.id;
-      if (_formal) {
-        _unit =
-            widget.directory!.units.firstWhere(
-                  (u) => u['category'] == _type,
-                )['id']
-                as String;
-      }
+      _unit =
+          widget.directory.units.firstWhere((u) => u['category'] == _type)['id']
+              as String;
       _indices = [
         for (var i = 0; i < catalog.length; i++)
           if (type.courseIds.contains(catalog[i].id) &&
-              (!_formal || catalog[i].unit == _unit))
+              catalog[i].unit == _unit)
             i,
       ];
-      _position.value =
-          (_indices.length * 1000 + math.max(0, _indices.indexOf(previous)))
-              .toDouble();
+      _position.value = 0;
     });
   }
 
-  void _selectUnit(String? value) {
-    if (_opening || value == null || value == _unit) return;
+  void _selectUnit(String value) {
+    if (_opening || value == _unit) return;
     _position.stop();
     setState(() {
       _unit = value;
@@ -173,49 +140,39 @@ class _CourseLibraryPageState extends State<CourseLibraryPage>
         for (var i = 0; i < catalog.length; i++)
           if (catalog[i].category == _type && catalog[i].unit == _unit) i,
       ];
-      _position.value = (_indices.length * 1000).toDouble();
+      _position.value = 0;
     });
   }
 
   void _settle(double target) {
     if (_opening) return;
+    final position = _bounded(target);
     if (MediaQuery.disableAnimationsOf(context)) {
-      _position.value = target;
+      _position.value = position;
     } else {
       _position.animateTo(
-        target,
-        duration: const Duration(milliseconds: 420),
+        position,
+        duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
       );
     }
   }
 
   void _activate(int slot) {
-    if (_opening) return;
-    if (slot == _position.value.round()) {
-      _open();
+    final course = catalog[_indices[slot]];
+    if (_opening || course.status != 'published') return;
+    if (slot == _page) {
+      _open(course);
     } else {
       _settle(slot.toDouble());
     }
   }
 
-  Future<void> _open() async {
-    if (_opening) return;
+  Future<void> _open(CourseInfo course) async {
     _position.stop();
-    final course = catalog[_index];
-    if (_formal && course.status != 'published') {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('这节课正在制作，完成验收后开放学习')));
-      return;
-    }
     setState(() => _opening = true);
     try {
-      if (_formal || widget.additions.any((c) => c.id == course.id)) {
-        await widget.onAdditionalSelected?.call(course.id);
-      } else {
-        await widget.onAdditionalSelected?.call('');
-        await widget.controller.selectCourse(course.id);
-      }
+      await widget.onSelected(course);
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (!mounted) return;
@@ -244,15 +201,16 @@ class _CourseLibraryPageState extends State<CourseLibraryPage>
         cardHeight * .70,
       );
       final position = _position.value;
-      final center = position.round();
+      final center = _page;
       _stride = width * .72;
-      final slots =
-          _indices.length == 1
-                ? [center]
-                : [for (var i = center - 3; i <= center + 3; i++) i]
-            ..sort(
-              (a, b) => (b - position).abs().compareTo((a - position).abs()),
-            );
+      final slots = [
+        for (
+          var i = math.max(0, center - 3);
+          i <= math.min(_indices.length - 1, center + 3);
+          i++
+        )
+          i,
+      ]..sort((a, b) => (b - position).abs().compareTo((a - position).abs()));
       return Semantics(
         container: true,
         explicitChildNodes: true,
@@ -265,7 +223,9 @@ class _CourseLibraryPageState extends State<CourseLibraryPage>
               : (_) => _position.stop(),
           onHorizontalDragUpdate: _opening || _indices.length < 2
               ? null
-              : (event) => _position.value -= event.delta.dx / _stride,
+              : (event) => _position.value = _bounded(
+                  _position.value - event.delta.dx / _stride,
+                ),
           onHorizontalDragEnd: _opening || _indices.length < 2
               ? null
               : (event) {
@@ -289,6 +249,14 @@ class _CourseLibraryPageState extends State<CourseLibraryPage>
                       builder: (context) {
                         final delta = slot - position;
                         final distance = delta.abs();
+                        final course = catalog[_indices[slot]];
+                        final published = course.status == 'published';
+                        final canOpen = published && !_opening;
+                        final action = !published
+                            ? '未开放'
+                            : slot == center
+                            ? '进入课程'
+                            : '居中课程';
                         return Transform.translate(
                           offset: Offset(
                             delta * width * .62,
@@ -310,28 +278,34 @@ class _CourseLibraryPageState extends State<CourseLibraryPage>
                                   child: Semantics(
                                     key: slot == center
                                         ? const ValueKey('active-course-target')
-                                        : ValueKey('side-course-$slot'),
+                                        : ValueKey(course.id),
                                     container: true,
-                                    button: true,
-                                    enabled: !_opening,
-                                    label:
-                                        '${slot == center ? '进入课程' : '居中课程'}：${catalog[_indices[slot % _indices.length]].title}',
-                                    onTap: _opening
-                                        ? null
-                                        : () => _activate(slot),
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      excludeFromSemantics: true,
-                                      onTap: _opening
-                                          ? null
-                                          : () => _activate(slot),
-                                      child: ExcludeSemantics(
-                                        child: _Poster(
-                                          course:
-                                              catalog[_indices[slot %
-                                                  _indices.length]],
-                                          index:
-                                              _indices[slot % _indices.length],
+                                    button: published,
+                                    enabled: canOpen,
+                                    label: '$action：${course.title}',
+                                    onTap: canOpen
+                                        ? () => _activate(slot)
+                                        : null,
+                                    child: AbsorbPointer(
+                                      absorbing: !canOpen,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        excludeFromSemantics: true,
+                                        onTap: canOpen
+                                            ? () => _activate(slot)
+                                            : null,
+                                        child: ExcludeSemantics(
+                                          child: _Poster(
+                                            course: course,
+                                            colors: published
+                                                ? _palettes[types.indexWhere(
+                                                        (type) =>
+                                                            type.id ==
+                                                            course.category,
+                                                      ) %
+                                                      _palettes.length]
+                                                : _unavailable,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -381,61 +355,11 @@ class _CourseLibraryPageState extends State<CourseLibraryPage>
                 animation: _position,
                 builder: (context, _) => Column(
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text(
-                        '正式课程',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                    if (widget.onTrialSelected != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Wrap(
-                          spacing: 8,
-                          children: [
-                            for (final entry in const {
-                              'N26-U006-L04': '试教 · and / or',
-                              'N26-U084-L01': '试教 · 承认不同，再说想法',
-                            }.entries)
-                              TextButton(
-                                onPressed: _opening
-                                    ? null
-                                    : () async {
-                                        setState(() => _opening = true);
-                                        try {
-                                          await widget.onTrialSelected!(
-                                            entry.key,
-                                          );
-                                          if (mounted) Navigator.pop(context);
-                                        } catch (error) {
-                                          if (mounted) {
-                                            setState(() => _opening = false);
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              SnackBar(
-                                                content: Text(error.toString()),
-                                              ),
-                                            );
-                                          }
-                                        }
-                                      },
-                                child: Text(
-                                  entry.value,
-                                  style: const TextStyle(
-                                    color: Color(0xFFBDE5DD),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
                     Padding(
                       padding: const EdgeInsets.only(
-                        left: 12,
-                        right: 10,
-                        top: 3,
+                        left: 16,
+                        right: 12,
+                        top: 2,
                       ),
                       child: Row(
                         children: [
@@ -449,53 +373,78 @@ class _CourseLibraryPageState extends State<CourseLibraryPage>
                           ),
                           IconButton(
                             tooltip: '关闭课程',
+                            constraints: const BoxConstraints.tightFor(
+                              width: 36,
+                              height: 36,
+                            ),
+                            padding: EdgeInsets.zero,
                             onPressed: _opening
                                 ? null
                                 : () => Navigator.pop(context),
                             icon: const Icon(
                               Icons.close_rounded,
+                              size: 21,
                               color: Colors.white,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    if (_formal)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: CourseTypeStrip(
-                          types: [
-                            for (final u in widget.directory!.units.where(
-                              (u) => u['category'] == _type,
-                            ))
-                              CourseType(
-                                u['id'] as String,
-                                u['title'] as String,
-                                (u['courses'] as List).cast<String>(),
-                              ),
-                          ],
-                          selected: _unit,
-                          enabled: !_opening,
-                          onSelected: (unit) => _selectUnit(unit.id),
-                        ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: CourseTypeStrip(
+                        types: [
+                          for (final u in widget.directory.units.where(
+                            (u) => u['category'] == _type,
+                          ))
+                            CourseType(
+                              u['id'] as String,
+                              u['title'] as String,
+                              catalog
+                                  .where((course) => course.unit == u['id'])
+                                  .map((course) => course.id)
+                                  .toList(),
+                            ),
+                        ],
+                        selected: _unit,
+                        enabled: !_opening,
+                        onSelected: (unit) => _selectUnit(unit.id),
                       ),
+                    ),
                     Expanded(child: _deck()),
                     Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 14),
-                      child: Semantics(
-                        label: '当前类型第${_page + 1}节，共${_indices.length}节课程',
-                        child: ExcludeSemantics(
-                          child: Text(
-                            '${(_page + 1).toString().padLeft(2, '0')} / ${_indices.length.toString().padLeft(2, '0')}',
-                            key: const ValueKey('course-position'),
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                              letterSpacing: 2,
-                              fontWeight: FontWeight.w500,
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (_indices.length > 1)
+                            _pageArrow(
+                              '上一张课程卡片',
+                              Icons.chevron_left,
+                              _page > 0 ? _page - 1 : null,
+                            ),
+                          Semantics(
+                            label: '当前类型第${_page + 1}节，共${_indices.length}节课程',
+                            child: ExcludeSemantics(
+                              child: Text(
+                                '${(_page + 1).toString().padLeft(2, '0')} / ${_indices.length.toString().padLeft(2, '0')}',
+                                key: const ValueKey('course-position'),
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                  letterSpacing: 2,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                          if (_indices.length > 1)
+                            _pageArrow(
+                              '下一张课程卡片',
+                              Icons.chevron_right,
+                              _page < _indices.length - 1 ? _page + 1 : null,
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -506,6 +455,18 @@ class _CourseLibraryPageState extends State<CourseLibraryPage>
         ),
       ),
     ),
+  );
+
+  Widget _pageArrow(String label, IconData icon, int? page) => IconButton(
+    tooltip: label,
+    constraints: const BoxConstraints.tightFor(width: 36, height: 32),
+    padding: EdgeInsets.zero,
+    style: IconButton.styleFrom(
+      foregroundColor: Colors.white70,
+      disabledForegroundColor: Colors.white24,
+    ),
+    onPressed: page == null || _opening ? null : () => _settle(page.toDouble()),
+    icon: Icon(icon, size: 22),
   );
 }
 
@@ -564,7 +525,7 @@ class _CourseTypeStripState extends State<CourseTypeStrip> {
       children: [
         for (final type in widget.types)
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 6),
             child: Semantics(
               selected: widget.selected == type.id,
               child: TextButton(
@@ -577,14 +538,12 @@ class _CourseTypeStripState extends State<CourseTypeStrip> {
                     : null,
                 style: TextButton.styleFrom(
                   foregroundColor: widget.selected == type.id
-                      ? _night
+                      ? _accent
                       : Colors.white70,
-                  backgroundColor: widget.selected == type.id
-                      ? Colors.white.withValues(alpha: .92)
-                      : Colors.white.withValues(alpha: .08),
-                  minimumSize: const Size(48, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  shape: const StadiumBorder(),
+                  backgroundColor: Colors.transparent,
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
                 child: Text(
                   type.title,
@@ -593,6 +552,10 @@ class _CourseTypeStripState extends State<CourseTypeStrip> {
                     fontWeight: widget.selected == type.id
                         ? FontWeight.w700
                         : FontWeight.w500,
+                    decoration: widget.selected == type.id
+                        ? TextDecoration.underline
+                        : TextDecoration.none,
+                    decorationColor: _accent,
                   ),
                 ),
               ),
@@ -604,10 +567,11 @@ class _CourseTypeStripState extends State<CourseTypeStrip> {
 }
 
 class _Poster extends StatelessWidget {
-  const _Poster({required this.index, this.course});
-  final CourseInfo? course;
-  CourseInfo get info => course ?? courseCatalog[index];
-  final int index;
+  const _Poster({required this.course, required this.colors});
+  final CourseInfo course;
+  final List<Color> colors;
+  CourseInfo get info => course;
+  bool get published => course.status == 'published';
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
@@ -628,10 +592,7 @@ class _Poster extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors:
-                        _palettes[(courseTypes
-                            .indexWhere((t) => t.courseIds.contains(info.id))
-                            .clamp(0, _palettes.length - 1))],
+                    colors: colors,
                   ),
                 ),
                 child: Stack(
@@ -679,11 +640,6 @@ class _Poster extends StatelessWidget {
                             ),
                           ),
                           const Spacer(),
-                          const Icon(
-                            Icons.auto_awesome,
-                            size: 17,
-                            color: Color(0xFF34434A),
-                          ),
                         ],
                       ),
                     ),
@@ -715,39 +671,13 @@ class _Poster extends StatelessWidget {
                       right: 0,
                       top: designHeight * .36,
                       height: designHeight * .42,
-                      child: info.unit.isNotEmpty
-                          ? const Icon(
-                              Icons.menu_book_rounded,
-                              size: 126,
-                              color: Color(0xFF34434A),
-                            )
-                          : info.id.startsWith('B1.01')
-                          ? Icon(
-                              const [
-                                Icons.waving_hand_rounded,
-                                Icons.sentiment_satisfied_alt,
-                                Icons.badge_outlined,
-                                Icons.chat_bubble_outline,
-                                Icons.public,
-                                Icons.forum_outlined,
-                              ][((int.tryParse(info.asset.split('-').last) ??
-                                          1) -
-                                      1)
-                                  .clamp(0, 5)],
-                              size: 126,
-                              color: const Color(0xFF34434A),
-                            )
-                          : SvgPicture.asset(
-                              info.asset.startsWith('adult-')
-                                  ? 'assets/avatar/images/apple.svg'
-                                  : 'assets/avatar/images/cover-${info.asset}.svg',
-                              bundle: CourseResources.instance,
-                              semanticsLabel:
-                                  '${info.title.split(' · ').last}主题插图',
-                              fit: BoxFit.contain,
-                              placeholderBuilder: (_) =>
-                                  const SizedBox.shrink(),
-                            ),
+                      child: Icon(
+                        published
+                            ? Icons.menu_book_rounded
+                            : Icons.lock_outline_rounded,
+                        size: 126,
+                        color: const Color(0xFF34434A),
+                      ),
                     ),
                     Positioned(
                       left: 25,
@@ -758,7 +688,7 @@ class _Poster extends StatelessWidget {
                         children: [
                           if (info.number.isNotEmpty)
                             Text(
-                              '第${info.number}课 · ${info.status == 'published' ? '已开放' : '制作中'}',
+                              '第${info.number}课 · ${published ? '已开放' : '未开放'}',
                               style: const TextStyle(
                                 color: Color(0xFF34434A),
                                 fontSize: 12,
@@ -773,16 +703,18 @@ class _Poster extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            info.example.isEmpty ? info.goal : info.example,
-                            textScaler: TextScaler.noScaling,
-                            style: const TextStyle(
-                              color: Color(0xFF34434A),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                          if (published) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              info.example.isEmpty ? info.goal : info.example,
+                              textScaler: TextScaler.noScaling,
+                              style: const TextStyle(
+                                color: Color(0xFF34434A),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

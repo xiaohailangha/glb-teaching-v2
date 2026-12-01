@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../core/app_origin.dart';
+import '../../core/classroom_perf.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -48,7 +49,7 @@ class AuthApi {
             .send(request)
             .timeout(Duration(seconds: path.endsWith('/oral') ? 100 : 20)),
       );
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final body = classroomMeasure('api-json', () => jsonDecode(response.body)) as Map<String, dynamic>;
       if (response.statusCode >= 400) {
         throw AuthFailure(
           body['error'] as String? ?? '暂时无法完成，请稍后再试',

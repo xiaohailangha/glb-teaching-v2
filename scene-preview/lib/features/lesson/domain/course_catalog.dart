@@ -11,37 +11,53 @@ class CourseInfo {
     this.unit = '',
     this.number = '',
     this.status = 'published',
+    this.planIndex = 0,
   });
   final String id, asset, title, goal, category, coverTitle, example;
   final List<String> reviewWords;
   final String unit, number, status;
+  final int planIndex;
+  int? get numberValue => int.tryParse(number);
 }
 
-/// Approved planning catalogue; availability is separate from directory data.
+/// The official catalogue lists pending courses as well as playable courses.
 class FormalDirectory {
   FormalDirectory(Map<String, dynamic> data)
-    : categories = (data['categories'] as List)
-          .map((c) => c['name'] as String)
-          .toList(),
-      units = (data['units'] as List)
-          .map((u) => Map<String, dynamic>.from(u as Map))
-          .toList(),
-      courses = (data['courses'] as List)
-          .map(
-            (c) => CourseInfo(
-              c['id'] as String,
-              '',
-              c['title'] as String,
-              c['goal'] as String,
-              category: c['category'] as String,
-              unit: c['unit'] as String,
-              number: (c['order'] as int).toString().padLeft(3, '0'),
-              status: c['status'] as String,
-              coverTitle: c['title'] as String,
-              example: c['status'] == 'published' ? '开始学习' : '课程制作中',
+    : categories = [
+        for (final category in data['categories'] as List)
+          (category['title'] ?? category['name']) as String,
+      ],
+      units = [
+        for (final unit in data['units'] as List)
+          Map<String, dynamic>.from(unit as Map),
+      ],
+      courses = [
+        for (final c in data['courses'] as List)
+          CourseInfo(
+            c['id'] as String,
+            c['plan'] as String? ?? '',
+            c['title'] as String,
+            c['goal'] as String,
+            category: c['category'] as String,
+            unit: c['unit'] as String,
+            number: ((c['number'] ?? c['order']) as int).toString().padLeft(
+              3,
+              '0',
             ),
-          )
-          .toList();
+            status: c['status'] as String,
+            planIndex: c['planIndex'] as int? ?? 0,
+            coverTitle: c['title'] as String,
+            example: c['status'] == 'published' ? '开始学习' : '课程制作中',
+          ),
+      ] {
+    if (courses.isEmpty ||
+        courses.map((course) => course.id).toSet().length != courses.length ||
+        courses.any(
+          (course) => course.status == 'published' && course.asset.isEmpty,
+        )) {
+      throw const FormatException('正式课程目录无效');
+    }
+  }
   final List<String> categories;
   final List<Map<String, dynamic>> units;
   final List<CourseInfo> courses;

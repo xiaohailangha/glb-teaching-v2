@@ -1,0 +1,104 @@
+{
+  "date": "2026-11-12",
+  "scope": "Shared teaching engine, review overview / summary / vocabulary boundaries, audio interaction and lifecycle",
+  "release": {
+    "schema": "snow-speaks.web-release/1",
+    "revision": "stable-teaching-20261110-v1",
+    "mainSha256": "f183177e06f9ee3e8a448dd209e27c410bca8d6b715f9d62dc0aa854ef249407",
+    "mainFile": "main.f183177e06f9ee3e.dart.js",
+    "bootstrapFile": "flutter_bootstrap.d2f900a217d20d23.js",
+    "indexFile": "index.13abcf969312658a.html"
+  },
+  "publishedHashVerified": true,
+  "changes": [
+    "Suppress unchanged microphone signals and skip PCM energy scans when narration/assessment/no speech target makes capture unnecessary.",
+    "Reuse exact verified immutable inline audio bytes and packaged phoneme maps; retain integrity validation for changed payloads and bounded caches.",
+    "Manual navigation displays the authored board without restarting its entrance animation.",
+    "Course selection unlocks audio synchronously and starts after initialization without another tap.",
+    "Background pause preserves current audio seconds and remaining queue; foreground restores active sessions, not user-paused sessions or completed narration."
+  ],
+  "tests": {
+    "flutterPassed": 158,
+    "webPassed": 7,
+    "build": "passed",
+    "sourceWhitespace": "passed",
+    "coverage": "All eight configured courses in automated controller/layout suite; physical device samples are narrower."
+  },
+  "device": {
+    "kind": "Connected physical iPhone Safari",
+    "viewport": {
+      "width": 832,
+      "height": 364
+    },
+    "automatedInput": "WebInspector-dispatched pointer events; one inspector-emulated gesture enabled audio after reload. Not physical finger input.",
+    "writes": "POST progress/batch intercepted; speech evaluation blocked; no production progress reset or fabricated mastery."
+  },
+  "userConfirmed": {
+    "courseSelectionStartsImmediately": true,
+    "backgroundReturnsAtInterruptedPosition": true,
+    "source": "Explicit replies in this conversation"
+  },
+  "runs": {
+    "before341": {
+      "file": "work/phone-boundary-before.json",
+      "actions": 30,
+      "durationMs": 3960,
+      "maxFrameGapMs": 107,
+      "playingEvents": 0,
+      "maxConcurrentPlayers": 0,
+      "errors": []
+    },
+    "after341WithoutAutoplay": {
+      "file": "work/phone-boundary-after.json",
+      "actions": 30,
+      "durationMs": 4251,
+      "maxFrameGapMs": 40,
+      "playingEvents": 0,
+      "maxConcurrentPlayers": 0,
+      "errors": []
+    },
+    "after527WithForwardedAudio": {
+      "file": "work/phone-527-mixed-after.json",
+      "actions": 50,
+      "durationMs": 6962,
+      "maxFrameGapMs": 519,
+      "playingEvents": 7,
+      "maxConcurrentPlayers": 1,
+      "errors": []
+    },
+    "after417DirectProductionAudio": {
+      "file": "work/phone-417-direct-after.json",
+      "actions": 50,
+      "durationMs": 6579,
+      "maxFrameGapMs": 113,
+      "playingEvents": 2,
+      "maxConcurrentPlayers": 1,
+      "errors": []
+    },
+    "after341DirectProductionAudio": {
+      "file": "work/phone-341-direct-after.json",
+      "actions": 50,
+      "durationMs": 6420,
+      "maxFrameGapMs": 76,
+      "playingEvents": 0,
+      "maxConcurrentPlayers": 0,
+      "errors": []
+    }
+  },
+  "stablePlayback": {
+    "wordTapToPlayingMs": 324,
+    "ipaTapToPlayingMs": 230,
+    "concurrentPlayers": 1,
+    "mediaErrors": [],
+    "source": "work/phone-stable-direct-after.json",
+    "note": "Fast cancelled taps need not reach playing; after the burst, stable narration and auditions did play."
+  },
+  "limitations": [
+    "Residual short frame gaps remain (direct audio samples max 76 / 113 ms). Not a zero-jank acceptance.",
+    "A 519 ms gap occurred with inspector-forwarded audio; after switching audio GETs to direct production reads it was not reproduced in the two subsequent samples. Causality is unproven.",
+    "The early apparent 8-second start included test forwarding overhead and is not a reliable production start latency.",
+    "An attempted 417 baseline was still in the course menu and is excluded.",
+    "No new UK accent acceptance, human assessment accuracy or full eight-course phone replay is claimed."
+  ],
+  "cleanup": "Page bootstrap cleared, Network interception disabled, phone page reloaded to normal service and instrumentation absence verified; inspector session closed."
+}

@@ -9,19 +9,20 @@ import '../../auth/auth_api.dart';
 import 'lesson_controller.dart';
 import 'app_session_clock.dart';
 
+const learningEpoch = 'formal723-reset-20261125';
+
 /// Account-bound, local-first queue. Guest and management preview are excluded.
 class LearningSync with WidgetsBindingObserver {
-  LearningSync(this.controller, {AuthApi? api}) : api = api ?? AuthApi();
+  LearningSync(this.controller, {AuthApi? api, this.trackActivity = true})
+    : api = api ?? AuthApi();
   final LessonController controller;
   final AuthApi api;
+  final bool trackActivity;
   final String session =
       '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 30)}';
   final stopwatch = Stopwatch()..start();
   final intervals = <Map<String, dynamic>>[];
   final events = <Map<String, dynamic>>[];
-  final revisions = <String, int>{};
-  final saved = <String, String>{};
-  bool curriculumOverlay = false;
   String curriculumCourse = '';
   Timer? timer;
   bool visible = true, sending = false, disposed = false, initialized = false;
@@ -30,8 +31,8 @@ class LearningSync with WidgetsBindingObserver {
       lastInteraction = 0,
       sequence = 0;
   late final String account = controller.accountId;
-  String get key => 'account:$account:formal-learning-upload-v2';
-  bool get enabled => account.isNotEmpty;
+  String get key => 'account:$account:$learningEpoch:learning-upload';
+  bool get enabled => trackActivity && account.isNotEmpty;
   Future<void> start() async {
     if (!enabled) return;
     WidgetsBinding.instance.addObserver(this);
@@ -50,15 +51,6 @@ class LearningSync with WidgetsBindingObserver {
       );
     } catch (_) {}
     if (disposed) return;
-    final storedRevisions = jsonDecode(
-      prefs.getString('account:$account:formal-cloud-revisions') ?? '{}',
-    ) as Map;
-    for (final entry in storedRevisions.entries) {
-      if (entry.value is int) {
-        revisions[entry.key.toString()] = entry.value as int;
-      }
-    }
-    controller.onLearningEvent = event;
     lastTick = stopwatch.elapsedMilliseconds;
     lastWall =
         (AppSessionClock.account == account
@@ -78,14 +70,26 @@ class LearningSync with WidgetsBindingObserver {
     lastInteraction = stopwatch.elapsedMilliseconds;
   }
 
-  void event(String type, [Map<String, dynamic> detail = const {}]) {
+  void guidedEvent(String course, String type) => _queueEvent(
+    course,
+    'guided',
+    type,
+    const {'guided': true, 'independentMastery': false},
+  );
+
+  void _queueEvent(
+    String course,
+    String stage,
+    String type,
+    Map<String, dynamic> detail,
+  ) {
     if (!enabled || disposed) return;
     if (['start', 'help', 'skip', 'pass', 'correct'].contains(type)) interact();
     events.add({
       'id': '$session-e${sequence++}',
       'at': DateTime.now().millisecondsSinceEpoch,
-      'course': controller.courseId,
-      'stage': controller.courseStep,
+      'course': course,
+      'stage': stage,
       'type': type,
       'detail': detail,
     });
@@ -108,9 +112,7 @@ class LearningSync with WidgetsBindingObserver {
           'start': start,
           'end': end,
           'active': true,
-          'course': curriculumOverlay
-              ? curriculumCourse
-              : (controller.adultCourse ? controller.courseId : ''),
+          'course': curriculumCourse,
         });
         start = end;
       }
@@ -151,11 +153,7 @@ class LearningSync with WidgetsBindingObserver {
         await api.request(
           'learning/batch',
           method: 'POST',
-          data: {
-            'epoch': 'formal555-reset-v2',
-            'intervals': batch,
-            'events': actions,
-          },
+          data: {'epoch': learningEpoch, 'intervals': batch, 'events': actions},
         );
         final ids = batch.map((r) => r['id']).toSet(),
             eids = actions.map((r) => r['id']).toSet();
@@ -183,7 +181,6 @@ class LearningSync with WidgetsBindingObserver {
     if (!enabled) return;
     tick();
     timer?.cancel();
-    controller.onLearningEvent = null;
     WidgetsBinding.instance.removeObserver(this);
     disposed = true;
     unawaited(flush());

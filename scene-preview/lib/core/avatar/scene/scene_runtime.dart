@@ -16,6 +16,8 @@ import 'lesson_director.dart';
 import '../../../features/lesson/domain/course_catalog.dart';
 import 'secondary_motion.dart';
 import 'speech_client.dart';
+import 'phonetic_references.dart';
+import '../../../features/lesson/domain/ipa_sounds.dart';
 import 'automatic_reader.dart';
 import '../../../features/lesson/domain/course_lexicon.dart';
 import '../../../features/lesson/domain/pronunciation_feedback.dart';
@@ -29,8 +31,24 @@ import 'intent_motion.dart';
 import 'neutral_gaze.dart';
 import 'lesson_resources.dart';
 import 'render_budget.dart';
+import 'narration_timing.dart';
 
 class SceneRuntime extends ChangeNotifier {
+  NarrationTiming? _narrationTiming;
+  int _captionCharacters = -1;
+  void _updateCaption() {
+    final timing = _narrationTiming;
+    if (timing == null || !playingAudio || loadingAudio) return;
+    final count = timing.visibleAt(speech.seconds);
+    if (count == _captionCharacters) return;
+    _captionCharacters = count;
+    emit('narration-caption', {
+      'session': session,
+      'text': timing.text,
+      'visibleCharacters': count,
+    });
+  }
+
   SceneRuntime(
     this.controller, {
     this.presentStage,
@@ -374,7 +392,8 @@ class SceneRuntime extends ChangeNotifier {
       lastProgress = 0,
       phaseStarted = 0,
       emotionStarted = 0;
-  double targetFps = 120, playRate = 1;
+  double targetFps = isMobileBrowser ? 30 : 120, playRate = 1;
+  bool _renderIdle = false;
   int session = 0,
       stageGeneration = 0,
       visits = 0,
@@ -407,6 +426,7 @@ class SceneRuntime extends ChangeNotifier {
   Future<void> init() async {
     try {
       emit('resource-progress', {'value': .02, 'label': '布置学习世界'});
+      unawaited(NarrationTiming.preload());
       final speechInit = speech.init();
       // Fetch the initial teaching documents alongside the model rather than
       // fetching every course after the entire model has decoded.
@@ -544,6 +564,9 @@ class SceneRuntime extends ChangeNotifier {
         }
       });
       emit('resource-progress', {'value': .76, 'label': '准备本课声音'});
+      // Preserve model-first loading and finish downloading the small whole
+      // sound pack before entering a lesson, including persistent web caching.
+      await LocalPhoneticReferences.instance.preload();
       // Lesson widgets load their own current picture; unrelated illustrations
       // do not delay the character or fill the browser cache at startup.
       if (disposed) return;
@@ -579,6 +602,7 @@ class SceneRuntime extends ChangeNotifier {
     final budget = RenderBudget.resolve(
       quality,
       mobileBrowser: isMobileBrowser,
+      idle: _renderIdle,
     );
     targetFps = budget.fps;
     scene.renderScale = budget.scale;
@@ -596,6 +620,22 @@ class SceneRuntime extends ChangeNotifier {
         quality == 'low' || (isMobileBrowser && quality != 'high')
         ? AntiAliasingMode.none
         : AntiAliasingMode.fxaa;
+  }
+
+  void _applyRenderActivity(bool idle) {
+    if (_renderIdle == idle) return;
+    _renderIdle = idle;
+    final fps = RenderBudget.resolve(
+      quality,
+      mobileBrowser: isMobileBrowser,
+      idle: idle,
+    ).fps;
+    if (targetFps == fps) return;
+    targetFps = fps;
+    scene.renderQuality.targetFrameRate = math.min(fps, 60);
+    // AvatarView forwards this cap to SceneView's paced tick/repaint clock.
+    // The existing scene/model stays mounted; no classroom notification is sent.
+    notifyListeners();
   }
 
   void command(Map<String, Object?> data) {
@@ -645,6 +685,10 @@ class SceneRuntime extends ChangeNotifier {
   Future<void> _command(Map<String, Object?> c) async {
     try {
       switch (c['type']) {
+        case 'audio-position':
+          (c['read'] as void Function(double))(
+            loadingAudio ? 0.0 : speech.seconds,
+          );
         case 'curriculum-phase':
           curriculumPhase = c['phase'] as String;
           mode = 'curriculum';
@@ -670,11 +714,23 @@ class SceneRuntime extends ChangeNotifier {
             if (disposed || token != stageGeneration) return;
             cues = clip.cues;
             currentClip = clip;
+            final timing = await NarrationTiming.load(c['audio'] as Map);
+            if (disposed || token != stageGeneration) return;
+            _narrationTiming = timing;
+            _captionCharacters = -1;
             playRate = 1;
-            await speech.play(clip, 1, speech.generation);
+            await speech.play(
+              clip,
+              1,
+              speech.generation,
+              startSeconds:
+                  ((c['audio'] as Map)['startSeconds'] as num?)?.toDouble() ??
+                  0,
+            );
             if (disposed || token != stageGeneration) return;
             loadingAudio = false;
             playingAudio = true;
+            _updateCaption();
             phaseStarted = now;
             final boundary = (c['audio'] as Map)['speechEndMs'] as num?;
             if (curriculumCaptureReady != null &&
@@ -714,6 +770,8 @@ class SceneRuntime extends ChangeNotifier {
             c['adaptive'] == true,
           );
           notifyListeners();
+        case 'render-activity':
+          _applyRenderActivity(c['idle'] == true);
         case 'focus':
           closeUp = c['closeUp'] == true;
         case 'stop':
@@ -792,7 +850,10 @@ class SceneRuntime extends ChangeNotifier {
                     : original.answer.startsWith('phrase_')
                     ? original.answer
                     : d.word);
-            if (!timings.containsKey(clip)) return;
+            if (!timings.containsKey(clip) &&
+                !(c['type'] == 'course-sound' &&
+                    ipaSounds.values.any((id) => clip == 'phoneme_$id')))
+              return;
             previewReturn ??= List.of(d.branch);
             final soundOnly = c['type'] == 'course-sound';
             d.branch = [
@@ -826,6 +887,8 @@ class SceneRuntime extends ChangeNotifier {
               symbol = c['symbol']?.toString() ?? '';
           final clip = kind == 'meaning'
               ? 'meaning_$word'
+              : ipaSounds.containsKey(symbol)
+              ? 'phoneme_${ipaSounds[symbol]}'
               : units.keys.cast<String?>().firstWhere(
                   (key) =>
                       ['phoneme', 'group'].contains(units[key]['kind']) &&
@@ -926,6 +989,9 @@ class SceneRuntime extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    _narrationTiming = null;
+    _captionCharacters = -1;
+    emit('narration-caption', {'session': session, 'text': ''});
     curriculumCaptureTimer?.cancel();
     curriculumCaptureReady = null;
     final done = curriculumComplete;
@@ -943,8 +1009,9 @@ class SceneRuntime extends ChangeNotifier {
     background.cancel();
     coachingWord = '';
     retryCount = 0;
-    await automatic.stop();
-    await speech.stop();
+    // Retire the audio immediately. Microphone cleanup must not postpone the
+    // stop until after a newer navigation has already started another clip.
+    await Future.wait([speech.stop(), automatic.stop()]);
   }
 
   Future<void> _enterStage() async {
@@ -968,6 +1035,7 @@ class SceneRuntime extends ChangeNotifier {
       return;
     }
     speech.generation++;
+    emit('narration-caption', {'session': session, 'text': ''});
     playingAudio = false;
     await speech.player.stop();
     if (disposed || token != stageGeneration || director == null) return;
@@ -1129,6 +1197,13 @@ class SceneRuntime extends ChangeNotifier {
       cues = clip.cues;
       currentClip = clip;
       playRate = rate;
+      _narrationTiming = await NarrationTiming.load({
+        ...?timings[key],
+        if (speechText != null) 'text': speechText,
+      });
+      _captionCharacters = -1;
+      if (disposed || token != stageGeneration || session != expectedSession)
+        return;
       await speech.play(clip, rate, audioGeneration);
       if (disposed || token != stageGeneration || session != expectedSession) {
         return;
@@ -1136,6 +1211,7 @@ class SceneRuntime extends ChangeNotifier {
       phaseStarted = now;
       loadingAudio = false;
       playingAudio = true;
+      _updateCaption();
       emit('playing', {
         'session': session,
         'iteration': iteration,
@@ -1153,6 +1229,8 @@ class SceneRuntime extends ChangeNotifier {
   }
 
   void _audioEnded() {
+    _narrationTiming = null;
+    emit('narration-caption', {'session': session, 'text': ''});
     playingAudio = false;
     automatic.playing = false;
     if (mode == 'curriculum') {
@@ -1202,12 +1280,18 @@ class SceneRuntime extends ChangeNotifier {
     final at = now;
     background.time = at;
     final speaking = playingAudio && !loadingAudio;
+    _updateCaption();
+    final trackTime = mode == 'curriculum'
+        ? controller.guidedTrackClock?.call()
+        : null;
     motion.update(
       frameDt,
-      cues: cues,
-      audioTime: speech.seconds,
+      cues: trackTime == null ? cues : controller.guidedMouthCues,
+      audioTime: trackTime == null || trackTime < 0
+          ? speech.seconds
+          : trackTime,
       rate: playRate,
-      speaking: speaking,
+      speaking: speaking || (trackTime != null && trackTime >= 0),
     );
     final w = motion.weights;
     if (mode == 'performance') {
@@ -1294,6 +1378,7 @@ class SceneRuntime extends ChangeNotifier {
         'hairPeakRadians': secondary?.hairPeak ?? 0,
         'quality': quality,
         'targetFps': targetFps,
+        'renderIdle': _renderIdle,
         'renderScale': scene.renderScale * scene.adaptiveRenderScale,
         'frameImagesHeld': scene.heldFrameImages,
         'sourceClock': 'audio playback position',
@@ -1347,14 +1432,9 @@ class SceneRuntime extends ChangeNotifier {
     return _TeachingCamera(
       distance,
       1.64 - (distance - baseDistance) * .195,
-      // Storm's visible head is about .44 world units wide at this scale.
-      // Align its left silhouette with the same outer inset as the text's
-      // right edge, instead of centering a narrow figure inside a wide lane.
-      centeredTeaching
-          ? (.44 / (2 * math.tan(15 * math.pi / 180) * distance * aspect))
-                    .clamp(.3, 1.0) -
-                1
-          : -.56,
+      // Center the complete silhouette in its lane. Left-edge alignment used
+      // to push animated hair against the viewport and visibly crop it.
+      centeredTeaching ? 0 : -.56,
     );
   }
 

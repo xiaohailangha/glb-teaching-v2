@@ -1,3 +1,5 @@
+import '../../../core/avatar/scene/teaching_math.dart';
+
 import 'package:flutter/foundation.dart';
 
 import 'dart:async';
@@ -18,6 +20,8 @@ typedef AvatarCommand = void Function(Map<String, Object?> command);
 
 class LessonController extends ChangeNotifier {
   Map<String, dynamic>? get teachingCard => null;
+  void retrySpeechInput() => replayLesson();
+  String? teachingWordClass(String word) => null;
   bool get canNavigateForward => courseStep != 'summary';
   bool get canNavigateBackward => coursePosition > 0;
   String get forwardNavigationLabel => '跳过当前小段';
@@ -32,10 +36,23 @@ class LessonController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // When a continuous guided track is active, sample its recorded speech envelope.
+  double Function()? guidedTrackClock;
+  List<MouthCue> guidedMouthCues = const [];
   void setCurriculumPhase(String phase) =>
       _send?.call({'type': 'curriculum-phase', 'phase': phase});
   void unlockCurriculumAudio() => _send?.call({'type': 'audio-unlock'});
+  double get curriculumAudioSeconds {
+    var seconds = 0.0;
+    _send?.call({
+      'type': 'audio-position',
+      'read': (double value) => seconds = value,
+    });
+    return seconds;
+  }
+
   Future<void> playCurriculumAudio(Map<String, dynamic> audio) {
+    narrationCaption.value = '';
     if (!ready || _send == null) {
       return Future.error(StateError('人物尚未准备好，请稍后再试'));
     }
@@ -57,7 +74,16 @@ class LessonController extends ChangeNotifier {
     return done.future.timeout(const Duration(seconds: 40));
   }
 
-  void stopCurriculumAudio() => _send?.call({'type': 'stop'});
+  void stopCurriculumAudio({bool invalidatePending = false}) {
+    if (invalidatePending) ++session;
+    narrationCaption.value = '';
+    _send?.call({'type': 'stop'});
+  }
+
+  // Caption changes are isolated from the classroom and avatar rebuilds.
+  bool get speakingClip => false;
+  final narrationCaption = ValueNotifier<String>('');
+  final narrationCharacters = ValueNotifier<int>(0);
   LessonController({
     this.accountId = '',
     String? accountNickname,
@@ -132,6 +158,8 @@ class LessonController extends ChangeNotifier {
   bool automaticReading = false, automaticStarting = false;
   String automaticFeedback = '', selectedWord = '';
   String automaticState = '', liveTranscript = '', coachSentence = '';
+  bool get showingSpeech => liveTranscript.isNotEmpty;
+  final guidedCelebration = ValueNotifier<int?>(null);
   double micLevel = 0;
   String spokenWord = '';
   List<Map> speechWordTimings = [];
@@ -162,6 +190,9 @@ class LessonController extends ChangeNotifier {
     }
   }
 
+  void previewBoardWord(String text, String word, int occurrence) =>
+      previewWord(word);
+
   void previewWord(String raw) {
     final key = raw.toLowerCase();
     final item = courseLexicon[key];
@@ -171,6 +202,9 @@ class LessonController extends ChangeNotifier {
     previewCourse(item.clip);
     notifyListeners();
   }
+
+  bool canPreviewSentence(String text) => false;
+  void previewSentence(String text) {}
 
   final playbackTick = ValueNotifier<int>(0);
   int index = 0, iteration = 0, session = 0;
@@ -279,6 +313,26 @@ class LessonController extends ChangeNotifier {
   Future<void> loadCourseProgress() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      const resetKey = 'formal723-local-history-reset';
+      if (prefs.getBool(resetKey) != true) {
+        final oldCourse = RegExp(
+          r'^(?:account:[^:]+:)?(?:course-new:)?(?:N26-[A-Z0-9-]+|U[0-9]{2}-[A-Z0-9]+|B1[.]01[-.A-Z0-9]*|adult-[a-zA-Z0-9-]+)$',
+        );
+        const oldHistory = {
+          'active-course',
+          'vocabulary-exposure-v1',
+          'formal-cloud-revisions',
+          'formal-learning-upload-v1',
+          'formal-learning-upload-v2',
+        };
+        for (final key in prefs.getKeys()) {
+          if (oldCourse.hasMatch(key) ||
+              oldHistory.contains(key.split(':').last)) {
+            await prefs.remove(key);
+          }
+        }
+        await prefs.setBool(resetKey, true);
+      }
       if (accountId.isEmpty) {
         nickname = prefs.getString(_storageKey('learner-nickname-v1')) ?? '莉莉';
       }
@@ -440,6 +494,14 @@ class LessonController extends ChangeNotifier {
     if (ready) _send?.call(_renderSettings);
   }
 
+  bool _renderIdle = false;
+  bool get renderIdle => _renderIdle;
+  void setRenderIdle(bool idle) {
+    if (_disposed || _renderIdle == idle) return;
+    _renderIdle = idle;
+    if (ready) _send?.call({'type': 'render-activity', 'idle': idle});
+  }
+
   bool _disposed = false;
   LessonWord get word => lessonWords[index];
   void attach(AvatarCommand send) {
@@ -449,6 +511,8 @@ class LessonController extends ChangeNotifier {
   void handle(Map<String, dynamic> message) {
     if (_disposed) return;
     final event = message['event'];
+    if (event == 'graphics-lost' || event == 'error')
+      narrationCaption.value = '';
     if (const {
       'resource-progress',
       'scene-presented',
@@ -477,6 +541,7 @@ class LessonController extends ChangeNotifier {
       speechAvailable = (message['speech'] as Map?)?['configured'] == true;
       _send?.call({'type': 'focus', 'closeUp': closeUp});
       _send?.call(_renderSettings);
+      _send?.call({'type': 'render-activity', 'idle': _renderIdle});
     } else if (event == 'error') {
       error = message['message']?.toString() ?? '人物加载失败，请重试';
       playing = false;
@@ -484,7 +549,13 @@ class LessonController extends ChangeNotifier {
       diagnostics = {...diagnostics, ...message};
     } else {
       if (message['session'] != session) return;
-      if (event == 'mic-signal') {
+      if (event == 'narration-caption') {
+        narrationCharacters.value =
+            (message['visibleCharacters'] as int?) ??
+            (message['text']?.toString().length ?? 0);
+        narrationCaption.value = message['text']?.toString() ?? '';
+        return;
+      } else if (event == 'mic-signal') {
         micLevel = (message['level'] as num?)?.toDouble() ?? 0;
       } else if (event == 'transcript') {
         liveTranscript = message['text']?.toString() ?? '';
@@ -544,6 +615,7 @@ class LessonController extends ChangeNotifier {
           }
         }
       } else if (event == 'speech-error') {
+        narrationCaption.value = '';
         playing = false;
         speechFeedback = message['message']?.toString() ?? '语音暂时不可用，请重试';
       } else if (event == 'speech-loading') {
@@ -662,6 +734,7 @@ class LessonController extends ChangeNotifier {
         playbackTick.value++;
         if (!stateChanged) return;
       } else if (event == 'ended' || event == 'stopped') {
+        narrationCaption.value = '';
         playing = false;
         progress = event == 'ended' ? 1 : 0;
         level = 0;
@@ -766,6 +839,7 @@ class LessonController extends ChangeNotifier {
   }
 
   void stop() {
+    narrationCaption.value = '';
     vocabulary.inCourse = false;
     automaticReading = automaticStarting = false;
     coursePaused = false;
@@ -967,9 +1041,12 @@ class LessonController extends ChangeNotifier {
 
   @override
   void dispose() {
+    guidedCelebration.dispose();
     _disposed = true;
     _send?.call({'type': 'stop'});
     playbackTick.dispose();
+    narrationCaption.dispose();
+    narrationCharacters.dispose();
     resourceTick.dispose();
     super.dispose();
   }

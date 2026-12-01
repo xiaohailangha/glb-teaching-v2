@@ -1,0 +1,69 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {packageSceneWeb} from './package-scene-web.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const build=path.resolve(root,'work/step-trial-web-20261201');
+const media=path.resolve(root,'work/step-trial-media-20261201');
+const revision=process.argv[2]||'step-trial-20261201-v1';
+if(!/^step-trial-20261201-v[123]$/.test(revision))throw Error('Unexpected trial revision');
+const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+if(!fs.readFileSync(path.join(build,'index.html'),'utf8').includes('<base href="/scene/step-trial/">'))throw Error('Unexpected build');
+
+// Generated asset manifests contain strings, lists and maps for this app.
+// Prune retired lesson/image entries in this isolated output, never in source.
+function codecRead(bytes){
+ let at=0;
+ const size=()=>{const n=bytes[at++];if(n<254)return n;if(n===254){const v=bytes.readUInt16LE(at);at+=2;return v;}const v=bytes.readUInt32LE(at);at+=4;return v;};
+ const read=()=>{const type=bytes[at++];if(type===0)return null;if(type===1)return true;if(type===2)return false;
+  if(type===7){const n=size(),v=bytes.subarray(at,at+n).toString('utf8');at+=n;return v;}
+  if(type===12)return Array.from({length:size()},read);
+  if(type===13){const out={};for(let n=size();n>0;n--)out[read()]=read();return out;}
+  throw Error('Unsupported manifest value '+type);
+ };const value=read();if(at!==bytes.length)throw Error('Manifest trailing bytes');return value;
+}
+function codecWrite(value){
+ const chunks=[];
+ const size=n=>{if(n<254)chunks.push(Buffer.from([n]));else if(n<=65535){const b=Buffer.alloc(3);b[0]=254;b.writeUInt16LE(n,1);chunks.push(b);}else{const b=Buffer.alloc(5);b[0]=255;b.writeUInt32LE(n,1);chunks.push(b);}};
+ const write=v=>{if(v===null){chunks.push(Buffer.from([0]));return;}
+  if(typeof v==='boolean'){chunks.push(Buffer.from([v?1:2]));return;}
+  if(typeof v==='string'){const b=Buffer.from(v);chunks.push(Buffer.from([7]));size(b.length);chunks.push(b);return;}
+  if(Array.isArray(v)){chunks.push(Buffer.from([12]));size(v.length);for(const x of v)write(x);return;}
+  chunks.push(Buffer.from([13]));const entries=Object.entries(v);size(entries.length);for(const [k,x]of entries){write(k);write(x);}
+ };write(value);return Buffer.concat(chunks);
+}
+const manifestPath=path.join(build,'assets/AssetManifest.bin');
+const manifest=codecRead(fs.readFileSync(manifestPath));
+for(const key of Object.keys(manifest)){
+ if(key.startsWith('assets/guided/')||key.startsWith('assets/avatar/images/'))delete manifest[key];
+}
+const encoded=codecWrite(manifest);
+if(JSON.stringify(codecRead(encoded))!==JSON.stringify(manifest))throw Error('Manifest round trip failed');
+fs.writeFileSync(manifestPath,encoded);
+fs.writeFileSync(manifestPath+'.json',JSON.stringify(encoded.toString('base64')));
+for(const name of ['assets/assets/guided','assets/assets/avatar/images','voice-review.html']){
+ const target=path.resolve(build,name);
+ if(!target.startsWith(build+path.sep))throw Error('Unsafe generated path');
+ fs.rmSync(target,{recursive:true,force:true});
+}
+for(const file of JSON.parse(fs.readFileSync(path.join(media,'asset-manifest.json'))).files){
+ if(!/^(index\.json|lessons\/[a-z-]+\.json|media\/[a-f0-9]{64}\.mp3)$/.test(file.path))throw Error('Unexpected trial asset');
+ const bytes=fs.readFileSync(path.join(media,file.path));
+ if(bytes.length!==file.bytes||sha(bytes)!==file.sha256)throw Error('Media integrity failure');
+ const target=path.join(build,'assets/step-trial',file.path);
+ fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);
+}
+for(const name of fs.readdirSync(build)){
+ if(/^(?:main\.[a-f0-9]{16}\.dart\.js|flutter_bootstrap\.[a-f0-9]{16}\.js|index\.[a-f0-9]{16}\.html)(?:\.gz)?$/.test(name)){
+  fs.unlinkSync(path.join(build,name));
+ }
+}
+const release=packageSceneWeb(path.join(root,'scene-preview'),revision,build,'/scene/step-trial/');
+// This independent worker retires only its own registration and touches no
+// formal app cache. It is not a course or account-data migration.
+const worker="self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));\nself.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));\n";
+for(const name of ['flutter_service_worker.js','retire_service_worker.js'])fs.writeFileSync(path.join(build,name),worker);
+fs.writeFileSync(path.join(root,'work/step-trial-candidate.json'),JSON.stringify(release,null,2)+'\n');
+console.log(JSON.stringify({...release,legacyLessonsAndImagesBundled:false,trialMediaFiles:82},null,2));

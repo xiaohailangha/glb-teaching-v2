@@ -1,0 +1,589 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../../core/avatar/avatar_view.dart';
+import '../../auth/auth_api.dart';
+import '../../settings/application/app_settings.dart';
+import '../../settings/presentation/settings_panel.dart';
+import '../application/lesson_controller.dart';
+import '../application/lesson_session.dart';
+import 'guided_classroom_panel.dart' show GuidedModelAnswerText;
+import 'ipa_text.dart';
+import 'landscape_classroom.dart';
+import 'learning_text.dart';
+import 'lesson_layout.dart';
+import 'lesson_navigation.dart';
+import 'live_speech_caption.dart';
+import 'teaching_engine_panel.dart';
+import 'trial_presentation.dart';
+
+/// Independently built trial surface; it never creates LearningSync or writes
+/// course activity. The AuthGate keeps ownership of the existing live avatar.
+class StepTrialPage extends StatefulWidget {
+  const StepTrialPage({
+    super.key,
+    this.sharedController,
+    this.account,
+    required this.auth,
+    this.onLeave,
+    this.root,
+  });
+  final LessonController? sharedController;
+  final LearnerAccount? account;
+  final AuthApi auth;
+  final Future<void> Function()? onLeave;
+  final Uri? root;
+  @override
+  State<StepTrialPage> createState() => _StepTrialPageState();
+}
+
+class _StepTrialPageState extends State<StepTrialPage>
+    with WidgetsBindingObserver {
+  static const accent = Color(0xFFBDE5DD);
+  final _settings = AppSettings();
+  late final _avatar = widget.sharedController ?? LessonController();
+  late final _root =
+      widget.root ??
+      widget.auth.origin.resolve(
+        const String.fromEnvironment(
+          'SNOW_STEP_ROOT',
+          defaultValue: '/scene/step-trial/assets/step-trial/',
+        ),
+      );
+  List<Map<String, dynamic>> _catalog = [];
+  final _lessons = <String, Map<String, dynamic>>{};
+  LessonSession? _session;
+  bool _loading = true, _overlay = false;
+  String _loadError = '';
+  String? _renderSettings;
+
+  @override
+  void initState() {
+    super.initState();
+    _avatar.setRenderIdle(true);
+    WidgetsBinding.instance.addObserver(this);
+    _settings.addListener(_applySettings);
+    unawaited(_settings.load());
+    unawaited(_loadCatalog());
+  }
+
+  Future<void> _loadCatalog() async {
+    if (mounted)
+      setState(() {
+        _loading = true;
+        _loadError = '';
+      });
+    try {
+      final response = await widget.auth.client
+          .get(_root.resolve('index.json'))
+          .timeout(const Duration(seconds: 25));
+      if (response.statusCode != 200) throw const FormatException();
+      final index = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
+      if (index['schema'] != 'snow-speaks.step-catalog/1' ||
+          index['lessons'] is! List)
+        throw const FormatException();
+      final entries = (index['lessons'] as List)
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .toList();
+      if (entries.length != 3) throw const FormatException();
+      final loaded = <String, Map<String, dynamic>>{};
+      await Future.wait(
+        entries.map((entry) async {
+          final source = entry['url'] as String,
+              hash = entry['sha256'] as String;
+          final url = _root.resolve(source);
+          if (url.origin != _root.origin ||
+              !url.path.startsWith(_root.path) ||
+              !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) {
+            throw const FormatException();
+          }
+          final lesson = await LessonSession.load(widget.auth, url, hash: hash);
+          if (lesson['id'] != entry['id'] || loaded.containsKey(lesson['id'])) {
+            throw const FormatException();
+          }
+          loaded[lesson['id'] as String] = lesson;
+        }),
+      );
+      if (!mounted) return;
+      setState(() {
+        _catalog = entries;
+        _lessons.addAll(loaded);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadError = '课程暂时未能加载，请重试。');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _select(Map<String, dynamic> lesson) {
+    final old = _session;
+    final next = LessonSession(
+      avatar: _avatar,
+      api: widget.auth,
+      root: _root,
+      lesson: lesson,
+    );
+    setState(() => _session = next);
+    old?.dispose();
+    // start() unlocks audio synchronously inside this course selection gesture.
+    unawaited(next.start().catchError((Object _) {}));
+  }
+
+  Future<void> _withOverlay(Future<void> Function() show) async {
+    if (_overlay) return;
+    final current = _session;
+    _overlay = true;
+    current?.pauseForOverlay();
+    try {
+      await show();
+    } finally {
+      _overlay = false;
+      if (mounted && identical(current, _session)) _resume();
+    }
+  }
+
+  Future<void> _courses() => _withOverlay(() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: const Color(0xFF484A49),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        '课程',
+                        style: TextStyle(color: Colors.white, fontSize: 22),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '关闭',
+                      onPressed: () => Navigator.pop(dialogContext),
+                      icon: const Icon(Icons.close, color: Colors.white70),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_catalog.isEmpty)
+                  Text(
+                    _loading ? '课程正在准备…' : _loadError,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        for (final entry in _catalog)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            enabled: _lessons.containsKey(entry['id']),
+                            selected: _session?.courseId == entry['id'],
+                            selectedColor: accent,
+                            textColor: Colors.white,
+                            title: Text(entry['title'] as String),
+                            trailing: _session?.courseId == entry['id']
+                                ? const Icon(Icons.check, color: accent)
+                                : null,
+                            onTap: () {
+                              final lesson = _lessons[entry['id']];
+                              if (lesson == null) return;
+                              Navigator.pop(dialogContext);
+                              _select(lesson);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  });
+
+  Future<void> _showSettings() => _withOverlay(() async {
+    await showLearningSettings(
+      context,
+      settings: _settings,
+      lesson: _avatar,
+      account: widget.account,
+      onLeave: widget.onLeave,
+      loadSummary: () async => <String, dynamic>{
+        'learningMs': 0,
+        'averageDailyHours': 0,
+        'chapters': 0,
+        'courses': 0,
+        'confirmedWords': 0,
+        'completedCourses': 0,
+        'learningDays': 0,
+        'trend': <Map<String, dynamic>>[],
+      },
+    );
+  });
+
+  void _applySettings() {
+    final signature = '${_settings.preset}/${_settings.adaptive}';
+    if (signature == _renderSettings) return;
+    _renderSettings = signature;
+    _avatar.setRenderSettings(_settings.command);
+  }
+
+  void _resume() {
+    if (mounted &&
+        !_overlay &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        MediaQuery.sizeOf(context).aspectRatio >= 1) {
+      _session?.resumeFromOverlay();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _resume();
+    } else {
+      _session?.pauseForOverlay();
+    }
+  }
+
+  Widget _actions() => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: '课程',
+        onPressed: _loading ? null : _courses,
+        icon: const Icon(Icons.auto_stories_outlined, color: Colors.white70),
+      ),
+      const SizedBox(width: 8),
+      IconButton(
+        tooltip: '设置',
+        onPressed: _showSettings,
+        icon: const Icon(Icons.settings_outlined, color: Colors.white70),
+      ),
+    ],
+  );
+
+  Widget _body(LessonLayout layout) {
+    final current = _session;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (widget.sharedController == null) AvatarView(controller: _avatar),
+        if (current == null)
+          Positioned.fromRect(
+            rect: layout.reading,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'hello',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: LessonType(layout.reading.size).welcomeTitle,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (_loadError.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      _loadError,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                    TextButton(
+                      onPressed: _loading ? null : _loadCatalog,
+                      child: const Text('重新加载课程'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        if (current != null) StepTrialPanel(session: current, layout: layout),
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 12,
+          right: layout.margin,
+          child: _actions(),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Scaffold(
+      backgroundColor: Colors.transparent,
+      body: LayoutBuilder(
+        builder: (context, box) => _body(
+          LessonLayout(box.biggest, safe: MediaQuery.paddingOf(context)),
+        ),
+      ),
+    );
+    if (_session == null) return content;
+    return LandscapeClassroom(
+      onPortrait: () => _session?.pauseForOverlay(),
+      onLandscape: _resume,
+      child: content,
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _session?.dispose();
+    _settings.removeListener(_applySettings);
+    _settings.dispose();
+    if (widget.sharedController == null) _avatar.dispose();
+    super.dispose();
+  }
+}
+
+class StepTrialPanel extends StatelessWidget {
+  const StepTrialPanel({
+    super.key,
+    required this.session,
+    required this.layout,
+  });
+  final LessonSession session;
+  final LessonLayout layout;
+
+  @override
+  Widget build(BuildContext context) {
+    final lane = layout.reading, type = LessonType(layout.reading.size);
+    final control = LessonLayout.controlSize(MediaQuery.sizeOf(context));
+    final compact = MediaQuery.sizeOf(context).height < 440;
+    final footerTop = math.max(
+      0.0,
+      (control - type.caption * LiveSpeechCaption.lineHeight) / 2,
+    );
+    return AnimatedBuilder(
+      animation: session,
+      builder: (context, _) {
+        if (session.courseReviewWords.isNotEmpty) {
+          TeachingEnginePanel.configureVocabulary(context, lane.size, session);
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fromRect(
+              rect: lane,
+              child: session.phase == LessonPhase.complete
+                  ? TeachingEnginePanel(controller: session)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          session.lessonTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: type.caption,
+                            color: Colors.white70,
+                          ),
+                        ),
+                        SizedBox(height: compact ? 5 : 10),
+                        LinearProgressIndicator(
+                          value: session.phase == LessonPhase.complete
+                              ? 1
+                              : session.progress,
+                          minHeight: 2,
+                          color: const Color(0xFFBDE5DD),
+                          backgroundColor: Colors.white24,
+                        ),
+                        SizedBox(height: compact ? 6 : 14),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ValueListenableBuilder<Map<String, dynamic>>(
+                              valueListenable: session.boardState.board,
+                              builder: (context, board, _) =>
+                                  _board(context, board, type, compact),
+                            ),
+                          ),
+                        ),
+                        ValueListenableBuilder<String>(
+                          valueListenable: session.speaking.feedback,
+                          builder: (context, feedback, _) {
+                            final message =
+                                session.phase == LessonPhase.preparing
+                                ? '准备本课声音…'
+                                : session.failure.isNotEmpty
+                                ? session.failure
+                                : feedback;
+                            return Text(
+                              message,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: type.caption,
+                                color: Colors.white70,
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+            ),
+            Positioned(
+              left: layout.subtitleCenter - layout.avatar.width / 2,
+              width: layout.avatar.width,
+              bottom: layout.navigationBottom,
+              height: control,
+              child: Padding(
+                padding: EdgeInsets.only(top: footerTop),
+                child: ValueListenableBuilder<String>(
+                  valueListenable: session.boardState.caption,
+                  builder: (context, caption, _) => LearningText(
+                    caption.replaceAll(RegExp(r'[\r\n]+'), ' ').trim(),
+                    controller: session,
+                    size: type.caption,
+                    animate: false,
+                    singleLineCaption: true,
+                    captionMaxLines: 1,
+                    showWordFeedback: false,
+                    textStyle: LiveSpeechCaption.typography(type.caption)
+                        .copyWith(color: Colors.white70),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: lane.left,
+              right: layout.margin,
+              bottom: layout.navigationBottom,
+              height: control,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: footerTop, right: 8),
+                      child: ValueListenableBuilder<String>(
+                        valueListenable: session.speaking.transcript,
+                        builder: (context, transcript, _) =>
+                            ValueListenableBuilder<bool>(
+                              valueListenable: session.speaking.active,
+                              builder: (context, active, _) =>
+                                  LiveSpeechCaption(
+                                    text: transcript,
+                                    active: active,
+                                    incremental: true,
+                                    fontSize: type.caption,
+                                    maxLines: 1,
+                                  ),
+                            ),
+                      ),
+                    ),
+                  ),
+                  LessonNavigation(controller: session),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _board(
+    BuildContext context,
+    Map<String, dynamic> board,
+    LessonType type,
+    bool compact,
+  ) {
+    final en = board['en'] as String? ?? '', zh = board['zh'] as String? ?? '';
+    final ipa = board['ipa'] as String? ?? '', pos = board['pos'] as String?;
+    final wordType = TrialType(layout.reading.size);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ValueListenableBuilder<(String, int?)>(
+          valueListenable: session.boardState.focus,
+          builder: (context, focus, _) =>
+              ValueListenableBuilder<List<Map<String, dynamic>>>(
+                valueListenable: session.speaking.wordFeedback,
+                builder: (context, _, _) => LearningText(
+                  en,
+                  controller: session,
+                  size: math.min(compact ? 28.0 : 44.0, type.main(en)),
+                  trailing: TeachingEnginePanel.wordClassTag(pos, wordType),
+                  trailingWidth: TeachingEnginePanel.wordClassWidth(
+                    pos,
+                    wordType,
+                  ),
+                  focusPhrase: focus.$1,
+                  focusOccurrence: focus.$2,
+                  animateFocus: true,
+                  waveWordMarks: true,
+                  redCorrections: true,
+                  animate: false,
+                ),
+              ),
+        ),
+        if (ipa.isNotEmpty)
+          IpaText(
+            ipa,
+            controller: session,
+            compact: true,
+            singleLine: true,
+            minimumTargetHeight: compact ? 32 : 40,
+            style: TextStyle(
+              fontFamily: 'NotoSansIPA',
+              fontSize: type.ipa,
+              color: const Color(0xFFBDE5DD),
+            ),
+          ),
+        if (zh.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: compact ? 4 : 8),
+            child: LearningText(
+              zh,
+              controller: session,
+              size: type.body,
+              animate: false,
+              showWordFeedback: false,
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w400,
+                height: 1.3,
+                color: Color(0xFFBDE5DD),
+              ),
+            ),
+          ),
+        Padding(
+          padding: EdgeInsets.only(top: compact ? 5 : 12),
+          child: ValueListenableBuilder<String>(
+            valueListenable: session.speaking.modelAnswer,
+            builder: (context, answer, _) => GuidedModelAnswerText(
+              answer: answer.isEmpty ? _sampleAnswer() : answer,
+              fontSize: compact ? 17 : type.body,
+              visible: answer.isNotEmpty,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _sampleAnswer() {
+    if (session.phase != LessonPhase.waiting) return '';
+    final practice = session.currentStep['practice'] as Map?;
+    return (practice?['modelAnswers'] as List?)?.firstOrNull as String? ?? '';
+  }
+}

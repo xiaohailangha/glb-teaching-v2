@@ -7,9 +7,41 @@ import 'dart:typed_data';
 import 'package:just_audio/just_audio.dart' show ProcessingState;
 import 'package:web/web.dart' as web;
 
+extension type _AudioSessionNavigator(JSObject _) implements JSObject {
+  external _PageAudioSession? get audioSession;
+}
+
+extension type _PageAudioSession(JSObject _) implements JSObject {
+  external String get type;
+  external set type(String value);
+}
+
 /// Keep one audio element for the whole lesson. Safari's gesture permission
 /// belongs to that element, so stopping a session must not replace it.
 class SpeechPlayer {
+  Future<void> setVerifiedMedia(Uint8List bytes, String hash) async {
+    final key = 'mp3:$hash';
+    _assetBlobs.putIfAbsent(
+      key,
+      () => web.URL.createObjectURL(
+        web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: 'audio/mpeg')),
+      ),
+    );
+    final url = _assetBlobs[key]!;
+    if (_audio.src == url) {
+      _cancelSeek();
+      ++_sourceGeneration;
+      _audio.pause();
+    } else {
+      await setUrl(url);
+    }
+    while (_assetBlobs.length > 8) {
+      final oldest = _assetBlobs.keys.firstWhere((entry) => entry != key);
+      final url = _assetBlobs.remove(oldest)!;
+      if (url.startsWith('blob:')) web.URL.revokeObjectURL(url);
+    }
+  }
+
   Future<void> setVerifiedBytes(Uint8List bytes, String hash) async {
     final key = 'verified:$hash';
     _assetBlobs.putIfAbsent(
@@ -19,6 +51,12 @@ class SpeechPlayer {
       ),
     );
     await setUrl(_assetBlobs[key]!);
+    // Keep the current source plus a bounded working set across course changes.
+    while (_assetBlobs.length > 64) {
+      final oldest = _assetBlobs.keys.firstWhere((k) => k != key);
+      final url = _assetBlobs.remove(oldest)!;
+      if (url.startsWith('blob:')) web.URL.revokeObjectURL(url);
+    }
   }
 
   SpeechPlayer() {
@@ -30,6 +68,31 @@ class SpeechPlayer {
   }
 
   final _audio = web.HTMLAudioElement();
+  String? _previousSessionType;
+
+  void useDuplexSession() {
+    if (_previousSessionType != null) return;
+    try {
+      final session = _AudioSessionNavigator(web.window.navigator).audioSession;
+      if (session == null) return;
+      final previous = session.type;
+      session.type = 'play-and-record';
+      _previousSessionType = previous;
+    } catch (_) {
+      // Keep default playback on browsers that expose a read-only session.
+    }
+  }
+
+  void restoreAudioSession() {
+    final previous = _previousSessionType;
+    if (previous == null) return;
+    _previousSessionType = null;
+    try {
+      final session = _AudioSessionNavigator(web.window.navigator).audioSession;
+      if (session?.type == 'play-and-record') session!.type = previous;
+    } catch (_) {}
+  }
+
   final _states = StreamController<ProcessingState>.broadcast();
   late final JSFunction _onEnded = ((web.Event _) {
     // Discard an ended event queued for a source that has been replaced.
@@ -38,6 +101,18 @@ class SpeechPlayer {
   bool _unlocked = false;
   bool _disposed = false;
   int _sourceGeneration = 0;
+  Completer<void>? _pendingSeek;
+  JSFunction? _pendingSeekListener;
+  void _cancelSeek() {
+    final listener = _pendingSeekListener;
+    if (listener != null)
+      _audio.removeEventListener('loadedmetadata', listener);
+    _pendingSeekListener = null;
+    final pending = _pendingSeek;
+    _pendingSeek = null;
+    if (pending != null && !pending.isCompleted) pending.complete();
+  }
+
   final _assetBlobs = <String, String>{};
 
   Future<void> preloadAssets(
@@ -115,6 +190,7 @@ class SpeechPlayer {
   Future<void> setAsset(String path) =>
       setUrl(_assetBlobs[path] ?? _assetUrl(path));
   Future<void> setUrl(String url) async {
+    _cancelSeek();
     ++_sourceGeneration;
     _audio.pause();
     _audio.src = url;
@@ -131,13 +207,50 @@ class SpeechPlayer {
     await _audio.play().toDart;
   }
 
+  Future<void> seek(Duration position) async {
+    _cancelSeek();
+    final generation = _sourceGeneration;
+    if (_audio.readyState == 0) {
+      final ready = Completer<void>();
+      final listener = ((web.Event _) {
+        if (!ready.isCompleted) ready.complete();
+      }).toJS;
+      _pendingSeek = ready;
+      _pendingSeekListener = listener;
+      _audio.addEventListener('loadedmetadata', listener);
+      try {
+        if (_audio.readyState == 0)
+          await ready.future.timeout(const Duration(seconds: 10));
+      } finally {
+        _audio.removeEventListener('loadedmetadata', listener);
+        if (identical(_pendingSeek, ready)) {
+          _pendingSeek = null;
+          _pendingSeekListener = null;
+        }
+      }
+    }
+    if (_disposed || generation != _sourceGeneration) return;
+    _audio.currentTime = position.inMicroseconds / 1000000;
+  }
+
+  Future<void> pause() async {
+    _audio.pause();
+  }
+
+  void cancelPendingSeek() {
+    ++_sourceGeneration;
+    _cancelSeek();
+  }
+
   Future<void> stop() async {
+    _cancelSeek();
     ++_sourceGeneration;
     _audio.pause();
     _audio.currentTime = 0;
   }
 
   Future<void> dispose() async {
+    _cancelSeek();
     _disposed = true;
     ++_sourceGeneration;
     _audio.pause();

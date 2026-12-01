@@ -1,17 +1,21 @@
 import 'course_resources.dart';
 import '../../app_origin.dart';
+import '../../classroom_perf.dart';
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:record/record.dart';
-import 'package:crypto/crypto.dart';
+import 'asset_digest.dart';
 
 import 'teaching_math.dart';
 import 'speech_player.dart';
+import 'phonetic_references.dart';
+import '../../../features/lesson/domain/ipa_sounds.dart';
 
 class SpeechClip {
   SpeechClip(this.path, this.cues, {this.remote = false, this.bytes});
@@ -22,10 +26,92 @@ class SpeechClip {
 }
 
 class SpeechClient {
+  bool _disposed = false;
+  void _checkCache() {
+    if (_disposed) throw StateError('声音播放器已关闭');
+    while (cache.length > 64) {
+      final key = cache.keys.first;
+      cache.remove(key);
+      _verifiedInputs.remove(key);
+    }
+  }
+  final _verifiedInputs = <String, ({String encoded, Object? cues, int size})>{};
+  static final _guidedClips = <String, Future<Map<String, dynamic>>>{};
+  static Future<Map<String, dynamic>> _guidedCatalog(String file) {
+    if (!RegExp(r'^[a-z][a-z0-9_-]*$').hasMatch(file)) {
+      return Future.error(const FormatException('无效的课堂音频目录'));
+    }
+    return _guidedClips.putIfAbsent(file, () async {
+        try {
+          final source = await rootBundle.loadString('assets/guided/$file.json');
+          return jsonDecode(source) as Map<String, dynamic>;
+        } catch (_) {
+          _guidedClips.remove(file);
+          rethrow;
+        }
+      });
+  }
+
+  static Future<void> preloadGuidedCatalog(String catalog) async {
+    try {
+      await _guidedCatalog(catalog);
+    } catch (_) {
+      // The next tap retries a failed background load.
+    }
+  }
+  Future<SpeechClip> _verifiedInline(Map<String, dynamic> item, String error) async {
+    final encoded = item['inlineAudio'] as String;
+    final hash = item['sha256'] as String;
+    final previous = _verifiedInputs[hash];
+    // Only the exact already-verified immutable payload can use this fast path.
+    // New bytes, size or timing metadata must still pass full validation.
+    if (previous != null && identical(previous.encoded, encoded) &&
+        identical(previous.cues, item['cues']) && previous.size == item['size'] &&
+        cache.containsKey(hash)) {
+      return cache[hash]!;
+    }
+    final bytes = classroomMeasure('audio-base64', () => base64Decode(encoded));
+    if (bytes.length != item['size'] || await assetDigest(bytes) != hash) {
+      throw StateError(error);
+    }
+    _checkCache();
+    final clip = SpeechClip(hash, MouthCue.fromJson(item['cues']), bytes: bytes);
+    _verifiedInputs[hash] = (encoded: encoded, cues: item['cues'], size: bytes.length);
+    return cache[hash] = clip;
+  }
+
   Future<SpeechClip> prepareVerified(Map<String, dynamic> item) async {
+    _checkCache();
+    if (item['kind'] == 'local-phonetic-reference') {
+      return prepareVerified(
+        await LocalPhoneticReferences.instance.asset(item['symbol'] as String),
+      );
+    }
+    if (item['kind'] == 'local-guided-review') {
+      final sentence = item['sentence'];
+      final clips = await _guidedCatalog(
+        item['catalog'] as String? ??
+            (sentence == null ? 'review-words' : 'review-sentences'),
+      );
+      final clip = clips[sentence ?? item['word']];
+      if (clip is! Map<String, dynamic>) {
+        throw StateError('没有找到本课的示范音频');
+      }
+      return _verifiedInline(clip, '本课示范音频校验失败');
+    }
+    if (item['kind'] == 'guided-greeting') {
+      if (item['voice'] != 403008 || item['inlineAudio'] is! String ||
+          (item['inlineAudio'] as String).length > 400000 ||
+          item['size'] is! int || (item['size'] as int) > 300000) {
+        throw StateError('课堂称呼音频无效');
+      }
+      return _verifiedInline(item, '课堂称呼音频校验失败');
+    }
     if (item['kind'] == 'teaching-pilot') {
       if (item['voice'] != 403008 ||
-          item['revision'] != 'stable-teaching-20261110-v1' ||
+          item['expectedRevision'] is! String ||
+          (item['expectedRevision'] as String).isEmpty ||
+          item['revision'] != item['expectedRevision'] ||
           item['inlineAudio'] is! String ||
           (item['inlineAudio'] as String).length > 2000000 ||
           item['size'] is! int ||
@@ -33,16 +119,7 @@ class SpeechClient {
           item['size'] > 1500000) {
         throw StateError('试用声音资料无效');
       }
-      final bytes = base64Decode(item['inlineAudio'] as String);
-      final digest = sha256.convert(bytes).toString();
-      if (bytes.length != item['size'] || digest != item['sha256']) {
-        throw StateError('试用声音校验失败');
-      }
-      return cache[digest] ??= SpeechClip(
-        digest,
-        MouthCue.fromJson(item['cues']),
-        bytes: bytes,
-      );
+      return _verifiedInline(item, '试用声音校验失败');
     }
     if (item['kind'] == 'phonetic-reference') {
       if (item['voice'] != 'phonetic-reference' ||
@@ -52,17 +129,7 @@ class SpeechClient {
           item['size'] <= 0 ||
           item['size'] > 200000)
         throw StateError('音标声音资料无效');
-      final bytes = base64Decode(item['inlineAudio'] as String),
-          digest = sha256
-              .convert(base64Decode(item['inlineAudio'] as String))
-              .toString();
-      if (bytes.length != item['size'] || digest != item['sha256'])
-        throw StateError('音标声音校验失败');
-      return cache[digest] ??= SpeechClip(
-        digest,
-        MouthCue.fromJson(item['cues']),
-        bytes: bytes,
-      );
+      return _verifiedInline(item, '音标声音校验失败');
     }
     if (item['voice'] != 403008) {
       throw StateError('当前声音与课程声线不一致，已停止播放');
@@ -87,10 +154,11 @@ class SpeechClient {
     final bytes = response.bodyBytes;
     if (response.statusCode != 200 ||
         bytes.length != item['size'] ||
-        sha256.convert(bytes).toString() != hash) {
+        await assetDigest(bytes) != hash) {
       throw StateError('声音文件校验未通过，请刷新后重试');
     }
     final cues = MouthCue.fromJson(item['cues']);
+    _checkCache();
     return cache[hash] = SpeechClip(hash, cues, bytes: bytes);
   }
 
@@ -126,6 +194,19 @@ class SpeechClient {
     Map<String, dynamic> item, {
     bool curated = false,
   }) async {
+    _checkCache();
+    // Legacy authored lessons resolve their stable phoneme IDs to the same
+    // packaged Cambridge sounds; bundled older recordings cannot take over.
+    if (key.startsWith('phoneme_') || item['kind'] == 'phoneme') {
+      final symbol = ipaSounds.entries
+          .where((entry) => 'phoneme_${entry.value}' == key)
+          .firstOrNull
+          ?.key;
+      if (symbol == null) throw StateError('当前音标暂无独立录音');
+      return prepareVerified(
+        await LocalPhoneticReferences.instance.asset(symbol),
+      );
+    }
     if (item['bundled'] == true &&
         (item['voice'] == 403008 || item['reference'] == true)) {
       return SpeechClip(key, MouthCue.fromJson(item['cues'], word: key));
@@ -157,6 +238,7 @@ class SpeechClient {
     if (!RegExp(r'^/api/speech/audio/[a-f0-9]{64}\.wav$').hasMatch(path)) {
       throw StateError('无效的语音地址');
     }
+    _checkCache();
     return cache[cacheKey] = SpeechClip(
       endpoint(path).toString(),
       MouthCue.fromJson(data['cues']),
@@ -164,7 +246,12 @@ class SpeechClient {
     );
   }
 
-  Future<void> play(SpeechClip clip, double rate, int token) async {
+  Future<void> play(
+    SpeechClip clip,
+    double rate,
+    int token, {
+    double startSeconds = 0,
+  }) async {
     if (token != generation) return;
     if (clip.bytes != null) {
       await player.setVerifiedBytes(clip.bytes!, clip.path);
@@ -181,6 +268,12 @@ class SpeechClient {
     if (token != generation) return;
     await player.setSpeed(rate);
     if (token != generation) return;
+    if (startSeconds > 0) {
+      await player.seek(
+        Duration(microseconds: (startSeconds * 1000000).round()),
+      );
+      if (token != generation) return;
+    }
     final playback = player.play();
     if (kIsWeb) {
       // The browser promise resolves when sound starts, so mouth motion must
@@ -198,8 +291,7 @@ class SpeechClient {
 
   Future<void> stop() async {
     generation++;
-    await player.stop();
-    await cancelCapture();
+    await Future.wait([player.stop(), cancelCapture()]);
   }
 
   double get seconds => player.position.inMicroseconds / 1e6;
@@ -314,20 +406,29 @@ class SpeechClient {
     }
   }
 
-  Future<void> cancelCapture() async {
+  Future<void>? _cancelingCapture;
+  Future<void> cancelCapture() => _cancelingCapture ??= _cancelCapture()
+      .whenComplete(() => _cancelingCapture = null);
+
+  Future<void> _cancelCapture() async {
+    final capture = _capture, done = _captureDone;
+    _capture = null;
+    _captureDone = null;
     recordingSession = null;
     _limit?.cancel();
     _pcm = null;
     finishing = false;
     await _recorder?.cancel();
-    await _capture?.cancel();
-    _capture = null;
-    if (!(_captureDone?.isCompleted ?? true)) _captureDone!.complete();
-    _captureDone = null;
+    await capture?.cancel();
+    if (done != null && !done.isCompleted) done.complete();
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     generation++;
+    onPlaybackError = null;
+    cache.clear();
+    _verifiedInputs.clear();
     await cancelCapture();
     await _recorder?.dispose();
     await player.dispose();

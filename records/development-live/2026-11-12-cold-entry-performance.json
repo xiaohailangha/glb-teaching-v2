@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-12",
+  "status": "measured-audio-main-thread-stall-fixed; residual-frame-gaps-unresolved",
+  "release": {
+    "schema": "snow-speaks.web-release/1",
+    "revision": "stable-teaching-20261110-v1",
+    "mainSha256": "50a67e42ec6de91e4c89a691bb7be6dd2b4dffe710219bf7ef9d7baeecfe3444",
+    "mainFile": "main.50a67e42ec6de91e.dart.js",
+    "bootstrapFile": "flutter_bootstrap.48c94f92a87fe4b6.js",
+    "indexFile": "index.581b8d70fab801b0.html"
+  },
+  "cause": {
+    "operation": "Synchronous Dart SHA-256 of first-use audio on the UI thread",
+    "observedBlockingMs": [
+      84,
+      91
+    ],
+    "correlatedFrameGapMs": 117,
+    "fix": "Use existing asynchronous browser WebCrypto SHA-256 via assetDigest for inline and downloaded audio; validate size/hash before caching; check disposed again after await."
+  },
+  "tests": {
+    "flutterPassed": 159,
+    "webPassed": 7,
+    "build": "release passed",
+    "device": "Connected iPhone Safari, 832x364 CSS, DPR 3",
+    "measurement": "New document contexts; persistent HTTP/GPU caches were not cleared. Isolated course/progress API, production audio GETs, no paid speech. Synthetic gestures. No screenshots inside final summary/vocabulary sampling windows."
+  },
+  "results": {
+    "firstVocabularyMeasureMs": [
+      9,
+      7
+    ],
+    "course417FirstSummaryAndVocabularyBefore": {
+      "maxFrameGapMs": 117,
+      "note": "First action is SUMMARY, not review: screenshot before sequence confirms review was already visible; subsequent actions enter vocabulary pages. Raw action labels were one page behind."
+    },
+    "course417FirstSummaryAndVocabularyAfter": {
+      "maxFrameGapAbove35Ms": 0,
+      "audioStarted": true
+    },
+    "mixed24ArrowTapsAndWordIpa": {
+      "maxFrameGapMs": 53,
+      "players": 1,
+      "stalePlayPromises": "AbortError expected when superseded",
+      "layoutRemeasureCount": 0
+    },
+    "firstUseWordAndPhonemeDigest": {
+      "syncDispatchMs": 0,
+      "asyncCompletionMs": 1,
+      "note": "1 ms clock resolution; these smaller clips do not establish duration for every narration."
+    }
+  },
+  "limitations": [
+    "Residual 48–53 ms gaps during mixed interaction remain; sampled JS callbacks and GL calls did not establish their cause. Do not claim zero dropped frames or proven GPU cause.",
+    "Initial course load also had 82–104 ms gaps; not equivalent to a measured review-only transition.",
+    "341 early timed sequence ran before course loaded: its names are invalid as page labels, but SHA CPU timings remain useful.",
+    "Heavy WebKit Timeline trace had zero timestamps and was excluded.",
+    "Final production hash verified on server and iPhone; an extra 341 first-entry run was excluded because inspector reconnect left startup requests stalled. Interception disabled and clean reload issued."
+  ],
+  "evidence": [
+    "work/cold-341-before.json",
+    "work/cold-review-before.json",
+    "work/cold-end-before.json",
+    "work/cold-417-entry-before.json",
+    "work/cold-417-before.json",
+    "work/cold-417-review-after.json",
+    "work/cold-417-end-after.json",
+    "work/cold-417-mixed-after.json",
+    "work/cold-digest-after.json",
+    "work/cold-tests.log",
+    "work/cold-web-tests.log",
+    "work/cold-final-build.log",
+    "work/cold-deploy.log"
+  ],
+  "cleanup": {
+    "temporaryServerFilesRemoved": true,
+    "phoneProbeRemoved": true,
+    "phoneOnProductionRelease": true,
+    "apiInterceptionDisabled": true,
+    "isolatedApiStopped": true
+  }
+}

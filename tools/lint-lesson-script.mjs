@@ -1,0 +1,207 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+export const policy = Object.freeze({
+  chineseWarning: 20, chineseError: 26, chineseAverageMax: 13.5,
+  englishToChineseMin: 0.8, englishToChineseMax: 1.25, focusCoverageMin: 0.6,
+});
+const words = text => (String(text ?? '').match(/[a-z]+(?:['’][a-z]+)?/gi) ?? [])
+  .map(word => word.toLowerCase().replaceAll('’', "'"));
+const hanCount = text => (text.match(/\p{Script=Han}/gu) ?? []).length;
+const hasText = value => typeof value === 'string' && value.trim().length > 0;
+const forbiddenCopy = /做得好|太棒了|你真棒|你太厉害|学得真好|轻松掌握|高效学习|沉浸式|解锁|点击这里|教学目标|学习目标|课程说明|场景说明|可以这样说/;
+export const positions = new Set(['名词', '形容词', '动词', '副词', '介词', '连词', '代词', '冠词', '数词', '助动词', '情态动词', '感叹词', '限定词', '不定式标记', '缩约形式', '所有格']);
+
+function containsPhrase(board, phrase, occurrence = 0) {
+  const source = words(board), target = words(phrase);
+  if (!target.length || !Number.isInteger(occurrence) || occurrence < 0) return false;
+  let matches = 0;
+  for (let i = 0; i <= source.length - target.length; i++) {
+    if (target.every((word, j) => word === source[i + j]) && matches++ === occurrence) return true;
+  }
+  return false;
+}
+
+function normalize(input) {
+  if (input.schema === 'snow-speaks.lesson-script/1' && Array.isArray(input.steps)) {
+    return [{id: input.id, title: input.title, legacy: false, steps: input.steps}];
+  }
+  if (Array.isArray(input.lessons)) {
+    return input.lessons.map(lesson => ({
+      id: lesson.id, title: lesson.title, legacy: true,
+      steps: (lesson.sections ?? []).flatMap((section, sectionIndex) =>
+        (section.cues ?? []).map((cue, cueIndex) => ({
+          id: 'section-' + (sectionIndex + 1) + '/cue-' + (cueIndex + 1),
+          speech: {lang: cue.lang, text: cue.text}, board: cue.board,
+          highlight: cue.highlight, focusTimeline: cue.focusTimeline,
+          practice: cue.practice, sourceStart: cue.start,
+        }))),
+    }));
+  }
+  throw new Error('Expected snow-speaks.lesson-script/1 steps or an existing lessons/sections/cues package');
+}
+
+export function lintLessonScript(input) {
+  const issues = [];
+  const add = (severity, code, lesson, step, message, extra = {}) =>
+    issues.push({severity, code, lesson, step: step?.id ?? null,
+      ...(Number.isFinite(step?.sourceStart) ? {sourceStart: step.sourceStart} : {}), message, ...extra});
+  const lessons = normalize(input);
+  if (!lessons.length) throw new Error('At least one lesson is required');
+  const metrics = lessons.map(lesson => {
+    const {steps, legacy} = lesson;
+    if (!hasText(lesson.id)) add('error', 'LESSON_ID', lesson.id, null, 'Lesson ID is required');
+    if (!steps.length) add('error', 'EMPTY_LESSON', lesson.id, null, 'Lesson has no steps');
+    const ids = new Set();
+    let chinese = 0, english = 0, totalHan = 0, maxHan = 0, focused = 0, spoken = 0, openTurns = 0;
+    let run = 0, lastLang = '', longestRun = 0;
+    for (const step of steps) {
+      if (!hasText(step.id) || ids.has(step.id)) add('error', 'STEP_ID', lesson.id, step, 'Step ID must be present and unique');
+      ids.add(step.id);
+      const speech = step.speech;
+      if (speech) {
+        const value = speech.text;
+        if (!hasText(value)) add('error', 'EMPTY_SPEECH', lesson.id, step, 'Speech text is required');
+        else {
+          spoken++;
+          if (!['zh', 'en'].includes(speech.lang)) add('error', 'SPEECH_LANGUAGE', lesson.id, step, 'Speech language must be zh or en');
+          run = lastLang === speech.lang ? run + 1 : 1;
+          lastLang = speech.lang;
+          longestRun = Math.max(longestRun, run);
+          if (speech.lang === 'zh') {
+            chinese++;
+            const count = hanCount(value);
+            totalHan += count;
+            maxHan = Math.max(maxHan, count);
+            if (!count) add('error', 'CHINESE_EMPTY', lesson.id, step, 'Chinese speech must contain Chinese characters');
+            if (count > policy.chineseError) add('error', 'CHINESE_LENGTH', lesson.id, step, 'Chinese segment has ' + count + ' characters, limit is ' + policy.chineseError, {text: value});
+            else if (count > policy.chineseWarning) add('warning', 'CHINESE_LENGTH', lesson.id, step, 'Chinese segment has ' + count + ' characters, target is at most ' + policy.chineseWarning, {text: value});
+            if (/[a-z]/i.test(value)) add('error', 'MIXED_SPEECH', lesson.id, step, 'Chinese speech contains English letters', {text: value});
+          } else if (speech.lang === 'en') {
+            english++;
+            if (hanCount(value)) add('error', 'MIXED_SPEECH', lesson.id, step, 'English speech contains Chinese characters', {text: value});
+            if (!words(value).length) add('error', 'ENGLISH_EMPTY', lesson.id, step, 'English speech must contain English words');
+          }
+        }
+      } else if (!legacy && !step.practice) {
+        add('error', 'EMPTY_STEP', lesson.id, step, 'Step requires speech or practice');
+      }
+      const board = step.board;
+      if (!board || !hasText(board.en) || hanCount(board.en) || !words(board.en).length) {
+        add('error', 'BOARD_ENGLISH', lesson.id, step, 'Main board must contain readable English');
+      }
+      if (board && (board.picture || board.image || board.imageUrl)) add('error', 'BOARD_IMAGE', lesson.id, step, 'Teaching images are forbidden');
+      if (!legacy && board) {
+        const unknown = Object.keys(board).filter(key => !['en', 'zh', 'ipa', 'pos'].includes(key));
+        if (unknown.length) add('error', 'BOARD_FIELDS', lesson.id, step, 'Unexpected board fields', {fields: unknown});
+        if (board.pos && !positions.has(board.pos)) add('error', 'WORD_CLASS', lesson.id, step, 'Use a standard word-class label');
+      }
+      for (const value of [board?.en, board?.zh, speech?.text]) {
+        if (typeof value === 'string' && forbiddenCopy.test(value)) add('error', 'EXTRA_COPY', lesson.id, step, 'Promotional or instructional filler found', {text: value});
+      }
+      const focus = typeof step.highlight === 'string'
+        ? (step.highlight ? [{phrase: step.highlight, occurrence: 0}] : [])
+        : step.highlight ? [step.highlight] : [];
+      const timeline = step.focusTimeline ?? [];
+      if (!Array.isArray(timeline)) add('error', 'FOCUS_TIMELINE', lesson.id, step, 'Focus timeline must be an array');
+      else {
+        let previous = -1;
+        for (const entry of timeline) {
+          if (!Array.isArray(entry) || !Number.isFinite(entry[0]) || entry[0] < 0 || entry[0] <= previous) {
+            add('error', 'FOCUS_TIME', lesson.id, step, 'Focus times must increase from zero');
+            continue;
+          }
+          previous = entry[0];
+          if (entry[1]) focus.push({phrase: entry[1], occurrence: entry[2] ?? 0});
+        }
+      }
+      for (const entry of focus) {
+        if (!hasText(entry.phrase) || !containsPhrase(board?.en ?? '', entry.phrase, entry.occurrence ?? 0)) {
+          add('error', 'FOCUS_TARGET', lesson.id, step, 'Highlighted phrase or occurrence is absent from the board', {focus: entry});
+        }
+      }
+      if (speech && hasText(speech.text) && focus.length) focused++;
+      if (!legacy && speech?.lang === 'en' && board &&
+          containsPhrase(board.en ?? '', speech.text ?? '') && !focus.length) {
+        add('error', 'MODEL_WITHOUT_FOCUS', lesson.id, step, 'English board demonstration requires a focus target');
+      }
+      if (step.practice) {
+        if (!['repeat', 'open'].includes(step.practice.mode)) add('error', 'PRACTICE_MODE', lesson.id, step, 'Practice mode must be repeat or open');
+        if (step.practice.mode === 'open') {
+          openTurns++;
+          if (!legacy && (!hasText(step.practice.taskIntent) || !Array.isArray(step.practice.modelAnswers) ||
+              !step.practice.modelAnswers.length || step.practice.modelAnswers.some(answer => !hasText(answer) || hanCount(answer)))) {
+            add('error', 'OPEN_TASK', lesson.id, step, 'Open turn needs an intent and English model answers');
+          }
+        }
+        if (!legacy && step.practice.mode === 'repeat' && (!hasText(step.practice.target) || hanCount(step.practice.target))) {
+          add('error', 'REPEAT_TARGET', lesson.id, step, 'Repeat target must be English');
+        }
+        if (!legacy && step.practice.mode === 'open' && step.practice.modelAnswers?.some(answer =>
+          words(answer).join(' ') === words(board?.en ?? '').join(' '))) {
+          add('error', 'ANSWER_VISIBLE', lesson.id, step, 'Open-turn model answer is already visible on the board');
+        }
+      }
+    }
+    const average = chinese ? totalHan / chinese : 0;
+    const ratio = chinese ? english / chinese : 0;
+    const coverage = spoken ? focused / spoken : 0;
+    if (!chinese || !english) add('error', 'LANGUAGE_BALANCE', lesson.id, null, 'Both Chinese and English speech are required');
+    else if (ratio < policy.englishToChineseMin || ratio > policy.englishToChineseMax) add('error', 'LANGUAGE_BALANCE', lesson.id, null, 'English/Chinese segment ratio must be between 0.8 and 1.25');
+    if (average > policy.chineseAverageMax) add('error', 'CHINESE_AVERAGE', lesson.id, null, 'Average Chinese length ' + average.toFixed(2) + ' exceeds ' + policy.chineseAverageMax);
+    if (coverage < policy.focusCoverageMin) add('error', 'FOCUS_COVERAGE', lesson.id, null, 'Focus coverage ' + (coverage * 100).toFixed(2) + '% is below 60%');
+    if (longestRun > 4) add('warning', 'LANGUAGE_RUN', lesson.id, null, 'Found ' + longestRun + ' consecutive segments in one language');
+    if (!legacy && (openTurns < 1 || openTurns > 2)) add('error', 'OPEN_TURN_COUNT', lesson.id, null, 'New lesson requires one or two open dialogue turns');
+    if (!legacy) {
+      const stages = steps.map(step => step.stage);
+      let previous = -1;
+      for (const stage of ['word', 'chunk', 'sentence', 'dialogue']) {
+        const index = stages.indexOf(stage);
+        if (index <= previous) add('error', 'SCAFFOLD_SEQUENCE', lesson.id, null, 'Required order is word, chunk, sentence, dialogue');
+        previous = index;
+      }
+      if (steps.some(step => !['word', 'chunk', 'sentence', 'dialogue', 'closing'].includes(step.stage))) add('error', 'STAGE', lesson.id, null, 'Step stage is required');
+    }
+    return {id: lesson.id, title: lesson.title, format: legacy ? 'legacy-cues' : 'step-script',
+      steps: steps.length, speechSegments: spoken, chineseSegments: chinese, englishSegments: english,
+      chineseAverage: Number(average.toFixed(4)), chineseMax: maxHan, englishChineseRatio: Number(ratio.toFixed(4)),
+      focusedSegments: focused, focusCoverage: Number(coverage.toFixed(4)), openTurns};
+  });
+  const errors = issues.filter(issue => issue.severity === 'error').length;
+  const warnings = issues.filter(issue => issue.severity === 'warning').length;
+  return {schema: 'snow-speaks.lesson-lint/1', policy, passed: errors === 0, errors, warnings, lessons: metrics,
+    manualReviewRequired: true,
+    manualReview: ['Confirm that the task works through speech without imagined pictures or spatial memory.',
+      'Confirm that every board, meaning and focus serves the current spoken teaching.',
+      'Confirm actual pacing, word onsets, continuous playback and naturalness after audio exists.'],
+    issues};
+}
+
+function main(args) {
+  let file, output, json = false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--json') json = true;
+    else if (args[i] === '--report') {
+      output = args[++i];
+      if (!output || output.startsWith('--')) throw new Error('--report requires a filename');
+    } else if (args[i].startsWith('--') || file) throw new Error('Unknown argument ' + args[i]);
+    else file = args[i];
+  }
+  if (!file) throw new Error('Usage: node tools/lint-lesson-script.mjs <script.json> [--json] [--report output.json]');
+  const input = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8').replace(/^\uFEFF/, ''));
+  const report = {...lintLessonScript(input), source: path.resolve(file)};
+  if (output) fs.writeFileSync(path.resolve(output), JSON.stringify(report, null, 2) + '\n');
+  if (json) console.log(JSON.stringify(report, null, 2));
+  else {
+    console.log((report.passed ? 'PASS ' : 'FAIL ') + file + ' | ' + report.errors + ' errors, ' + report.warnings + ' warnings');
+    for (const lesson of report.lessons) console.log(lesson.id + ' | zh avg ' + lesson.chineseAverage + ', max ' + lesson.chineseMax +
+      ' | en/zh ' + lesson.englishChineseRatio + ' | focus ' + (lesson.focusCoverage * 100).toFixed(2) + '% | open ' + lesson.openTurns);
+    for (const issue of report.issues) console.log(issue.severity.toUpperCase() + ' ' + issue.lesson + ' ' + (issue.step ?? '-') + ' ' + issue.code + ' ' + issue.message);
+  }
+  process.exitCode = report.passed ? 0 : 1;
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try { main(process.argv.slice(2)); }
+  catch (error) { console.error(error.message); process.exitCode = 2; }
+}

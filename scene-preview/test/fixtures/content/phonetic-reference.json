@@ -1,8 +1,13 @@
 {
   "schema": "snow-speaks.phonetic-reference/1",
   "pronunciationStandard": "en-GB-traditional-IPA",
-  "generation": "all-new-20261111",
+  "generation": "cambridge-uk-human-20261111",
   "corePhonemes": 44,
+  "playbackEnabled": true,
+  "reviewStatus": "user-selected-cambridge-uk-human-source",
+  "sourcePage": "https://dictionary.cambridge.org/help/phonetics.html",
+  "sourcePageSha256": "28307b6cc7a50350bb3dd6008f8017c0ccd4b2506366cc9b4fd3ef3d33738f4e",
+  "usage": "private-personal-study",
   "symbols": {
     "iː": "phoneme_iy",
     "ɪ": "phoneme_ih",
@@ -54,1290 +59,1290 @@
   "assets": {
     "phoneme_iy": {
       "file": "phoneme_iy.wav",
-      "sha256": "e20396ce65c4370f2f8812b621094c888c7b44f1489ca88e307b0a3527a00c08",
-      "size": 28748,
+      "sha256": "0c70a8674a262a47384bc34294d5223d2a8c67283a85dfc54a5fef7edd0492ca",
+      "size": 45388,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.897,
+          "time": 1.417,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "iː",
-        "modelPhonemes": "ˈiː.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "iː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_sheep_2023feb.mp3",
+        "originalSha256": "1099cdcdcbf31461740f7973681b254216c03a5b1f004f013027973603132a4d",
+        "originalSize": 23277,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ih": {
       "file": "phoneme_ih.wav",
-      "sha256": "8a9788023cb2ca73df01e2ff2b6e4e1e5d370e6b17c6e314d7c62c1e13f1b9ba",
-      "size": 22156,
+      "sha256": "e97ba6e66c274ead2cd932dfca1a0a31064c11c8ccec7641c045d35731ddc6f8",
+      "size": 43852,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.691,
+          "time": 1.369,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ɪ",
-        "modelPhonemes": "ˈɪ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_eh": {
-      "file": "phoneme_eh.wav",
-      "sha256": "9de73d01c354d59b5cb1c7850e70237d7e88052c7c408a5686395d1bb5aa80d5",
-      "size": 20180,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.62925,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "e",
-        "modelPhonemes": "ˈɛ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_ae": {
-      "file": "phoneme_ae.wav",
-      "sha256": "ea34d8384ed4270b3690204c387d6584358b41cd527c318f02e2a160f004281e",
-      "size": 21964,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.685,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "æ",
-        "modelPhonemes": "ˈæ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_er": {
-      "file": "phoneme_er.wav",
-      "sha256": "7ef3653ebe7d4f25d3c2e0e449d287d5ee3607d292d59a5eb2cbdd38c712a8e5",
-      "size": 25592,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.798375,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ɜː",
-        "modelPhonemes": "ˈɜː.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_schwa": {
-      "file": "phoneme_schwa.wav",
-      "sha256": "75e800d369d42cc91472ee326598613780d5e9f51af0da027b84e8cfa87e7536",
-      "size": 18900,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.58925,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ə",
-        "modelPhonemes": "ə.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_ah": {
-      "file": "phoneme_ah.wav",
-      "sha256": "d6cf726ee69cef1c0dfcc77566e834d60ad71e5ea6120af87af316d56b38022f",
-      "size": 22612,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.70525,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ʌ",
-        "modelPhonemes": "ˈʌ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_uu": {
-      "file": "phoneme_uu.wav",
-      "sha256": "5e4e64e41f28ca82fe85dcbc6de53d633f15259c51d222918b010f557427ba53",
-      "size": 26440,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.824875,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "uː",
-        "modelPhonemes": "ˈuː.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_uh": {
-      "file": "phoneme_uh.wav",
-      "sha256": "70553182108aa2820975cba3c2c462b4798d281020b5b7a7227952e0e917a449",
-      "size": 22076,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.6885,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ʊ",
-        "modelPhonemes": "ˈʊ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_aw": {
-      "file": "phoneme_aw.wav",
-      "sha256": "07f61723d768920dbffd6421e6d308917bd137d37506d9a9eb24ddd06dabe28c",
-      "size": 20792,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.648375,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ɔː",
-        "modelPhonemes": "ˈɔː.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_oh": {
-      "file": "phoneme_oh.wav",
-      "sha256": "19ccd63c5609b4328a7a7f4339efce01d482c72fd9f6f7380d29625f14a3aac9",
-      "size": 23512,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.733375,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ɒ",
-        "modelPhonemes": "ˈɒ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɪ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_ship_2023feb.mp3",
+        "originalSha256": "c80dcb7f1633351357999ad747132b6f26d23f3cfee546a1f5b524d003893eea",
+        "originalSize": 22509,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_aa": {
       "file": "phoneme_aa.wav",
-      "sha256": "0afcb7df784a8532194e080ad7761b0e07b1a34957b892333818bb24fae1a5b3",
-      "size": 25424,
+      "sha256": "372124366927aab5c47cb05f97c65adc12275e2e3a22796ad9e03bf8bf61c8a0",
+      "size": 46924,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.793125,
+          "time": 1.465,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ɑː",
-        "modelPhonemes": "ˈɑː.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɑː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_father_2023feb.mp3",
+        "originalSha256": "b6ba49ad0d90462fa278383222c48900a5045244cb443a7d695bc7ede3837c16",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ae": {
+      "file": "phoneme_ae.wav",
+      "sha256": "e4f8681b1cc05275c2816ff222cc7b7020932d29faf2053365a2dccf823f2ef7",
+      "size": 44620,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.393,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "æ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_hat_2023feb.mp3",
+        "originalSha256": "00183f32637a26ca36f32648bca8118ed139fa463ee5cfd63f4f4b6c63f54030",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_ah": {
+      "file": "phoneme_ah.wav",
+      "sha256": "a179fa269804baf63c512154aed94277f93a2aed6fb64328215e56f22a048d70",
+      "size": 42316,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.321,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʌ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_cup_2023feb.mp3",
+        "originalSha256": "f16d967dafb71ffbe09572c028f64f3fd8a3135fb9abfd60f6ccba7c97b3788f",
+        "originalSize": 21741,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_aw": {
+      "file": "phoneme_aw.wav",
+      "sha256": "c30428576a983e1c08ccc640f04d56cdc66c52f2767c7fe864da586f9807323c",
+      "size": 46924,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.465,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɔː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_horse_2023feb.mp3",
+        "originalSha256": "e9671d7cceabb35ee37fe2aad7e4e2e555c20e72c013cfa0952ea87440158dd3",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_oh": {
+      "file": "phoneme_oh.wav",
+      "sha256": "75e2c2b16c61c99ed80b59155197c6ef9dec2e49ef7d57192cce1664ad85e7a8",
+      "size": 42316,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.321,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɒ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_sock_2023feb.mp3",
+        "originalSha256": "43c6965757bcac6f81921120f0f4dd38d1fd530ed942a904b4d0fcc7d717e3a0",
+        "originalSize": 21741,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_uu": {
+      "file": "phoneme_uu.wav",
+      "sha256": "aa584c92a2815db61a63dac0facc943c873236ce8b4a119ca571178459168027",
+      "size": 46156,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.441,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "uː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_blue_2023feb.mp3",
+        "originalSha256": "1fded600dbad944747fee036f01de6d4f7367ca3be8bcbc60d0b3b18460ef33a",
+        "originalSize": 23661,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_uh": {
+      "file": "phoneme_uh.wav",
+      "sha256": "b763ba824bcc0ed017fe718d2d7c9d3c385d9baa27a2f15beb431043b1ef77fe",
+      "size": 42316,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.321,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʊ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_foot_2023feb.mp3",
+        "originalSha256": "af347a3a2f0ebdaf79fb5453db8b283908bb9f8ab563b815466d75d2516705b7",
+        "originalSize": 21741,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_eh": {
+      "file": "phoneme_eh.wav",
+      "sha256": "60d1e7d60a39ad1836e0b85792106bb26d5e53331d10682dc65293f173675d20",
+      "size": 42316,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.321,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "e",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_head_2023feb.mp3",
+        "originalSha256": "9af095907616d7cc7de9c254d25831377c31f1ee568b4d6b556ecfad324eac81",
+        "originalSize": 21741,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_er": {
+      "file": "phoneme_er.wav",
+      "sha256": "f2db9cad6a790d1a18a7cba01a2737ea69d9065794f7833848d2093364e315a4",
+      "size": 47692,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.489,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɜː",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_bird_2023feb.mp3",
+        "originalSha256": "e066b63b8bc95c5f9fd8ded169e2710351530d6650320c28b43c4864491abc97",
+        "originalSize": 24429,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_schwa": {
+      "file": "phoneme_schwa.wav",
+      "sha256": "51f9b733209a7daea561eb67a02e6bb4ec32a1a35783839350f8fc8e362efbfa",
+      "size": 41548,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.297,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ə",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_above_2023feb.mp3",
+        "originalSha256": "faf82942f194c1b75e35f062eb685034d6b88023224d0ab077a29b358255cc1a",
+        "originalSize": 21357,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ey": {
       "file": "phoneme_ey.wav",
-      "sha256": "541b296a1a81885cc67e003c9fb096b94f3cf896848b94078914fc4ef3fce138",
-      "size": 29592,
+      "sha256": "26b08d2ff2bf5c474e2f4f4d6bb48d0b9365ad00847240511344b0f86cd87c6c",
+      "size": 46924,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.923375,
+          "time": 1.465,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "eɪ",
-        "modelPhonemes": "ˈeɪ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "eɪ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_day_2023feb_002.mp3",
+        "originalSha256": "7321fc2b9ecb31ca42fb562c8f7a567a1ca8ed6614ea243c7949412bb9ec9cd3",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ay": {
       "file": "phoneme_ay.wav",
-      "sha256": "32c412d7c37ce6e8c58171db1fd6b2238534b440c11fad56feee0d01a8b49a66",
-      "size": 25520,
+      "sha256": "198f7e111e24ff113721a04e83cfb1489c017d09e6cc6a7b9070eda4b46d9f35",
+      "size": 46924,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.796125,
+          "time": 1.465,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "aɪ",
-        "modelPhonemes": "ˈaɪ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "aɪ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_eye_2023feb.mp3",
+        "originalSha256": "1ef39c3754f6e9ea502b94af6749b1c66207cf7c83c20c2f6a81d63785b44c9a",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_oy": {
       "file": "phoneme_oy.wav",
-      "sha256": "443513f6527038cedf966dc837ad8a484ef08a3cccd3d831dd3a04b5014f2e92",
-      "size": 24168,
+      "sha256": "8b739dfe311bf94227783796f7f6142a80abc4f824f79f2f3aae594ddd9ce34f",
+      "size": 47692,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.753875,
+          "time": 1.489,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ɔɪ",
-        "modelPhonemes": "ˈɔɪ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɔɪ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_boy_2023feb.mp3",
+        "originalSha256": "69c7340fe7e373026fab9851328de6e47c3be7059f67b3cab171a6ea553177f0",
+        "originalSize": 24429,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ow": {
       "file": "phoneme_ow.wav",
-      "sha256": "8779ea2502aec7bb7fe1330fc81b49fa5a87a082a4cf584728106c6f77667569",
-      "size": 24204,
+      "sha256": "7c460a8aaf272ad350e6ab31b2cdf1d228efb11156d56a134e2eb543dd4481cb",
+      "size": 44620,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.755,
+          "time": 1.393,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "əʊ",
-        "modelPhonemes": "ˈəʊ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "əʊ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_nose_2023feb.mp3",
+        "originalSha256": "de0b42fa20fc7c2fe242173da855d12076104051f42ded7ae33472fb15fa041f",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_au": {
       "file": "phoneme_au.wav",
-      "sha256": "ba07ad5374808c5834b0fd668af4365e8b733f51aa7cfaf9127df1b2de79cf22",
-      "size": 24196,
+      "sha256": "526328782b55f5deecb00a0a2989e0faba639341b9e885307418fc3ac9530c10",
+      "size": 45388,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.75475,
+          "time": 1.417,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "aʊ",
-        "modelPhonemes": "ˈaʊ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "aʊ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_mouth_2023feb.mp3",
+        "originalSha256": "6e393a9c6b3d02a60c94b28ce0032c905984f241dbff8e60eeb1d6002ee3efb9",
+        "originalSize": 23277,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ia": {
       "file": "phoneme_ia.wav",
-      "sha256": "11e274d6f975637023d7a1f8edadbd8d542c7d0280f335318c55ed0dd8946d95",
-      "size": 29584,
+      "sha256": "6a6e5c78f312a3a35feea5e1c02bde158efb789d366d53d1574c54e51d9cafe3",
+      "size": 45388,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.923125,
+          "time": 1.417,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ɪə",
-        "modelPhonemes": "ˈɪə.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɪə",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_ear_2023feb.mp3",
+        "originalSha256": "27be58533077b51d1936a02ba9b8a0b7111786afe75c6eb32f7a5dda36cc5210",
+        "originalSize": 23277,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ea": {
       "file": "phoneme_ea.wav",
-      "sha256": "43669d0df6b5625ccde0a7041ae6527bda3ebf886cbf9f408dee59a497b7b1ac",
-      "size": 28792,
+      "sha256": "2c7c098388750d491e644ec18d8dcc4d5787d685241528b4effe203ca30ed418",
+      "size": 49228,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.898375,
+          "time": 1.537,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "eə",
-        "modelPhonemes": "ˈɛə.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "eə",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_hair_2023feb.mp3",
+        "originalSha256": "2f9ae1324f185de032cd64370554f8da4852a0e9050c2456bee21953465b9b77",
+        "originalSize": 25197,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ua": {
       "file": "phoneme_ua.wav",
-      "sha256": "58c48c46826cf74873baed8336c19b1908dbdbcd239f544587c8d3b168191e95",
-      "size": 22450,
+      "sha256": "378338dc80c7bb837571342c872607028855eea091651544900800b14fc00be1",
+      "size": 48460,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.7001875,
+          "time": 1.513,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ʊə",
-        "modelPhonemes": "ˈʊə.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʊə",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_pure_2023feb.mp3",
+        "originalSha256": "1bee1afb521e46aad341df5670d265239d4a8165ba1ae7d0e1b113a18644cfa7",
+        "originalSize": 24813,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_p": {
       "file": "phoneme_p.wav",
-      "sha256": "ba4d1eb810c78406f51009b7f59d6ea730b5fc62d2d6b28a8feaf6afd218fe19",
-      "size": 10504,
+      "sha256": "f8eaaf6853e2a32040c5822920a362cb1f241fed000db77fcec222361d4e68a8",
+      "size": 40012,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.326875,
+          "time": 1.249,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "p",
-        "modelPhonemes": "p.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "p",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_pen_2023feb.mp3",
+        "originalSha256": "252cbc199de20722a121d8269863a6369f980776dbe75bf26379e665d2e32e7b",
+        "originalSize": 20589,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_b": {
       "file": "phoneme_b.wav",
-      "sha256": "52f11a67e29d8f5af6ce09e24559f1c23085b42a268f8ab24b2dbd0d324f64f7",
-      "size": 11956,
+      "sha256": "fbbc296fed43a4006192b9bfc717ff797620c50a477abaa153aca6e3a494f692",
+      "size": 40780,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.37225,
+          "time": 1.273,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "b",
-        "modelPhonemes": "b.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "b",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_book_2023feb.mp3",
+        "originalSha256": "2dda21b55671fa296b719de741d193e45e73cd9ab7ed30e459e284ac717dd118",
+        "originalSize": 20973,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_t": {
       "file": "phoneme_t.wav",
-      "sha256": "ae05e197348c0862ed2f2b19ac744cd4b63beaf48dd1ea8cf30213ca9be3e9af",
-      "size": 10834,
+      "sha256": "4c3ae93c38309afcf46e567123b5c55c7cf0aa80d953795ccfe89a2e03a22c04",
+      "size": 41548,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.3371875,
+          "time": 1.297,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "t",
-        "modelPhonemes": "t.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "t",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_town_2023feb.mp3",
+        "originalSha256": "b0b4dc368558a548775f484634b7980b72f7f1b966ecc9b39dfbb82cf35fee95",
+        "originalSize": 21357,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_d": {
       "file": "phoneme_d.wav",
-      "sha256": "842442bd6faae0a5cecde0e0d9de752f3688ea7875d8a551edc18bacd6d4110c",
-      "size": 11508,
+      "sha256": "c009f0356e3916650d680b13f07608833907f62f466c46659d9a2eaf9f8ff3ca",
+      "size": 40780,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.35825,
+          "time": 1.273,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "d",
-        "modelPhonemes": "d.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "d",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_day_2023feb_001.mp3",
+        "originalSha256": "188e014938c6044f4eeed4705081c97e27e71834bfd6c545b90617d878600a98",
+        "originalSize": 20973,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_k": {
       "file": "phoneme_k.wav",
-      "sha256": "a88d62852384f5e6312a567f959cb7362e8ff04fb21990bbc9f4db4f8d24d478",
-      "size": 11104,
+      "sha256": "d4c094237d989d2a170d68b18cf52ca32a62e2edab69eeb32f200fcfed93b040",
+      "size": 40780,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.345625,
+          "time": 1.273,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "k",
-        "modelPhonemes": "k.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "k",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_cat_2023feb.mp3",
+        "originalSha256": "54663938cda299e55d5f28cd9110173aa2746bb695f325cae26cb28e716330f3",
+        "originalSize": 20973,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_g": {
       "file": "phoneme_g.wav",
-      "sha256": "bf257430f501a856287a4b54d9c020ece7067d2f4a54975b44a99912e81309ce",
-      "size": 11448,
+      "sha256": "679a37d3021269ed7318ae5254ebfb5a7681a2491ea590eb63c3b053317c6d6c",
+      "size": 43084,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.356375,
+          "time": 1.345,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ɡ",
-        "modelPhonemes": "ɡ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ɡ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_give_2023feb.mp3",
+        "originalSha256": "515fc52f6f055a4dca9c44ac354f7060d5fca4cd8ee511e225c2aee8bea84570",
+        "originalSize": 22125,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_f": {
       "file": "phoneme_f.wav",
-      "sha256": "9e4fc486476a3c72a83f73603324dc34d6019b117c0472cd871a9256827e3cce",
-      "size": 11192,
+      "sha256": "e75692bea80e61895f0eaa01da60cd1680940292da14d8d99edef4cde3b1eceb",
+      "size": 44620,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.348375,
+          "time": 1.393,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "f",
-        "modelPhonemes": "f.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "f",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_fish_2023feb.mp3",
+        "originalSha256": "f234413ecf3d5f73526563207cc6044cad330b5328a9c65a950dcacfe6299d42",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_v": {
       "file": "phoneme_v.wav",
-      "sha256": "2e6c8b60aef95cf262c24b13500889ceb6e6e4d64ee5106109aa2d81b173e78d",
-      "size": 11784,
+      "sha256": "6b6a7d9a15e52b9e4bbea97a8b5d0263976bcd56d2ac6dd1b144e4d4d1a63a4e",
+      "size": 46924,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.366875,
+          "time": 1.465,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "v",
-        "modelPhonemes": "v.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "v",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_very_2023feb.mp3",
+        "originalSha256": "f12f6873923152326b353669dcb1543a73912da55b27e765736759c88173a6a6",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_th": {
       "file": "phoneme_th.wav",
-      "sha256": "a8001e97594d04a1491e7503d7804c5c575080aa0b7ba01f921a62f9625e44bb",
-      "size": 11192,
+      "sha256": "a99c457d802be74ab277025572bcdbd6e3ff667e99e6d2d4a235dbf2dcba6e29",
+      "size": 43852,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.348375,
+          "time": 1.369,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "θ",
-        "modelPhonemes": "θ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "θ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_think_2023feb.mp3",
+        "originalSha256": "42b72a0b466dadfaceab78b434b86dd8912c5fa44268889a12965d8e520c3ba7",
+        "originalSize": 22509,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_dh": {
       "file": "phoneme_dh.wav",
-      "sha256": "59a56ecbf4e85d056ac5d1ba19696421265097ffa5e2db3ffaf6f1d5213ab4be",
-      "size": 10516,
+      "sha256": "9133426926a01a48baa657ec49794aa6c0ce93bfcb91dd0c14807c5e01f67f76",
+      "size": 44620,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.32725,
+          "time": 1.393,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ð",
-        "modelPhonemes": "ð.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ð",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_this_2023feb.mp3",
+        "originalSha256": "6ea6330ed8e94e91060e7ee555af6b2dad4bb5e697f4b866226978e497a45ce7",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_s": {
       "file": "phoneme_s.wav",
-      "sha256": "d16b5779887b848d2408999f2d24f81e042c90248e3e8f2ba82007b7e9bb2dfb",
-      "size": 12776,
+      "sha256": "7bb5d350bd3a23db52f670d55b3cd4f6d324aa6bed91d655026946af15f99059",
+      "size": 46924,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.397875,
+          "time": 1.465,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "s",
-        "modelPhonemes": "s.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "s",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_say_2023feb.mp3",
+        "originalSha256": "2cd828e9cc943d8479a735643678fc0fad0e9038e7303a3bb6c9a0f05736cdc2",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_z": {
       "file": "phoneme_z.wav",
-      "sha256": "a519c5799af904d5a09e26b7113d71c999a76627813db97f30754f5e11b05d4e",
-      "size": 12434,
+      "sha256": "8d4a6534700015a58e4a9dc4e6b057c8adf9b012f22224653d169f85c99fbe16",
+      "size": 46156,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.3871875,
+          "time": 1.441,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "z",
-        "modelPhonemes": "z.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "z",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_zoo_2023feb.mp3",
+        "originalSha256": "c07969a5e0d33d93afa06e85cc7f734bdf5df0679ad24b2ed39c56c6534d0de6",
+        "originalSize": 23661,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_sh": {
       "file": "phoneme_sh.wav",
-      "sha256": "c6809b5e043dc2a52558c7ea6c3ecd30b3754688b0fcc46556ce71ee45cf27e9",
-      "size": 19210,
+      "sha256": "e4db19c465dcd5ea5cb79bd02e8716a07ded290dd6b8645dceb1710651f1a8b2",
+      "size": 44620,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.5989375,
+          "time": 1.393,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ʃ",
-        "modelPhonemes": "ʃ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʃ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_she_2023feb.mp3",
+        "originalSha256": "e10fea51af2a881a274c3c35ecc4c658cd71b2fc6020c656102a28de9edb36c3",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_zh": {
       "file": "phoneme_zh.wav",
-      "sha256": "2cf4e36d966a74e990d3bb1df658d3c1f29f824ccee2bf7875185851ffc73f9d",
-      "size": 11956,
+      "sha256": "2803c42494f25d94a8c349b58213931845af552d3e899937272d49d8deb094d6",
+      "size": 46156,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.37225,
+          "time": 1.441,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ʒ",
-        "modelPhonemes": "ʒ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
-      }
-    },
-    "phoneme_h": {
-      "file": "phoneme_h.wav",
-      "sha256": "1ec0f186ff122ad76b18065d50a24a3b5f96739cc439a3fa19c6630ae6ab77e0",
-      "size": 10528,
-      "cues": [
-        {
-          "time": 0,
-          "id": 0
-        },
-        {
-          "time": 0.327625,
-          "id": 0
-        }
-      ],
-      "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "h",
-        "modelPhonemes": "h.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ʒ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_vision_2023feb.mp3",
+        "originalSha256": "69af6788ebfeda92fa925910a2f55ccca738b9b2e75fef6d624987e3a790a750",
+        "originalSize": 23661,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ch": {
       "file": "phoneme_ch.wav",
-      "sha256": "5286dbf550db5bd68c89a7dfa3263c76ee144bdd332e592ac614334bb222c5fb",
-      "size": 16916,
+      "sha256": "77bbd7280f38cdd4aaca9ad55005502f9e4586eafcee3662cff061e9217b438b",
+      "size": 43084,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.52725,
+          "time": 1.345,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "tʃ",
-        "modelPhonemes": "ʧ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "tʃ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_cheese_2023feb.mp3",
+        "originalSha256": "9df454f6aed12720d151368be6cc5eb0f1a4af83b9fb7ddd533f2303059a2c7d",
+        "originalSize": 22125,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_jh": {
       "file": "phoneme_jh.wav",
-      "sha256": "fb644c082b982cb769a9ceab0aaeea944c184735c1d72183ea4d73f04e7cd561",
-      "size": 18080,
+      "sha256": "db415271273d251b7760c7f3cc8cf61eaf7dc87e78cb73fd888481090e387b24",
+      "size": 48460,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.563625,
+          "time": 1.513,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "dʒ",
-        "modelPhonemes": "ʤ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "dʒ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_jump_2023feb.mp3",
+        "originalSha256": "27cc3e61a18e6fc62935766a5b8571bbb0299f3c5783f3b562fa293fc1d24ebd",
+        "originalSize": 24813,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_m": {
       "file": "phoneme_m.wav",
-      "sha256": "43809dc1d346883b6cf9895062840061cd656e5fc214c2776b21144f4b1222a1",
-      "size": 12110,
+      "sha256": "8fddc952b781c39a2965ac99401c5580089a46797671c6390465c9cfd4415df1",
+      "size": 46156,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.3770625,
+          "time": 1.441,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "m",
-        "modelPhonemes": "m.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "m",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_moon_2023feb.mp3",
+        "originalSha256": "86b8e470ed517fc853780709abbe1188b658c7136b18a40e7ceebe72da208fb7",
+        "originalSize": 23661,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_n": {
       "file": "phoneme_n.wav",
-      "sha256": "60796942e8d9f7311d28eb2e598e1158b75f5c519281b829459f0497e2e5070d",
-      "size": 11974,
+      "sha256": "be1e10b842642653440168674b05371f99068a61df17f69c791193c576295a13",
+      "size": 47692,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.3728125,
+          "time": 1.489,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "n",
-        "modelPhonemes": "n.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "n",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_name_2023feb.mp3",
+        "originalSha256": "e9d7ca643d039356dbde625652453217983244a0ead97ca3e47850dd229e901c",
+        "originalSize": 24429,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_ng": {
       "file": "phoneme_ng.wav",
-      "sha256": "9497ee44f5c4b883baf2bfbe8cbed0938060a7de4fbe4650513369f76ae90c73",
-      "size": 12008,
+      "sha256": "61ef21ad16f4ecbf8af6eaffbc3b58b5e1f245aca9425f0b91b7f016a02f422d",
+      "size": 48460,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.373875,
+          "time": 1.513,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "ŋ",
-        "modelPhonemes": "ŋ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "ŋ",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_sing_2023feb.mp3",
+        "originalSha256": "ec40e55fd150d8841ef260dedb4381e5a00a7f17ece05346b0519e4a320aca82",
+        "originalSize": 24813,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_l": {
       "file": "phoneme_l.wav",
-      "sha256": "e92b5185435785a5fed7d596c5f8d31ac1fca1be3e48323a4ac573bdde858c42",
-      "size": 11454,
+      "sha256": "f0bb6a0b3cd208fd75608208ea89f663415db703387836ca5eeae722cb64817b",
+      "size": 46924,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.3565625,
+          "time": 1.465,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "l",
-        "modelPhonemes": "l.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "l",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_look_2023feb.mp3",
+        "originalSha256": "3933149456955d58cd3b775769a17d30690dad694fa7f97917851d2d3374fdd7",
+        "originalSize": 24045,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_r": {
       "file": "phoneme_r.wav",
-      "sha256": "e494c917ec72e16459e731c971ae66c89a922fe169880f21bdbc7b67dca1ac2c",
-      "size": 12792,
+      "sha256": "c62dd4033a1f93b02a45f8c7270e09314471c1f9b70aa377f3ec478a75708b87",
+      "size": 44620,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.398375,
+          "time": 1.393,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "r",
-        "modelPhonemes": "ɹ.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "r",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_run_2023feb.mp3",
+        "originalSha256": "e2013d418e55dae80df9cffe2610f70fc50732091108c194b38fc2c1294873c9",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_w": {
       "file": "phoneme_w.wav",
-      "sha256": "eacfffe274b1e5fc9d7617a0b44928a0b3b5fb02b8817b8917746e2bbbc7898c",
-      "size": 11284,
+      "sha256": "23e39fa8cdaeddb6112c1db59b49a65f9834919418d4de62bd2abb415a368706",
+      "size": 43084,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.35125,
+          "time": 1.345,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "w",
-        "modelPhonemes": "w.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "w",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_we_2023feb.mp3",
+        "originalSha256": "724fdba2a678fd22eb8bca38b1a22b7ab8b29c837e1221975f961b1647f51ab3",
+        "originalSize": 22125,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_y": {
       "file": "phoneme_y.wav",
-      "sha256": "987c56294f63650aa63087819b7f62b27698ecc59733adc03eb9cc9931f346b1",
-      "size": 19672,
+      "sha256": "59218ef1b86f1727eba14f18a1dc1c7e01824571a90b2d3cc8a95451867230d8",
+      "size": 43852,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.613375,
+          "time": 1.369,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "j",
-        "modelPhonemes": "j.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "j",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_yes_2023feb.mp3",
+        "originalSha256": "6ef7c5fe3a432e573f9dad7065d9186d03124910d3e688d86e40a3c5e940b4aa",
+        "originalSize": 22509,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
+      }
+    },
+    "phoneme_h": {
+      "file": "phoneme_h.wav",
+      "sha256": "cef7605f8886e8c9527e6cba98e9e0ca12ab9038e4ef7e2eadebc1f0bab13743",
+      "size": 43084,
+      "cues": [
+        {
+          "time": 0,
+          "id": 0
+        },
+        {
+          "time": 1.345,
+          "id": 0
+        }
+      ],
+      "source": {
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "h",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_hand_2023feb.mp3",
+        "originalSha256": "cf9b53d00a6e0c314c93f87d96e64eb48a652632dd43933bbfcb6f7f4e64b7c7",
+        "originalSize": 22125,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_weakiy": {
       "file": "phoneme_weakiy.wav",
-      "sha256": "89ad7f1becc6eacc4e2a5abf391b7a73351db54cc359d3e56888a587b6b88430",
-      "size": 18870,
+      "sha256": "9a3e167e380f89518af3ea8b5f60a7d5b4501418bba7b6529c6efe4acfb2f75c",
+      "size": 43852,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.5883125,
+          "time": 1.369,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "i",
-        "modelPhonemes": "i.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "i",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_happy_2023feb.mp3",
+        "originalSha256": "2ccdb47d8453e3365428fe21f63b7f317d5c037b81c83f78ceabc20430d50790",
+        "originalSize": 22509,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     },
     "phoneme_weaku": {
       "file": "phoneme_weaku.wav",
-      "sha256": "0105d83fca499b8a1842c2ea4976c87782ad691a470b01486d6b6674b8b86de4",
-      "size": 18560,
+      "sha256": "8d4ccb438d942604648bc46aa56a7928696c04fb1089cbfdafee4aac33ca315d",
+      "size": 44620,
       "cues": [
         {
           "time": 0,
           "id": 0
         },
         {
-          "time": 0.578625,
+          "time": 1.393,
           "id": 0
         }
       ],
       "source": {
-        "engine": "Kokoro-82M-v1.0",
-        "runtime": "kokoro-onnx-0.6.1",
-        "voice": "bf_emma",
-        "language": "en-gb",
-        "inputIpa": "u",
-        "modelPhonemes": "u.",
-        "modelSha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
-        "voicesSha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
-        "page": "https://huggingface.co/hexgrad/Kokoro-82M",
-        "license": "https://www.apache.org/licenses/LICENSE-2.0",
-        "change": "New complete isolated synthesis; boundary silence removed, level matched and resampled; no word cuts or concatenation"
+        "publisher": "Cambridge Dictionary",
+        "collection": "Cambridge UK phonetic sounds",
+        "recordingType": "human-isolated-phoneme",
+        "language": "en-GB",
+        "symbol": "u",
+        "page": "https://dictionary.cambridge.org/help/phonetics.html",
+        "url": "https://dictionary.cambridge.org/media/english/uk_phonetic/uk_phonetics_sound_situation_2023feb.mp3",
+        "originalSha256": "be361121584d2fd3051dcd755166cf0929604ff9de5ff1c4f2e2283ffd6e9a8f",
+        "originalSize": 22893,
+        "rights": "Copyright Cambridge University Press; private personal study only; no open redistribution license claimed",
+        "change": "Whole official UK sound recording decoded to 16 kHz mono PCM; no cuts, joins, synthesis, pitch, speed or level changes"
       }
     }
   }

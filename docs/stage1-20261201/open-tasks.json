@@ -1,0 +1,233 @@
+{
+  "schema": "snow-speaks.open-tasks/1",
+  "tasks": [
+    {
+      "lessonId": "sample-borrow-a-pen",
+      "stepId": "s43",
+      "mode": "open",
+      "taskIntent": "礼貌地向对方要或借一支笔，必须表达要笔。",
+      "modelAnswers": [
+        "A pen, please.",
+        "Can I have a pen, please?",
+        "Could I borrow a pen?"
+      ],
+      "requiredMeaning": [
+        "request",
+        "pen"
+      ],
+      "replyKeys": [
+        "hand_over_pen"
+      ],
+      "rejectedExamples": [
+        "A pencil, please.",
+        "No, thank you."
+      ],
+      "replies": {
+        "hand_over_pen": {
+          "speech": {
+            "lang": "en",
+            "text": "Here you are."
+          },
+          "board": {
+            "en": "Here you are.",
+            "zh": "给你。"
+          },
+          "highlight": {
+            "phrase": "Here you are.",
+            "occurrence": 0
+          }
+        }
+      }
+    },
+    {
+      "lessonId": "sample-borrow-a-pen",
+      "stepId": "s45",
+      "mode": "open",
+      "taskIntent": "接过对方递来的东西，表达感谢。",
+      "modelAnswers": [
+        "Thank you.",
+        "Thanks.",
+        "Thank you very much."
+      ],
+      "requiredMeaning": [
+        "gratitude"
+      ],
+      "replyKeys": [
+        "acknowledge_thanks"
+      ],
+      "rejectedExamples": [
+        "No.",
+        "A pen, please."
+      ],
+      "replies": {
+        "acknowledge_thanks": {
+          "speech": {
+            "lang": "en",
+            "text": "You're welcome."
+          },
+          "board": {
+            "en": "You're welcome.",
+            "zh": "不客气。"
+          },
+          "highlight": {
+            "phrase": "You're welcome.",
+            "occurrence": 0
+          }
+        }
+      }
+    },
+    {
+      "lessonId": "sample-order-water",
+      "stepId": "s39",
+      "mode": "open",
+      "taskIntent": "礼貌地请求对方给自己一些水。必须表达要水。",
+      "modelAnswers": [
+        "Some water, please.",
+        "Water, please.",
+        "Can I have some water?",
+        "Could I have a glass of water, please?"
+      ],
+      "requiredMeaning": [
+        "request",
+        "water"
+      ],
+      "replyKeys": [
+        "serve_water"
+      ],
+      "rejectedExamples": [
+        "Some coffee, please.",
+        "I do not want water."
+      ],
+      "replies": {
+        "serve_water": {
+          "speech": {
+            "lang": "en",
+            "text": "Here you are."
+          },
+          "board": {
+            "en": "Here you are.",
+            "zh": "给你。"
+          },
+          "highlight": {
+            "phrase": "Here you are.",
+            "occurrence": 0
+          }
+        }
+      }
+    },
+    {
+      "lessonId": "sample-order-water",
+      "stepId": "s41",
+      "mode": "open",
+      "taskIntent": "接过对方递来的东西，表达感谢。",
+      "modelAnswers": [
+        "Thank you.",
+        "Thanks.",
+        "Thank you very much."
+      ],
+      "requiredMeaning": [
+        "gratitude"
+      ],
+      "replyKeys": [
+        "acknowledge_thanks"
+      ],
+      "rejectedExamples": [
+        "No.",
+        "Some water, please."
+      ],
+      "replies": {
+        "acknowledge_thanks": {
+          "speech": {
+            "lang": "en",
+            "text": "You're welcome."
+          },
+          "board": {
+            "en": "You're welcome.",
+            "zh": "不客气。"
+          },
+          "highlight": {
+            "phrase": "You're welcome.",
+            "occurrence": 0
+          }
+        }
+      }
+    },
+    {
+      "lessonId": "sample-ask-repeat",
+      "stepId": "s39",
+      "mode": "open",
+      "taskIntent": "没有听清对方的名字，礼貌地请对方重说。",
+      "modelAnswers": [
+        "Sorry?",
+        "Say again?",
+        "Sorry, say that again?",
+        "Could you say that again, please?",
+        "Could you repeat your name?"
+      ],
+      "requiredMeaning": [
+        "request",
+        "repeat"
+      ],
+      "replyKeys": [
+        "repeat_name"
+      ],
+      "rejectedExamples": [
+        "My name is Ben.",
+        "No, thank you."
+      ],
+      "replies": {
+        "repeat_name": {
+          "speech": {
+            "lang": "en",
+            "text": "I'm Ben."
+          },
+          "board": {
+            "en": "I'm Ben.",
+            "zh": "我叫本。"
+          },
+          "highlight": {
+            "phrase": "I'm Ben.",
+            "occurrence": 0
+          }
+        }
+      }
+    },
+    {
+      "lessonId": "sample-ask-repeat",
+      "stepId": "s41",
+      "mode": "open",
+      "taskIntent": "听清对方重新介绍的名字后，表达感谢。",
+      "modelAnswers": [
+        "Thank you.",
+        "Thanks.",
+        "Thank you very much."
+      ],
+      "requiredMeaning": [
+        "gratitude"
+      ],
+      "replyKeys": [
+        "acknowledge_thanks"
+      ],
+      "rejectedExamples": [
+        "No.",
+        "Say again?"
+      ],
+      "replies": {
+        "acknowledge_thanks": {
+          "speech": {
+            "lang": "en",
+            "text": "You're welcome."
+          },
+          "board": {
+            "en": "You're welcome.",
+            "zh": "不客气。"
+          },
+          "highlight": {
+            "phrase": "You're welcome.",
+            "occurrence": 0
+          }
+        }
+      }
+    }
+  ]
+}

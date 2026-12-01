@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-12",
+  "feature": "Stable single-line sentence subtitles",
+  "release": {
+    "schema": "snow-speaks.web-release/1",
+    "revision": "stable-teaching-20261110-v1",
+    "mainSha256": "78962064dc0177e46d1130c751967656d299bbd9140731ef509bc481133bc3b9",
+    "mainFile": "main.78962064dc0177e4.dart.js",
+    "bootstrapFile": "flutter_bootstrap.15c01f624dc28fce.js",
+    "indexFile": "index.5e21944a5f3004f7.html"
+  },
+  "tests": {
+    "focusedCaptionTests": 6,
+    "passed": true,
+    "log": "work/caption-punctuation-tests.log",
+    "browser": "work/caption-punctuation-20261112/browser-844.json",
+    "physicalPhoneVerified": false,
+    "previousFullSuite": {
+      "count": 165,
+      "log": "work/caption-settings-tests.log"
+    }
+  },
+  "behavior": {
+    "location": "chest optical centre, same vertical centre as navigation",
+    "maxLines": 1,
+    "display": "whole sentence; long sentences split at natural clause or word boundaries",
+    "transition": "220ms opacity crossfade, reduced-motion aware",
+    "color": "#D6D6D6",
+    "clock": "actual audio position",
+    "phoneme": "atomic symbol",
+    "rebuild": "isolated caption notifier",
+    "navigation": "single safe inset, right arrow icon aligned to reading lane edge",
+    "setting": {
+      "path": "我的 / 画面设置 / 显示字幕",
+      "default": true,
+      "persistedOnDevice": true,
+      "key": "lesson.showCaptions",
+      "scope": "character narration only"
+    },
+    "punctuation": "Commas and full stops removed from displayed captions; original source offsets retained for timing",
+    "verticalOpticalAdjustmentPx": 3
+  },
+  "timing": {
+    "alignedAssets": 831,
+    "totalAssets": 852,
+    "referencedLegacyClipsWithoutAlignment": 5,
+    "limitation": "Letters interpolate within aligned words; legacy clips interpolate across actual speech interval."
+  },
+  "productionProgressModified": false
+}

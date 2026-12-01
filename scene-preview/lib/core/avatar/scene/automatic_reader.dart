@@ -61,6 +61,33 @@ class UtteranceGate {
 }
 
 class AutomaticReader {
+  factory AutomaticReader.classroom(
+    Uri Function(String) endpoint,
+    void Function(String, String) onState, {
+    void Function(double)? onSignal,
+    void Function(String)? onTranscript,
+    void Function(String)? onRecognized,
+    Future<void> Function(Uint8List)? onUtterance,
+    Future<void> Function(Uint8List, Future<String>)? onGuidedUtterance,
+    bool Function()? acceptsFrame,
+    void Function()? onSpeechStart,
+  }) => AutomaticReader(
+    endpoint,
+    onState,
+    (_, _) {},
+    onSignal: onSignal,
+    onTranscript: onTranscript,
+    onRecognized: onRecognized,
+    onUtterance: onUtterance,
+    onGuidedUtterance: onGuidedUtterance,
+    acceptsFrame: acceptsFrame,
+    onSpeechStart: onSpeechStart,
+    liveTranscriptPath: '/api/auth/learning/live-transcript',
+    wordPauseMs: 350,
+    sentencePauseMs: 650,
+    utteranceGate: UtteranceGate(threshold: .010, preRollBytes: 12800),
+  );
+
   AutomaticReader(
     this.endpoint,
     this.onState,
@@ -71,9 +98,13 @@ class AutomaticReader {
     this.onTranscript,
     this.onRecognized,
     this.onUtterance,
+    this.onGuidedUtterance,
+    this.acceptsFrame,
+    this.onSpeechStart,
     this.wordPauseMs = 800,
     this.sentencePauseMs = 1200,
     this.liveTranscription = true,
+    this.liveTranscriptPath = '/api/speech/recognize',
     UtteranceGate? utteranceGate,
   }) : gate = utteranceGate ?? UtteranceGate(),
        _recorder = audioRecorder,
@@ -88,6 +119,9 @@ class AutomaticReader {
   /// Account-backed courses may evaluate the same completed utterance on their
   /// evidence endpoint; microphone gating and live transcription stay shared.
   final Future<void> Function(Uint8List)? onUtterance;
+  final Future<void> Function(Uint8List, Future<String>)? onGuidedUtterance;
+  final bool Function()? acceptsFrame;
+  final void Function()? onSpeechStart;
   LiveTranscript? live, finalizingLive;
   bool recognitionOnly = false;
   AudioRecorder? _recorder;
@@ -95,11 +129,16 @@ class AutomaticReader {
   final UtteranceGate gate;
   final int wordPauseMs, sentencePauseMs;
   final bool liveTranscription;
+  final String liveTranscriptPath;
   final http.Client client;
   StreamSubscription<Uint8List>? subscription;
+  Timer? _firstFrameDeadline;
   bool enabled = false, playing = false, busy = false;
   String text = '', key = '';
   int generation = 0, requestGeneration = 0, captureGeneration = 0;
+  int transcriptSerial = 0;
+  bool _speechStarted = false;
+  Uint8List _idleLead = Uint8List(0);
   Map<String, int> lastCaptureTimings = {};
   void target(String nextText, String nextKey, {bool recognizeOnly = false}) {
     recognitionOnly = recognizeOnly;
@@ -114,6 +153,8 @@ class AutomaticReader {
       finalizingLive = null;
       live = null;
       gate.reset();
+      _speechStarted = false;
+      if (nextText.isEmpty || text.isNotEmpty) _idleLead = Uint8List(0);
     }
     text = nextText;
     key = nextKey;
@@ -123,14 +164,24 @@ class AutomaticReader {
   /// Retire its cleanup so it cannot reset PCM already arriving for this turn.
   void resumeCapture() {
     requestGeneration++;
+    // A final caption from the preceding answer can arrive after its oral
+    // decision. It must not replace the new turn's transcript or feedback.
+    transcriptSerial++;
+    finalizingLive?.cancel();
+    finalizingLive = null;
     busy = false;
     playing = false;
     gate.reset();
+    if (text.isNotEmpty) gate.lead = _idleLead;
+    _idleLead = Uint8List(0);
+    _speechStarted = false;
   }
 
   Future<void> start() async {
-    await stop();
-    final token = ++captureGeneration;
+    final stopping = stop();
+    final token = captureGeneration;
+    await stopping;
+    if (token != captureGeneration) return;
     onState('starting', '请在浏览器中允许麦克风。');
     try {
       if (!await recorder.hasPermission()) throw StateError('请允许麦克风权限后再开启');
@@ -150,13 +201,28 @@ class AutomaticReader {
       }
       enabled = true;
       subscription = stream.listen(
-        ingestPcm,
+        (bytes) {
+          if (!enabled || token != captureGeneration) return;
+          if (bytes.isNotEmpty) {
+            _firstFrameDeadline?.cancel();
+            _firstFrameDeadline = null;
+          }
+          ingestPcm(bytes);
+        },
         onError: (Object e) {
+          if (token != captureGeneration) return;
           enabled = false;
           onState('error', '麦克风中断，请重新开启');
           unawaited(stop());
         },
       );
+      if (onGuidedUtterance != null) {
+        _firstFrameDeadline = Timer(const Duration(seconds: 2), () {
+          if (!enabled || token != captureGeneration) return;
+          onState('error', '麦克风还没有收到声音数据，点一下板书重试。');
+          unawaited(stop());
+        });
+      }
       onState('listening', '自动跟读已开启；说完稍停即可收到反馈。');
     } catch (e) {
       onState('error', '麦克风未能开启，请在浏览器中允许麦克风后重试。');
@@ -164,11 +230,40 @@ class AutomaticReader {
     }
   }
 
+  double? _lastSignal;
+  void _signal(double value) {
+    if (_lastSignal == value) return;
+    _lastSignal = value;
+    onSignal?.call(value);
+  }
+
   void ingestPcm(Uint8List bytes) {
-    if (!enabled) {
-      onSignal?.call(0);
+    if (!enabled || busy || text.isEmpty || playing) {
+      if (enabled &&
+          text.isEmpty &&
+          onGuidedUtterance != null &&
+          acceptsFrame?.call() != false) {
+        const boundaryBytes = 3840;
+        final length = (bytes.length + _idleLead.length).clamp(
+          0,
+          boundaryBytes,
+        );
+        final copied = bytes.length.clamp(0, length);
+        final head = length - copied;
+        final lead = Uint8List(length);
+        lead.setRange(0, head, _idleLead, _idleLead.length - head);
+        lead.setRange(head, length, bytes, bytes.length - copied);
+        _idleLead = lead;
+      }
+      _signal(0);
+      // Narration, review overviews and vocabulary have no capture work.
+      // Do not scan every PCM sample or rebuild the board for unchanged zero.
+      if (gate.total != 0 || gate.lead.isNotEmpty) gate.reset();
+      live?.cancel();
+      live = null;
       return;
     }
+    if (acceptsFrame?.call() == false) return;
     final samples = ByteData.sublistView(bytes);
     double energy = 0;
     for (var i = 0; i + 1 < bytes.length; i += 2) {
@@ -177,28 +272,41 @@ class AutomaticReader {
     }
     final rms = bytes.isEmpty ? 0.0 : math.sqrt(energy / (bytes.length / 2));
     // Keep this secondary cue still during playback, assessment and room noise.
-    onSignal?.call(
+    _signal(
       playing || busy || text.isEmpty || rms <= gate.threshold
           ? 0
           : ((rms - gate.threshold) * 6).clamp(0, 1),
     );
-    if (busy || text.isEmpty || playing) {
-      gate.reset();
-      live?.cancel();
-      live = null;
-      return;
-    }
 
+    // Hold brief impulses locally. The captured onset is sent once we have
+    // enough speech, rather than opening a cloud session for a bump or click.
+    final bufferedOnset = !_speechStarted && onSpeechStart != null;
+    final pcm = gate.add(bytes);
+    if (bufferedOnset && gate.voiced < 3200) return;
+    if (bufferedOnset) {
+      _speechStarted = true;
+      onSpeechStart!();
+    }
     if (liveTranscription &&
         onTranscript != null &&
-        (gate.voiced > 0 || rms > gate.threshold)) {
-      final token = generation;
-      live ??= LiveTranscript(endpoint, (value) {
-        if (enabled && generation == token) onTranscript?.call(value);
-      });
-      live!.add(bytes);
+        (pcm != null || gate.voiced > 0 || rms > gate.threshold)) {
+      if (live == null) {
+        final token = generation, serial = ++transcriptSerial;
+        onTranscript?.call('');
+        live = LiveTranscript(
+          endpoint,
+          (value) {
+            if (enabled && generation == token && transcriptSerial == serial) {
+              onTranscript?.call(value);
+            }
+          },
+          path: liveTranscriptPath,
+          language: onGuidedUtterance == null ? null : 'en',
+          preferPush: onGuidedUtterance != null,
+        );
+      }
+      live!.add(bufferedOnset ? gate.buffer.toBytes() : bytes);
     }
-    final pcm = gate.add(bytes);
     if (pcm != null) {
       lastCaptureTimings = {
         'endpointWaitMs': gate.pauseBytes ~/ 32,
@@ -218,6 +326,14 @@ class AutomaticReader {
     live = null;
     final recognition = transcript?.finish();
     try {
+      if (onGuidedUtterance != null) {
+        if (!enabled || token != generation || expectedKey != key) return;
+        await onGuidedUtterance!(
+          pcmToWav(pcm),
+          recognition ?? Future.value(''),
+        );
+        return;
+      }
       if (recognitionOnly) {
         final heard = await recognition ?? '';
         if (enabled && token == generation) onRecognized?.call(heard);
@@ -263,10 +379,17 @@ class AutomaticReader {
     }
   }
 
-  Future<void> stop() async {
-    enabled = false;
-    onSignal?.call(0);
+  Future<void>? _stopping;
+  Future<void> stop() {
     captureGeneration++;
+    return _stopping ??= _stop().whenComplete(() => _stopping = null);
+  }
+
+  Future<void> _stop() async {
+    enabled = false;
+    _firstFrameDeadline?.cancel();
+    _firstFrameDeadline = null;
+    _signal(0);
     live?.cancel();
     finalizingLive?.cancel();
     finalizingLive = null;
@@ -275,9 +398,10 @@ class AutomaticReader {
     requestGeneration++;
     busy = false;
     gate.reset();
+    _idleLead = Uint8List(0);
     final activeCapture = subscription;
-    await activeCapture?.cancel();
     subscription = null;
+    await activeCapture?.cancel();
     // A recorder waiting on browser permission has no active stream. Some
     // platforms queue cancel behind that unanswered permission request.
     // The generation check in start() retires its eventual result safely.

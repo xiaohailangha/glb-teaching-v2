@@ -12,7 +12,7 @@ import 'learning_text.dart';
 import 'ipa_text.dart';
 import 'lesson_content_frame.dart';
 import 'lesson_layout.dart';
-import 'teaching_trial_panel.dart';
+import 'teaching_engine_panel.dart';
 
 class AdultCoursePanel extends StatelessWidget {
   const AdultCoursePanel({super.key, required this.controller});
@@ -30,7 +30,7 @@ class AdultCoursePanel extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       if (controller.teachingCard != null) {
-        return TeachingTrialPanel(controller: controller);
+        return TeachingEnginePanel(controller: controller);
       }
       final c = controller,
           type = LessonType(box.biggest),

@@ -1,0 +1,100 @@
+{
+  "revision": "formal-library-20261125-v9",
+  "status": "live",
+  "entry": "https://49.233.179.83/scene/",
+  "managementEntry": "https://49.233.179.83/admin/",
+  "releasedAt": "2026-11-25T07:43:01Z",
+  "catalog": {
+    "sha256": "8f75f7261a3bc302a2f68c821bf810fe9dc20818d828655b4363fea98d9ea3ad",
+    "courses": 723,
+    "published": 57,
+    "pending": 666,
+    "units": 78,
+    "categories": 12,
+    "retiredSystemCourses": 555
+  },
+  "player": {
+    "mainSha256": "a34720017938531dc0bacc6774de04c3c211347e52df87da19d92fa13dc85586",
+    "bootstrap": "flutter_bootstrap.0a420bfddff8326c.js",
+    "servingCourseFilesChecked": 222
+  },
+  "homeAndCoursePicker": {
+    "launchesIntoAvatarHome": true,
+    "homeGreeting": "hello",
+    "boundedCarousel": true,
+    "unpublishedCardsDisabled": true,
+    "pickerStartsWithCategories": true,
+    "pickerTitleRemovalOnlineViewportChecked": "844x390",
+    "focusedFlutterTestsPassed": 5,
+    "homeLayoutOnlineBrowserBaseline": "formal-library-20261125-v5",
+    "onlineBrowserViewportsChecked": ["844x390", "1280x720"],
+    "onlineBrowserUsedIsolatedAccountFixture": true
+  },
+  "classroomNavigation": {
+    "sameCourseControlPositionAcrossHomeLessonAndSummary": true,
+    "coursePickerIsClassroomOverlay": true,
+    "dismissedPickerResumesExistingAudio": true,
+    "formalBackButtonRemoved": true,
+    "focusedFlutterTestsPassed": 20,
+    "candidateBrowserViewport": "844x390",
+    "onlineBrowserViewport": "844x390"
+  },
+  "waveFocus": {
+    "formalCoursesChecked": 57,
+    "mainCuesAudited": 2338,
+    "mainFocusEventsChecked": 1755,
+    "sentencePreviewFocusEventsChecked": 862,
+    "exactFirstThreeMainTimingCues": 92,
+    "exactFirstThreeSentenceTimings": 15,
+    "addedOtherSentenceTimings": 10,
+    "correctedEarlyWordOnsets": 6,
+    "liveRevisedLessonPlansVerified": 9,
+    "audioReplaced": false,
+    "focusedFlutterTestsPassed": 23,
+    "candidateBrowserContinuousSampleCourse": 12,
+    "candidateBrowserAudioClockSampleCourse": 30,
+    "publishedBrowserAudioClockSampleCourse": 12,
+    "assetOverlay": "work/wave-timing-ready-v8",
+    "audit": "work/guided-wave-v8-audit.json",
+    "iphonePhysicalDevice": false
+  },
+  "exams": {
+    "flutter": 23,
+    "server": 43,
+    "management": 9,
+    "iphonePhysicalDevice": false,
+    "actualBrowser": true,
+    "firstThreeTrackStartingTimes": [
+      0,
+      192.945,
+      294.196
+    ],
+    "audioRangeSampledCourses": [
+      1,
+      11
+    ],
+    "browserLearningWritesIntercepted": true
+  },
+  "recordingReset": {
+    "serverDatabaseAndSidecarFilesDeleted": 3,
+    "serverHistoricalDatabaseCopiesDeleted": 22,
+    "localDatabaseAndSidecarFilesDeleted": 8,
+    "cloudHistoricalVersionsDeleted": 1,
+    "serverLearningAccessLogLinesDeleted": 8584,
+    "oldEpochRejected": true,
+    "cutoffMs": 1795577960392,
+    "emptyNewTablesAtVerification": [
+      "activity",
+      "events",
+      "guided_review_events"
+    ],
+    "existingAccountsPreserved": true,
+    "newBackupVerified": true,
+    "newBackupTimerActive": true
+  },
+  "retirement": {
+    "legacyServerFilesOrPointersRemoved": 17,
+    "previousPublicAppTreeRemoved": true,
+    "standaloneFirstThreeEntryRemoved": true
+  }
+}

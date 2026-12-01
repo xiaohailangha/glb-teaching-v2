@@ -1,0 +1,88 @@
+{
+  "date": "2026-11-12",
+  "report": "D:/AI语言训练/server/records/course-redesign/three-course-redesign-20261112/REPORT.md",
+  "designVersion": "three-course-redesign-20261112-v2",
+  "courses": [
+    {
+      "id": "N26-U003-L03",
+      "title": "我的名字，你的名字",
+      "stages": 4,
+      "spokenTasks": 2
+    },
+    {
+      "id": "N26-U004-L04",
+      "title": "请你帮个忙",
+      "stages": 4,
+      "spokenTasks": 3
+    },
+    {
+      "id": "N26-U005-L03",
+      "title": "在里面，在上面",
+      "stages": 4,
+      "spokenTasks": 3
+    }
+  ],
+  "configSha256": "78dbe5421892a47a0e09de036ba9a088f176f5e1f5a1e26d11ca8bc17fb30731",
+  "appSha256": "47bbc9b9c7aeb65c2f513f7839630abb330eaec45ebaeb3635620de7c057cccf",
+  "clientCodeChanged": false,
+  "apiTests": {
+    "passed": 76,
+    "failed": 0
+  },
+  "appTests": {
+    "passed": 142,
+    "failed": 0
+  },
+  "sequentialPlayback": {
+    "stages": 12,
+    "mainClips": 30,
+    "afterResponseClips": 1,
+    "totalScheduledSeconds": 108.647,
+    "normalRate": true,
+    "actualNavigation": true,
+    "spokenTasksSkippedViaArrow": true
+  },
+  "supplementalPlayback": {
+    "stages": [
+      "R23",
+      "R21 after"
+    ],
+    "clips": 4,
+    "reason": "Response board and strict end timing; R23 initial probe observer saw a cleared source after ended."
+  },
+  "mixed": {
+    "rounds": 12,
+    "operations": 72,
+    "players": 1,
+    "maxAudioUrls": 12,
+    "errors": []
+  },
+  "newAudio": {
+    "files": 52,
+    "english": 28,
+    "chinese": 24
+  },
+  "historyPreserved": true,
+  "retiredStagesExcludedFromCurrentSummary": true,
+  "originalTwoCoursesUnchanged": true,
+  "formalProductionStarted": false,
+  "realUserProgressWrites": 0,
+  "publishedTrial": true,
+  "notVerified": [
+    "physical iPhone and human microphone",
+    "new English word/sentence UK accent specialist listening",
+    "long-term learner outcomes"
+  ],
+  "finalRequestLayoutPlayback": {
+    "tasks": 5,
+    "completed": 5
+  },
+  "finalRequestMixed": {
+    "rounds": 4,
+    "operations": 24,
+    "players": 1,
+    "maxAudioUrls": 4,
+    "errors": []
+  },
+  "publishedServiceSha256": "f044b00795054dc53c175f4d563d661ed310e703beddbd9dcf15953f0f035828"
+}

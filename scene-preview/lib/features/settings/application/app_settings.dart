@@ -11,6 +11,7 @@ class AppSettings extends ChangeNotifier {
       ? RenderPreset.medium
       : RenderPreset.high;
   bool adaptive = true;
+  bool showCaptions = true;
   bool _disposed = false;
   int _revision = 0;
   Future<void> _saveQueue = Future.value();
@@ -33,6 +34,7 @@ class AppSettings extends ChangeNotifier {
           RenderPreset.values.where((p) => p.name == saved).firstOrNull ??
           (isMobileBrowser ? RenderPreset.medium : RenderPreset.high);
       adaptive = store.getBool('render.adaptive') ?? true;
+      showCaptions = store.getBool('lesson.showCaptions') ?? true;
       notifyListeners();
       await _requestPlatformRate();
     } catch (_) {
@@ -40,19 +42,22 @@ class AppSettings extends ChangeNotifier {
     }
   }
 
-  Future<void> update({RenderPreset? quality, bool? automatic}) async {
+  Future<void> update({RenderPreset? quality, bool? automatic, bool? captions}) async {
     preset = quality ?? preset;
     adaptive = automatic ?? adaptive;
+    showCaptions = captions ?? showCaptions;
     _revision++;
     saveError = null;
     notifyListeners();
     final qualityName = preset.name, auto = adaptive;
+    final subtitles = showCaptions;
     _saveQueue = _saveQueue.then((_) async {
       try {
         final store = await SharedPreferences.getInstance();
         final saved = await store.setString('render.quality', qualityName);
         final savedAuto = await store.setBool('render.adaptive', auto);
-        if (!saved || !savedAuto) throw StateError('save failed');
+        final savedCaptions = await store.setBool('lesson.showCaptions', subtitles);
+        if (!saved || !savedAuto || !savedCaptions) throw StateError('save failed');
       } catch (_) {
         if (!_disposed) {
           saveError = '本次设置已生效，但未能保存到设备。';

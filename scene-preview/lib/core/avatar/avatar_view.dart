@@ -7,6 +7,7 @@ import '../../features/lesson/application/lesson_controller.dart';
 import 'scene/scene_runtime.dart';
 import 'scene/browser_graphics.dart';
 import '../../features/lesson/presentation/lesson_layout.dart';
+import '../../features/lesson/presentation/lesson_fireworks.dart';
 
 class AvatarView extends StatefulWidget {
   const AvatarView({
@@ -87,11 +88,12 @@ class _AvatarViewState extends State<AvatarView>
     animation: runtime,
     builder: (context, _) => LayoutBuilder(
       builder: (context, size) {
+        final safe = MediaQuery.paddingOf(context);
+        final layout = LessonLayout(size.biggest, safe: safe);
+        // Balance visible space from the safe screen edge to the teaching
+        // text, rather than centering inside an already inset hit target.
         final area = widget.teachingLayout
-            ? LessonLayout(
-                size.biggest,
-                safe: MediaQuery.paddingOf(context),
-              ).avatar
+            ? layout.avatarViewport
             : Offset.zero & size.biggest;
         runtime.aspect = area.width / area.height;
         runtime.centeredTeaching = widget.teachingLayout;
@@ -111,6 +113,15 @@ class _AvatarViewState extends State<AvatarView>
           ),
           child: Stack(
             children: [
+              if (widget.teachingLayout)
+                Positioned.fill(
+                  child: ValueListenableBuilder<int?>(
+                    valueListenable: widget.controller.guidedCelebration,
+                    builder: (context, seed, _) => seed == null
+                        ? const SizedBox.shrink()
+                        : LessonFireworks(key: ValueKey(seed), seed: seed),
+                  ),
+                ),
               Positioned.fromRect(
                 rect: area,
                 child: IgnorePointer(

@@ -1,0 +1,337 @@
+{
+  "schema": "snow-speaks.step-trial-status/1",
+  "verifiedAt": "2026-12-01T04:19:19.050Z",
+  "status": "released-awaiting-phone-acceptance",
+  "url": "https://49.233.179.83/scene/step-trial/",
+  "release": {
+    "schema": "snow-speaks.web-release/1",
+    "revision": "step-trial-20261201-v3",
+    "mainSha256": "46be9135342a20bf52d05e5f368a233de060751c07e7a0832f11b3dcb40478b5",
+    "mainFile": "main.46be9135342a20bf.dart.js",
+    "bootstrapFile": "flutter_bootstrap.413156475f6bc293.js",
+    "indexFile": "index.1a488cffb535e537.html"
+  },
+  "appBranch": "stage2/step-classroom-20261201",
+  "serverBranch": "stage2/step-classroom-20261201",
+  "basis": {
+    "plan": "C:/Users/dyw/Desktop/Snow Speaks 项目整改与防跑偏执行方案.txt",
+    "doNotAuditAgainstOldThreeStandards": true,
+    "refineOldStandardsAfterPhoneApproval": true,
+    "chineseWarningAbove": 20,
+    "chineseErrorAbove": 26,
+    "chineseLessonMeanMaximum": 13.5
+  },
+  "lessons": [
+    {
+      "id": "sample-borrow-a-pen",
+      "title": "向身边的人借一支笔",
+      "sha256": "4503b8a9b14477993cff0fbb869518dff0eb4c1a85fb89281f37b15fe5b6f068"
+    },
+    {
+      "id": "sample-order-water",
+      "title": "口渴时自然地要杯水",
+      "sha256": "b970e742dfaa18bdccd2cdd1d3e5e06e6bf551362aad3851609a98e530fbdd18"
+    },
+    {
+      "id": "sample-ask-repeat",
+      "title": "没听清名字时请对方重说",
+      "sha256": "0cb1d5ceda195fd388765ef8a4915e4f78b0704f48a0e0badcf0ebff1b5c634f"
+    }
+  ],
+  "media": {
+    "passed": true,
+    "lessons": [
+      {
+        "id": "sample-borrow-a-pen",
+        "steps": 45,
+        "speech": 38,
+        "repeat": 5,
+        "open": 2,
+        "vocabulary": [
+          "pen",
+          "please"
+        ],
+        "ordinaryAudioSeconds": 77.707
+      },
+      {
+        "id": "sample-order-water",
+        "steps": 45,
+        "speech": 39,
+        "repeat": 4,
+        "open": 2,
+        "vocabulary": [
+          "water",
+          "some",
+          "please"
+        ],
+        "ordinaryAudioSeconds": 82.395
+      },
+      {
+        "id": "sample-ask-repeat",
+        "steps": 45,
+        "speech": 38,
+        "repeat": 5,
+        "open": 2,
+        "vocabulary": [
+          "sorry",
+          "again"
+        ],
+        "ordinaryAudioSeconds": 80.93
+      }
+    ],
+    "uniqueMedia": 78,
+    "publicFiles": 82,
+    "publicBytes": 1839962,
+    "clipsChecked": 145,
+    "captionEvents": 145,
+    "mouthEvents": 2077,
+    "focusEvents": 359,
+    "allHashesMatch": true,
+    "allSourceHashesCurrent": true,
+    "allTimesWithinLocalClip": true,
+    "allAudioDecodedAndCompared": true
+  },
+  "scripts": {
+    "allThreeErrors": 0,
+    "allThreeWarnings": 0,
+    "baselineFirstThree": {
+      "errors": 4,
+      "warnings": 4,
+      "sourceSha256": "d7253e5e8b90fbecb9c5b1b01f9edbca483a140868f8da8a93d248350c23a1ed",
+      "originalAssetsUnchanged": true,
+      "report": "docs/stage1-20261201/first-three-lint-result.json"
+    }
+  },
+  "isolation": {
+    "formalRelease": "formal-library-20261125-v9",
+    "formalMainSha256": "a34720017938531dc0bacc6774de04c3c211347e52df87da19d92fa13dc85586",
+    "formalSevenFilesProtected": true,
+    "noFormalLearningWrites": true,
+    "fourthLessonGenerated": false,
+    "bulkProductionPaused": true
+  },
+  "semanticOpen": {
+    "model": "hy4-flash",
+    "thinking": "disabled",
+    "realProviderCases": 16,
+    "passed": 16,
+    "report": "work/step-provider-remote-results.jsonl"
+  },
+  "semanticRepeat": {
+    "model": "hy4-flash",
+    "thinking": "disabled",
+    "stream": true,
+    "deadlineMs": 2000,
+    "sourceSha256": "9f0eb80469bd12a02737559a28cc9638e332e8a0cdf09d488c876145ed2bc9ae",
+    "inputKeys": [
+      "target",
+      "accepted",
+      "asrTranscript",
+      "wordScores"
+    ],
+    "outputKeys": [
+      "passed",
+      "redWords",
+      "hint"
+    ],
+    "hintMaximum": 15,
+    "shortExact": {
+      "wordCount": [
+        2,
+        6
+      ],
+      "literalAsrRequired": true,
+      "validVoiceRequired": true,
+      "wordScoreMinimum": 45,
+      "allWordTags": 0,
+      "completionMinimum": 0.98,
+      "noExtraScoredWords": true,
+      "overall75AndWord65NotRequired": true
+    },
+    "targetRecognized": "Ordered complete literal target subsequence changes retry wording only; never a new pass rule.",
+    "mandatoryRedWords": "Trustworthy wrong/core-missing/extreme-low words are retained on model failure in target order.",
+    "fallbackDoesNotCountConfirmedErrors": true,
+    "dynamicHintTts": false,
+    "diagnostics": "Structured reason/duration/trusted target only; no keys, full learner transcript, audio or learning records.",
+    "evidence": {
+      "source": "Cached Tencent Leo 403008 audio, actual original Tencent SOE and classroom 16k_en_large ASR; not human recordings.",
+      "humanVoiceRecordings": 0,
+      "realPhoneAcceptance": false,
+      "backendSummary": "../server/work/repeat-regression-20261201/delivery-summary.json",
+      "installedVerification": "work/step-trial-v3-installed-repeat-verification.json",
+      "realProviderReplay": "../server/work/repeat-regression-20261201/evaluation.json",
+      "greyTimeout": "../server/work/repeat-regression-20261201/remote-results.jsonl"
+    }
+  },
+  "runtime": {
+    "audio": "Whole selected lesson fetched, verified and decoded before first speech; AudioBufferSource playback.",
+    "hotPathAudioRequestsExpected": 0,
+    "hotPathDecodeCallsExpected": 0,
+    "frameCaps": {
+      "speaking": 30,
+      "idleWaitingOverlaySummary": 15
+    },
+    "frameCapsAreNotMeasuredFps": true,
+    "phoneFrameRateAcceptance": "pending",
+    "microphone": "Persistent classroom capture during the lesson; real-phone speaker/echo/comfort acceptance pending."
+  },
+  "verification": {
+    "frontendTests": 56,
+    "backendTests": 94,
+    "backendSyntaxModules": 73,
+    "publicReport": "work/step-trial-public-verification.json",
+    "installedRepeatReport": "work/step-trial-v3-installed-repeat-verification.json",
+    "browser": {
+      "passed": true,
+      "observed": {
+        "naturalClips": 115,
+        "decodedBuffers": 108,
+        "micCalls": 4,
+        "hotPathAudioGets": 0,
+        "hotPathAudioAttempts": 0,
+        "hotPathDecodeCalls": 0
+      },
+      "aggregation": "Observed sessions/runs are summed, including repeated lesson samples; not unique global assets.",
+      "reports": [
+        {
+          "report": "work/step-trial-v3-chrome-mobile-local-natural-sample-ask-repeat/report.json",
+          "passed": true,
+          "engine": "Chrome with iPhone Safari UA",
+          "local": true,
+          "realPhone": false,
+          "naturalClips": 38,
+          "decodedBuffers": 35,
+          "micCalls": 1,
+          "hotPathAudioGets": 0,
+          "hotPathAudioAttempts": 0,
+          "hotPathDecodeCalls": 0,
+          "hotPathEvidence": {
+            "mode": "documented-checkpoint-measurement",
+            "measurement": "Derived from first-source preload checkpoints and final telemetry of this single-course run; the run already asserted these equalities before finishing."
+          },
+          "frames": [
+            {
+              "label": "home idle",
+              "cap": 15,
+              "drawnFrames": 2,
+              "milliseconds": 2018.5,
+              "observedFps": 0.9908347783007183
+            },
+            {
+              "label": "narration active",
+              "cap": 30,
+              "drawnFrames": 1,
+              "milliseconds": 844.5,
+              "observedFps": 1.1841326228537596
+            },
+            {
+              "label": "catalog pause",
+              "cap": 15,
+              "drawnFrames": 2,
+              "milliseconds": 2038.5,
+              "observedFps": 0.9811135638950208
+            },
+            {
+              "label": "waiting for answer",
+              "cap": 15,
+              "drawnFrames": 1,
+              "milliseconds": 1236,
+              "observedFps": 0.8090614886731392
+            },
+            {
+              "label": "summary idle",
+              "cap": 15,
+              "drawnFrames": 2,
+              "milliseconds": 2080.3000000715256,
+              "observedFps": 0.9613997980729873
+            }
+          ]
+        },
+        {
+          "report": "work/step-trial-v3-chrome-mobile-local-natural-sample-borrow-a-pen-sample-order-water/report.json",
+          "passed": true,
+          "engine": "Chrome with iPhone Safari UA",
+          "local": true,
+          "realPhone": false,
+          "naturalClips": 77,
+          "decodedBuffers": 73,
+          "micCalls": 2,
+          "hotPathAudioGets": 0,
+          "hotPathAudioAttempts": 0,
+          "hotPathDecodeCalls": 0,
+          "hotPathEvidence": {
+            "mode": "explicit-hot-path-sampling",
+            "measurement": "Explicit hotPathSampled counters retained in the passed report."
+          },
+          "frames": [
+            {
+              "label": "home idle",
+              "cap": 15,
+              "drawnFrames": 2,
+              "milliseconds": 2022.1999999284744,
+              "observedFps": 0.9890218574180301
+            },
+            {
+              "label": "narration active",
+              "cap": 30,
+              "drawnFrames": 1,
+              "milliseconds": 838.5,
+              "observedFps": 1.1926058437686344
+            },
+            {
+              "label": "catalog pause",
+              "cap": 15,
+              "drawnFrames": 2,
+              "milliseconds": 2017.6000000238419,
+              "observedFps": 0.9912767644609269
+            },
+            {
+              "label": "waiting for answer",
+              "cap": 15,
+              "drawnFrames": 1,
+              "milliseconds": 1229.8999999761581,
+              "observedFps": 0.8130742336932963
+            },
+            {
+              "label": "summary idle",
+              "cap": 15,
+              "drawnFrames": 2,
+              "milliseconds": 2045.7000000476837,
+              "observedFps": 0.9776604584999665
+            }
+          ]
+        },
+        {
+          "report": "work/step-trial-v3-chrome-mobile-local-stress/report.json",
+          "passed": true,
+          "engine": "Chrome with iPhone Safari UA",
+          "local": true,
+          "realPhone": false,
+          "naturalClips": null,
+          "decodedBuffers": null,
+          "micCalls": 1,
+          "hotPathAudioGets": 0,
+          "hotPathAudioAttempts": 0,
+          "hotPathDecodeCalls": 0,
+          "hotPathEvidence": {
+            "mode": "explicit-hot-path-sampling",
+            "measurement": "Explicit hotPathSampled counters retained in the passed report."
+          },
+          "frames": [
+            {
+              "label": "home idle",
+              "cap": 15,
+              "drawnFrames": 2,
+              "milliseconds": 2024,
+              "observedFps": 0.9881422924901185
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "pending": [
+    "Real phone speaker/microphone, echo rejection, continuous playback comfort and measured frame rate remain pending.",
+    "Stage 3 and new lesson expansion remain paused until user phone approval."
+  ]
+}

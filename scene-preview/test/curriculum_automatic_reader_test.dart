@@ -39,4 +39,22 @@ void main() {
     expect(calls, 1);
     await reader.dispose();
   });
+
+  test('formal pre-roll retains a quiet first word before the louder part', () {
+    Uint8List frame(int bytes,int amplitude) {
+      final output = Uint8List(bytes);
+      final data = ByteData.sublistView(output);
+      for (var i = 0; i < bytes; i += 2) {
+        data.setInt16(i, amplitude, Endian.little);
+      }
+      return output;
+    }
+    final gate = UtteranceGate(threshold: .010, preRollBytes: 35200);
+    final quietOpening = frame(20800,160);
+    expect(gate.add(quietOpening), isNull);
+    expect(gate.add(frame(8000,1000)), isNull);
+    final captured = gate.add(Uint8List(30000));
+    expect(captured, isNotNull);
+    expect(captured!.take(quietOpening.length), orderedEquals(quietOpening));
+  });
 }

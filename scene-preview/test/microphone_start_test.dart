@@ -25,6 +25,21 @@ class DelayedRecorder implements AudioRecorder {
 }
 
 void main() {
+  test('non-speaking stages do not repeatedly refresh for microphone packets', () async {
+    final levels = <double>[];
+    final reader = AutomaticReader(
+      (p) => Uri.parse('https://example.test$p'), (_, _) {}, (_, _) {},
+      onSignal: levels.add,
+    )..enabled = true;
+    reader.target('', 'review-overview');
+    final packet = Uint8List(3200);
+    for (var i = 0; i < 1000; i++) {
+      reader.ingestPcm(packet);
+    }
+    expect(levels, [0]);
+    expect(reader.gate.total, 0);
+    await reader.dispose();
+  });
   test(
     'normal lesson transitions do not cancel a pending microphone grant',
     () async {

@@ -15,23 +15,28 @@ class RenderBudget {
   final double fps, scale, minScale;
   final bool shadows;
 
-  factory RenderBudget.resolve(String quality, {required bool mobileBrowser}) {
+  factory RenderBudget.resolve(
+    String quality, {
+    required bool mobileBrowser,
+    bool idle = false,
+  }) {
     if (mobileBrowser) {
+      final fps = idle ? 15.0 : 30.0;
       return switch (quality) {
-        'low' => const RenderBudget(
-          fps: 30,
+        'low' => RenderBudget(
+          fps: fps,
           scale: .7,
           minScale: .65,
           shadows: false,
         ),
-        'high' => const RenderBudget(
-          fps: 60,
+        'high' => RenderBudget(
+          fps: fps,
           scale: 1,
           minScale: .65,
           shadows: true,
         ),
-        _ => const RenderBudget(
-          fps: 60,
+        _ => RenderBudget(
+          fps: fps,
           scale: .85,
           minScale: .65,
           shadows: false,

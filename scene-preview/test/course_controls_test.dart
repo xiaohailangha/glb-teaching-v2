@@ -100,8 +100,9 @@ void main() {
             expect(matches, isNotEmpty, reason: body);
             final symbol = matches.first,
                 unit = units['phoneme_${ipaSounds[symbol]}'];
-            expect(unit['source']['language'], 'en-gb');
-            expect(unit['source']['engine'], 'Kokoro-82M-v1.0');
+            expect(unit['source']['language'], 'en-GB');
+            expect(unit['source']['publisher'], 'Cambridge Dictionary');
+            expect(unit['source']['recordingType'], 'human-isolated-phoneme');
             body = body.substring(symbol.length);
           }
         }

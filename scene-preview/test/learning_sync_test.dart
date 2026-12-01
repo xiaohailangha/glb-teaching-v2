@@ -41,18 +41,24 @@ void main() {
     while (sync.sending) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
     }
-    sync.event('start');
+    sync.guidedEvent('U05-01', 'start');
+    sync.guidedEvent('U10-02', 'start');
     await sync.flush();
-    expect(sync.events.length, 1);
+    expect(sync.events.length, 2);
     offline = false;
     owner = 'learner-b';
     await sync.flush();
     expect(uploads, isEmpty);
-    expect(sync.events.length, 1);
+    expect(sync.events.length, 2);
     owner = 'learner-a';
     await sync.flush();
     expect(uploads.length, 1);
-    expect((uploads.single['events'] as List).single['type'], 'start');
+    expect(uploads.single['epoch'], learningEpoch);
+    final events = uploads.single['events'] as List;
+    expect(events.first['type'], 'start');
+    expect(events.last['course'], 'U10-02');
+    expect(events.last['stage'], 'guided');
+    expect(events.last['detail']['independentMastery'], false);
     expect(sync.events, isEmpty);
     sync.dispose();
     while (sync.sending) {
@@ -73,7 +79,7 @@ void main() {
     final controller = LessonController(),
         sync = LearningSync(LessonController(), api: api);
     await sync.start();
-    sync.event('start');
+    sync.guidedEvent('U05-01', 'start');
     await sync.flush();
     expect(requests, 0);
     sync.dispose();

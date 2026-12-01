@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-12",
+  "change": "Unrestricted manual adjacent-page navigation and unified lesson/summary/vocabulary progress",
+  "release": {
+    "schema": "snow-speaks.web-release/1",
+    "revision": "stable-teaching-20261110-v1",
+    "mainSha256": "53e7e9014729ed54b72893aaf9c061966fd25d5f4ccc3528f258870256d6cd89",
+    "mainFile": "main.53e7e9014729ed54.dart.js",
+    "bootstrapFile": "flutter_bootstrap.7193e277bf0e45cd.js",
+    "indexFile": "index.c873345cfeb52d17.html"
+  },
+  "appTests": 154,
+  "webTests": 7,
+  "browserCourses": 8,
+  "browserEvidence": "C:/Users/dyw/Documents/CodexActive/2026-11-11/snow-speaks-d-git-app-d/outputs/navigation-final-20261112/navigation.json",
+  "manualNavigationIgnoresLearningConditions": true,
+  "manualListeningPagesHold": true,
+  "optionalExtensionDoesNotInterceptArrows": true,
+  "vocabularyMeasuredBeforeSummary": true,
+  "progressEndsOnFinalVocabularyPage": true,
+  "summaryLoadsIndependentOfNarration": true,
+  "realProgressWrites": 0,
+  "physicalPhoneTest": false,
+  "publication": "published-and-remote-hash-verified",
+  "remote": "main.53e7e9014729ed54.dart.js: OK\n{\n  \"schema\": \"snow-speaks.web-release/1\",\n  \"revision\": \"stable-teaching-20261110-v1\",\n  \"mainSha256\": \"53e7e9014729ed54b72893aaf9c061966fd25d5f4ccc3528f258870256d6cd89\",\n  \"mainFile\": \"main.53e7e9014729ed54.dart.js\",\n  \"bootstrapFile\": \"flutter_bootstrap.7193e277bf0e45cd.js\",\n  \"indexFile\": \"index.c873345cfeb52d17.html\"\n}"
+}

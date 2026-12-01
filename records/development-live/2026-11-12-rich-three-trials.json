@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-12",
+  "designVersion": "rich-design-20261112-v2",
+  "selected": [
+    {
+      "id": "N26-U057-L06",
+      "order": 341,
+      "title": "改期时及时告知",
+      "stages": 20
+    },
+    {
+      "id": "N26-U071-L03",
+      "order": 417,
+      "title": "权衡好处与不足",
+      "stages": 18
+    },
+    {
+      "id": "N26-U084-L08",
+      "order": 527,
+      "title": "澄清误会",
+      "stages": 20
+    }
+  ],
+  "tests": {
+    "api": 85,
+    "app": 150,
+    "web": 7,
+    "failed": 0
+  },
+  "layout": {
+    "viewports": [
+      "844x390 with 47px side / 21px bottom safe area",
+      "1180x820",
+      "1920x1080"
+    ],
+    "allAuthoredBoardsAfterBoardsCorrectionsAndVocabulary": true,
+    "englishLargerThanIpa": true,
+    "wordClassSameLine": true
+  },
+  "sequential": {
+    "stages": 55,
+    "clips": 252,
+    "seconds": 1066.92,
+    "normalRate": true,
+    "realArrows": true,
+    "speakingSkipped": true
+  },
+  "extensions": {
+    "sequences": 36,
+    "conditionalStages": 3,
+    "afterSequences": 33,
+    "normalRate": true,
+    "isolatedFixtures": true
+  },
+  "targetedReview": {
+    "sequences": 3,
+    "normalRate": true,
+    "unresolvedEvidenceSeededInIsolatedFixture": true
+  },
+  "mixed": {
+    "rounds": 12,
+    "operations": 72,
+    "maxPlayers": 1,
+    "maxObjectUrls": 12,
+    "errors": []
+  },
+  "newAudio": 327,
+  "oldFivePreserved": true,
+  "oldAudioMetadataPreserved": true,
+  "realProgressWrites": 0,
+  "formalProductionStarted": false,
+  "expertUkAuditoryReview": "pending",
+  "realLearnerEffectiveness": "not-tested",
+  "physicalIPhoneMicrophone": "not-tested",
+  "publication": "trial-published-and-remote-hashes-verified",
+  "hashes": {
+    "app": "800b688eccd0103d8cfd802a0a9823de4b37da8e65746d816b4504206c09d81c",
+    "runtime": "12299ec2020dc1323153e1c650da089d6e16f28b86e70cd1fa35c825a8a96759",
+    "engine": "0a6882b77314e3da9998b591fa8b93596f28bc0b4acef093c47aba91dc667b68",
+    "apiService": "7cd0a520edd94d60698fd4e4afcb40c794ff74c35e046dd0992c00f6f755734f",
+    "formalPlan": "e0b541757e5096952f551b2f54ffbbc55332b875a223c5831e3e12269d41858d"
+  },
+  "newAudioRemoteVerified": 327,
+  "productionGuards": {
+    "STOP": true,
+    "STOP_REVIEW": true
+  },
+  "report": "D:/AI语言训练/server/records/course-redesign/rich-three-course-20261112/REPORT.md"
+}

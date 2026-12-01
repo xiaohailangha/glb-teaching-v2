@@ -61,6 +61,7 @@ app.*.map.json
 
 # Local SDKs, caches, recordings and release artifacts are reproducible outputs.
 /work/
+**/work/
 /outputs/
 /source-models/
 **/build/

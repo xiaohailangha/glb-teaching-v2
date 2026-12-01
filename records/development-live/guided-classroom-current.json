@@ -1,0 +1,323 @@
+{
+  "version": "guided-20261121-v2",
+  "status": "accepted",
+  "acceptedBy": "用户确认当前线上版本和昵称改动通过验收",
+  "scope": "均衡版课程设计规范、前三课参考课稿和连续轨道教学引擎",
+  "rollout": {
+    "publishedCourses": 3,
+    "bulkProductionStarted": false
+  },
+  "design": {
+    "standard": {
+      "path": "C:/Users/dyw/Documents/CodexActive/2026-11-12/snow-speaks-experience/outputs/均衡版排课/课程设计规范.md",
+      "bytes": 5593,
+      "sha256": "953c780d57ca01cfed6fd0db18c096542d19183686b6ea04b0236227f98920fc"
+    },
+    "curriculum": {
+      "path": "C:/Users/dyw/Documents/CodexActive/2026-11-12/snow-speaks-experience/outputs/均衡版排课/均衡版完整课表.xlsx",
+      "bytes": 1008099,
+      "sha256": "ac7b99b6a6a6e51382197ecbd22ca082ce2697404b783cae9863168e0b2284d8"
+    },
+    "manuscript": {
+      "path": "C:/Users/dyw/Documents/CodexActive/2026-11-12/snow-speaks-experience/outputs/均衡版排课/前三课·定版课稿.md",
+      "bytes": 19195,
+      "sha256": "7d47194664e477c3ae4090574c6fd048bb2911de726fed581c2c83f10b62ad76"
+    },
+    "engineRules": {
+      "path": "../server/data/teaching-pilot/ENGINE.md",
+      "bytes": 21290,
+      "sha256": "1b106b06ace9647a87860d6ad178a4caee987e2ec170ddebb1f96a1a1e0919f8"
+    }
+  },
+  "lessons": [
+    {
+      "id": "U01-01",
+      "title": "第一次见面，互相问到名字",
+      "sections": 3,
+      "cues": 100,
+      "repeat": 8,
+      "open": 2,
+      "vocabulary": 13
+    },
+    {
+      "id": "U02-01",
+      "title": "完全没听清时，请对方重说",
+      "sections": 2,
+      "cues": 40,
+      "repeat": 4,
+      "open": 0,
+      "vocabulary": 10
+    },
+    {
+      "id": "U02-02",
+      "title": "只听清一部分时，把猜测说出来",
+      "sections": 3,
+      "cues": 75,
+      "repeat": 7,
+      "open": 0,
+      "vocabulary": 13
+    }
+  ],
+  "engine": {
+    "attemptsBeforeContinue": 4,
+    "modes": [
+      "listen",
+      "repeat",
+      "open"
+    ],
+    "reviewEndpoint": "/api/auth/learning/guided/review",
+    "recognition": "16k_en_large",
+    "implementation": [
+      {
+        "path": "scene-preview/lib/features/lesson/application/guided_track_controller.dart",
+        "bytes": 57045,
+        "sha256": "4c7bbf4319748d5ca1de84784c204d7b675f192a50d7c3f58d06d296c7eeb142"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/domain/guided_answer.dart",
+        "bytes": 5683,
+        "sha256": "e2093457278418a4fa7f10dbf94ad0d4c38003dc1121fbf641e48059691b7aff"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/domain/guided_review_streak.dart",
+        "bytes": 1181,
+        "sha256": "56ce743852e4d6523214a0f67869f5cd1c9dd68af2aa8a51bcdba3a55000d0bd"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/domain/pronunciation_feedback.dart",
+        "bytes": 9012,
+        "sha256": "2d541eb3c09d9d037de6465dca3ac42861f2677382212366179d083901b1eea3"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/presentation/guided_classroom_panel.dart",
+        "bytes": 18042,
+        "sha256": "78ee585041d61d4e517482ed0c0939d9e1865ad6aae6bef74592f69da64c8a7c"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/presentation/learning_text.dart",
+        "bytes": 8933,
+        "sha256": "168963af1a644cd150824a7bc920730c21698c8175b9cab1a7500949389b6525"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/presentation/live_speech_caption.dart",
+        "bytes": 6298,
+        "sha256": "09fa221adff4825ee29b170f6c13624a9ff2c29d116f9a60557fc302a4cf2fcc"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/presentation/lesson_fireworks.dart",
+        "bytes": 8934,
+        "sha256": "2508e09b1deb92419fbe51c6c32e4804873d9045f70043486d50c01c1c879a82"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/presentation/lesson_navigation.dart",
+        "bytes": 1753,
+        "sha256": "33d8be3e9682962177f28172791d453400736983e38e8b44891e128315454ed9"
+      },
+      {
+        "path": "scene-preview/lib/core/avatar/avatar_view.dart",
+        "bytes": 5236,
+        "sha256": "21c8f01e9d8abec0cf32e2647a9b5961f6aa25fb7ba29a40c3c5dd4b0be0ac4b"
+      },
+      {
+        "path": "scene-preview/lib/core/avatar/scene/automatic_reader.dart",
+        "bytes": 14457,
+        "sha256": "592759de0fb73ed2ed54807eac7f32a8b0ae99dc608e6b1a97cf8c2af2ddd179"
+      },
+      {
+        "path": "scene-preview/lib/core/avatar/scene/live_transcript.dart",
+        "bytes": 5582,
+        "sha256": "7c27836d8e8a78a06e50bd09cc9d747b7684db26322460ef64b88e363f89024a"
+      },
+      {
+        "path": "scene-preview/lib/core/avatar/scene/speech_player_web.dart",
+        "bytes": 7893,
+        "sha256": "f776ce060ff4ea834fe498c262039c521b61b0f5e4b1a79efdbbb4269bd270aa"
+      },
+      {
+        "path": "scene-preview/lib/features/lesson/application/leo_classroom_address.dart",
+        "bytes": 1275,
+        "sha256": "2b378d044e1cda9c61bac0d11e0efadb3de0302e536c3633780391fa6632764d"
+      }
+    ],
+    "liveBackend": [
+      {
+        "path": "../server/services/guided-oral.mjs",
+        "normalizedSha256": "fdb7bee5075a2d2e00e9bc800ce09b3c6fc11a9aae0ba98ef40abd237b26059c"
+      },
+      {
+        "path": "../server/services/guided-review.mjs",
+        "normalizedSha256": "90efa07bbf5ae338cf929eb248ba2a36f503ada79ad7c979543ce3fd1e5c6cec"
+      },
+      {
+        "path": "../server/services/live-recognition.mjs",
+        "normalizedSha256": "b8bd3b71b6b0f12849dd9a1dbc624e528061148a6db10172a55e6a3d5c53a194"
+      },
+      {
+        "path": "../server/services/guided-greeting.mjs",
+        "normalizedSha256": "4606087f1b54ad2ae516e4a6d78097af5c6b298a56474437be637a68b42c983b"
+      }
+    ],
+    "nickname": {
+      "source": "authenticated account nickname",
+      "moments": [
+        "opening",
+        "progress",
+        "encouragement",
+        "closing"
+      ],
+      "maxPerLesson": 2,
+      "minIntervalSeconds": 75,
+      "firstOpeningPerVisit": true,
+      "voicedReadingPassesBeforeProgress": 2
+    }
+  },
+  "production": {
+    "url": "https://49.233.179.83/scene/?listen=1",
+    "bundleRevision": "stable-teaching-20261110-v1",
+    "mainFile": "main.8001e5e436b0178a.dart.js",
+    "mainSha256": "8001e5e436b0178ae28738692fe4ec0995aaaf1c31c1719d3a7401bddb0edc5e",
+    "bootstrapFile": "flutter_bootstrap.8b4ae60331d05e86.js",
+    "bootstrapSha256": "8b4ae60331d05e8626602a15fea99620f89dae6faa0201e8e0b26401df4a34bc",
+    "deployedArchive": {
+      "path": "D:/sdk/snow-speaks/scene-preview-output/releases/guided-20261121-v2.tar.gz",
+      "bytes": 45864223,
+      "sha256": "c2bfd38742ed67d6415161bfbdd85c7afff0d248a3633cbe9c72f0842c40960b"
+    },
+    "guidedAssets": [
+      {
+        "path": "scene-preview/assets/guided/first-three.json",
+        "bytes": 175414,
+        "sha256": "608ee3be3ecadddd35088ec03d659819d25b93ffcfe86c15eae7886cb10cde1c",
+        "publishedPath": "assets/assets/guided/first-three.json"
+      },
+      {
+        "path": "scene-preview/assets/guided/first-three-leo-checked.mp3",
+        "bytes": 3702860,
+        "sha256": "08ddab9c7fc46238216b4e33bbf24efc7133938c320daf170f00757b7da25459",
+        "publishedPath": "assets/assets/guided/first-three-leo-checked.mp3"
+      },
+      {
+        "path": "scene-preview/assets/guided/review-words.json",
+        "bytes": 912109,
+        "sha256": "46b9390ea9b4335bd4cfde68aabc6fbee7ba53d8a0cecd959ea212f5244d970a",
+        "publishedPath": "assets/assets/guided/review-words.json"
+      },
+      {
+        "path": "scene-preview/assets/guided/review-sentences.json",
+        "bytes": 1006558,
+        "sha256": "42b59b4077577ccff4b2d3b246e4cce0e514905b527033034acff27a05a64ba9",
+        "publishedPath": "assets/assets/guided/review-sentences.json"
+      },
+      {
+        "path": "scene-preview/assets/guided/leo-feedback.json",
+        "bytes": 2560879,
+        "sha256": "275720558cfa23ed37287c9cca9e3a6dfeff6a99e1da0d871324e03ef774ef13",
+        "publishedPath": "assets/assets/guided/leo-feedback.json"
+      }
+    ],
+    "durationSeconds": 462.731,
+    "releasedOn": "2026-11-21"
+  },
+  "verification": {
+    "webEntry": "正式入口、加载器引用、JS 与五项课程资源通过线上对比",
+    "backend": "线上接口健康检查及四项服务模块哈希通过对比",
+    "authoredPlan": {
+      "courses": 3,
+      "repeat": 19,
+      "open": 2,
+      "missingTargets": 0
+    },
+    "browserSimulation": "四次未通过后单条留存并自动继续已验收。昵称版验证了首课按主题开场、正常答对后的个性化鼓励和语音结束后续讲。",
+    "humanAcceptance": "用户对当前线上版及昵称改动确认验收通过。"
+  },
+  "activeEngineRelease": {
+    "version": "guided-20261124-v4",
+    "basedOnAcceptedVersion": "guided-20261121-v2",
+    "status": "released-and-regression-tested",
+    "scope": "底部只展示实际转写，英文板书的教学与纠正标记使用与字形分离的波浪线。",
+    "build": "从共享引擎源码重新构建，依据原入口和七课入口各自的评测配置发布。",
+    "releasedOn": "2026-11-24",
+    "url": "https://49.233.179.83/scene/?listen=1",
+    "mainSha256": "be3987700a16a065b5924dbe1f12b2477969c28c87e7f777335de2acddae47fc",
+    "bootstrapFile": "flutter_bootstrap.0d024f1ad06babca.js",
+    "engineRulesSha256": "ef6f0a6ca936e359cd77deb1bdb4d60b4e3a1ff5b01a9f61851cae7fa1aa193b",
+    "archive": {
+      "path": "D:/sdk/snow-speaks/scene-preview-output/guided-transcript-waves-20261124/guided-20261124-v4-shell.tar.gz",
+      "sha256": "a36069bbeae4f7afdaf559ad707e830a19db8b7528f18556662e9057ab643cc9"
+    },
+    "verification": {
+      "candidateTests": 25,
+      "formalAndScoringTests": 11,
+      "formalBrowser": {
+        "lesson": "U01-01",
+        "visibleTranscript": "I.",
+        "displayedPending": false,
+        "starts": 1,
+        "ends": 1
+      },
+      "sevenBrowser": {
+        "sourceNumber": 346,
+        "board": "The report needs figures.",
+        "shownTranscript": "The report needs figures.",
+        "displayedPending": false
+      },
+      "originalLessonAssetsVerified": true,
+      "onlineFiles": [
+        "flutter_bootstrap.0d024f1ad06babca.js",
+        "main.be3987700a16a065.dart.js",
+        "assets/assets/guided/first-three.json",
+        "assets/assets/guided/first-three-leo-checked.mp3",
+        "assets/assets/guided/review-words.json",
+        "assets/assets/guided/review-sentences.json",
+        "assets/assets/guided/leo-feedback.json"
+      ]
+    }
+  },
+  "previousAccepted": {
+    "version": "guided-20261120-v1",
+    "mainSha256": "09514f9d40b60b631a910537fb43044d6cacdfb1791e1e887979877a2218d51c",
+    "deployedArchive": {
+      "path": "D:/sdk/snow-speaks/scene-preview-output/releases/guided-20261120-v1.tar.gz",
+      "bytes": 45868726,
+      "sha256": "1e997e6c0c55ee73585fdc964c3744f77f84901b816729ab5aadb6387483d24a"
+    }
+  },
+  "acceptedOn": "2026-11-21",
+  "previousEngineRelease": {
+    "version": "guided-20261124-v3",
+    "basedOnAcceptedVersion": "guided-20261121-v2",
+    "status": "released-and-regression-tested",
+    "scope": "定版共享呈现：同次收音只在底部转写区显示一个待处理状态；实际转写出现后替换等待提示。",
+    "build": "从已验收的发布包定向更新连续课堂的状态、转写区域和读屏占位。",
+    "releasedOn": "2026-11-24",
+    "url": "https://49.233.179.83/scene/?listen=1",
+    "mainSha256": "993d13b1f8b096e575197323d4a77ffe3cd8ca849167e1770bde8a9f7e57ef1f",
+    "bootstrapFile": "flutter_bootstrap.7e2420a41490265b.js",
+    "engineRulesSha256": "59f36c6a151346e35b479491e5091cb5d12aae2006fbc1f1d7ab9906902ec141",
+    "archive": {
+      "path": "D:/sdk/snow-speaks/scene-preview-output/guided-engine-speech-20261124/guided-20261124-v3-shell.tar.gz",
+      "sha256": "a63ab9b2e2cb91a2a1aa532f4a8d4c4fa417e08986b53dad75c6524141764d9c"
+    },
+    "verification": {
+      "sourceTests": 24,
+      "bundleStateChecks": 6,
+      "browser": {
+        "lesson": "U01-01",
+        "pendingPrompts": 1,
+        "visiblePending": "正在识别…",
+        "starts": 1,
+        "ends": 1
+      },
+      "originalLessonAssetsVerified": true,
+      "onlineFiles": [
+        "flutter_bootstrap.7e2420a41490265b.js",
+        "main.993d13b1f8b096e5.dart.js",
+        "assets/assets/guided/first-three.json",
+        "assets/assets/guided/first-three-leo-checked.mp3",
+        "assets/assets/guided/review-words.json",
+        "assets/assets/guided/review-sentences.json",
+        "assets/assets/guided/leo-feedback.json"
+      ]
+    }
+  }
+}

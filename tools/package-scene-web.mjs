@@ -7,7 +7,7 @@ import {gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {webOutput} from './local-paths.mjs';
 
-export function packageSceneWeb(app,revision,dir=path.join(app,'build/web')){
+export function packageSceneWeb(app,revision,dir=path.join(app,'build/web'),baseHref='/scene/'){
  const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
  const main=fs.readFileSync(path.join(dir,'main.dart.js')),mainSha256=hash(main);
  const mainFile=`main.${mainSha256.slice(0,16)}.dart.js`;
@@ -23,7 +23,7 @@ export function packageSceneWeb(app,revision,dir=path.join(app,'build/web')){
  bootstrap=`window.__snowWebRelease = ${JSON.stringify(release)};\n`+bootstrap;
  const bootstrapFile=`flutter_bootstrap.${hash(bootstrap).slice(0,16)}.js`;
  let html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
- if(!html.includes('<base href="/scene/">'))throw Error('Unexpected application base');
+ if(!html.includes(`<base href="${baseHref}">`))throw Error('Unexpected application base');
  html=html.replace(/src="flutter_bootstrap(?:\.[a-f0-9]{16})?\.js"/,`src="${bootstrapFile}"`);
  html=html.replace(/href="main(?:\.[a-f0-9]{16})?\.dart\.js"/g,`href="${mainFile}"`);
  if(!html.includes(`src="${bootstrapFile}"`))throw Error('Bootstrap entry missing');

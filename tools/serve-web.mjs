@@ -19,5 +19,29 @@ http.createServer((req,res)=>{
  if(!name.startsWith('/scene/')){res.writeHead(404).end();return;}
  const file=path.resolve(root,'.'+(name==='/scene/'?'/index.html':name.slice(6)));
  if(!file.startsWith(path.resolve(root)+path.sep)){res.writeHead(403).end();return;}
- fs.stat(file,(err,stat)=>{if(err||!stat.isFile()){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Content-Length':stat.size,'Cache-Control':'no-cache'});fs.createReadStream(file).pipe(res);});
+ fs.stat(file,(err,stat)=>{
+  if(err||!stat.isFile()){res.writeHead(404).end();return;}
+  const ext=path.extname(file);
+  const type=ext==='.mp3'?'audio/mpeg':mime[ext]||'application/octet-stream';
+  const headers={'Content-Type':type,'Cache-Control':'no-cache','Accept-Ranges':'bytes'};
+  const range=req.headers.range;
+  let start=0,end=stat.size-1,status=200;
+  if(range){
+   const match=range.match(/^bytes=(\d*)-(\d*)$/);
+   if(match&&(match[1]||match[2])){
+    start=match[1]?Number(match[1]):Math.max(0,stat.size-Number(match[2]));
+    if(match[1]&&match[2])end=Math.min(end,Number(match[2]));
+   }
+   if(!match||(!match[1]&&!match[2])||start>end||start>=stat.size){
+    res.writeHead(416,{...headers,'Content-Range':'bytes */'+stat.size}).end();return;
+   }
+   headers['Content-Range']='bytes '+start+'-'+end+'/'+stat.size;
+   status=206;
+  }
+  res.writeHead(status,{...headers,'Content-Length':end-start+1});
+  if(req.method==='HEAD'||!stat.size){res.end();return;}
+  const stream=fs.createReadStream(file,{start,end});
+  res.on('close',()=>stream.destroy());
+  stream.on('error',()=>res.destroy()).pipe(res);
+ });
 }).listen(Number(process.env.PORT||5295),'127.0.0.1',()=>console.log('App preview: http://127.0.0.1:5295/scene/'));

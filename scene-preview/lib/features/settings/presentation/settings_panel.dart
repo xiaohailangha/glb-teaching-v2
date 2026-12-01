@@ -119,6 +119,19 @@ class _DisplayPreferences extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        Row(children: [
+          const Expanded(child: Text('显示字幕', style: TextStyle(color: _ink, fontSize: 16))),
+          Switch.adaptive(
+            key: const ValueKey('show-narration-captions'),
+            value: settings.showCaptions,
+            activeTrackColor: const Color(0xFFA8CFC4),
+            activeThumbColor: const Color(0xFF203C35),
+            inactiveThumbColor: _muted,
+            inactiveTrackColor: Colors.white12,
+            onChanged: (value) => settings.update(captions: value),
+          ),
+        ]),
         if (settings.saveError != null)
           Text(
             settings.saveError!,

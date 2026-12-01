@@ -14,9 +14,11 @@ class IpaText extends StatelessWidget {
     this.highlight,
     this.compact = false,
     this.minimumTargetHeight,
+    this.singleLine = false,
   });
   final String? highlight;
   final bool compact;
+  final bool singleLine;
   final double? minimumTargetHeight;
   final String text;
   final LessonController controller;
@@ -100,6 +102,21 @@ class IpaText extends StatelessWidget {
       last = match.end;
     }
     spans.add(TextSpan(text: text.substring(last)));
+    if (singleLine) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          for (final span in spans)
+            if (span is WidgetSpan)
+              span.child
+            else if (span is TextSpan &&
+                span.text != '\u200b' &&
+                span.text!.isNotEmpty)
+              Text.rich(span, style: style?.copyWith(height: 1.3)),
+        ],
+      );
+    }
     return Text.rich(
       TextSpan(children: spans),
       style: style?.copyWith(height: 1.3),

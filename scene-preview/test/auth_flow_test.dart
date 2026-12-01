@@ -359,6 +359,8 @@ void main() {
   );
   test('account progress and nicknames do not read another learner or guest storage', () async {
     SharedPreferences.setMockInitialValues({
+      // Exercise current account isolation after the one-time legacy reset.
+      'formal723-local-history-reset': true,
       'learner-nickname-v1': 'Guest',
       'vocabulary-exposure-v1': jsonEncode({
         'seen': ['apple'],

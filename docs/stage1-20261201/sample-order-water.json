@@ -1,0 +1,794 @@
+{
+  "schema": "snow-speaks.lesson-script/1",
+  "id": "sample-order-water",
+  "title": "口渴时自然地要杯水",
+  "status": "stage2-test-candidate",
+  "objective": "听懂水和一些水，用短请求要水并回应递水的人。",
+  "prerequisites": "会说请和谢谢；本课也会带着再听一遍。",
+  "teachingNotes": "讲解跟着眼前的声音展开。同一小句可连听两次，跟读放在需要停口练习的地方。对白回应已先点清意思。开放题成功时使用 replyClips 指定回应。",
+  "pacing": {
+    "speechSliceTargetSeconds": [
+      1,
+      3
+    ],
+    "audioStatus": "not-recorded",
+    "estimatedSpeakingWindowSeconds": 5,
+    "note": "中文保持自然短句。实际时长与口型、高亮由录音对齐确认。"
+  },
+  "replyClips": {
+    "serve_water": {
+      "speech": {
+        "lang": "en",
+        "text": "Here you are."
+      },
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "highlight": {
+        "phrase": "Here you are.",
+        "occurrence": 0
+      }
+    },
+    "acknowledge_thanks": {
+      "speech": {
+        "lang": "en",
+        "text": "You're welcome."
+      },
+      "board": {
+        "en": "You're welcome.",
+        "zh": "不客气。"
+      },
+      "highlight": {
+        "phrase": "You're welcome.",
+        "occurrence": 0
+      }
+    }
+  },
+  "steps": [
+    {
+      "id": "s01",
+      "stage": "word",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "走了一会儿，口渴了。"
+      }
+    },
+    {
+      "id": "s02",
+      "stage": "word",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "水这个词，先听我说。"
+      },
+      "highlight": {
+        "phrase": "water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s03",
+      "stage": "word",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Water."
+      },
+      "highlight": {
+        "phrase": "water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s04",
+      "stage": "word",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Water."
+      },
+      "highlight": {
+        "phrase": "water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s05",
+      "stage": "word",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "后面轻轻收住，轮到你。"
+      },
+      "highlight": {
+        "phrase": "water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s06",
+      "stage": "word",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "water"
+      }
+    },
+    {
+      "id": "s07",
+      "stage": "word",
+      "board": {
+        "en": "some",
+        "zh": "一些",
+        "pos": "限定词",
+        "ipa": "/səm/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "想要一些水，可以带这个词。"
+      },
+      "highlight": {
+        "phrase": "some",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s08",
+      "stage": "word",
+      "board": {
+        "en": "some",
+        "zh": "一些",
+        "pos": "限定词",
+        "ipa": "/səm/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Some."
+      },
+      "highlight": {
+        "phrase": "some",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s09",
+      "stage": "word",
+      "board": {
+        "en": "some",
+        "zh": "一些",
+        "pos": "限定词",
+        "ipa": "/səm/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这里是一些的意思。"
+      },
+      "highlight": {
+        "phrase": "some",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s10",
+      "stage": "word",
+      "board": {
+        "en": "some",
+        "zh": "一些",
+        "pos": "限定词",
+        "ipa": "/səm/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Some."
+      },
+      "highlight": {
+        "phrase": "some",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s11",
+      "stage": "word",
+      "board": {
+        "en": "please",
+        "zh": "请",
+        "pos": "副词",
+        "ipa": "/pliːz/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "还记得请怎么说吗？听。"
+      },
+      "highlight": {
+        "phrase": "please",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s12",
+      "stage": "word",
+      "board": {
+        "en": "please",
+        "zh": "请",
+        "pos": "副词",
+        "ipa": "/pliːz/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Please."
+      },
+      "highlight": {
+        "phrase": "please",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s13",
+      "stage": "chunk",
+      "board": {
+        "en": "some water",
+        "zh": "一些水"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "先连起来，一些水。"
+      },
+      "highlight": {
+        "phrase": "some water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s14",
+      "stage": "chunk",
+      "board": {
+        "en": "some water",
+        "zh": "一些水"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Some water."
+      },
+      "highlight": {
+        "phrase": "some water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s15",
+      "stage": "chunk",
+      "board": {
+        "en": "some water",
+        "zh": "一些水"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Some water."
+      },
+      "highlight": {
+        "phrase": "some water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s16",
+      "stage": "chunk",
+      "board": {
+        "en": "some water",
+        "zh": "一些水"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "一小口气说完，你来。"
+      },
+      "highlight": {
+        "phrase": "some water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s17",
+      "stage": "chunk",
+      "board": {
+        "en": "some water",
+        "zh": "一些水"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "some water"
+      }
+    },
+    {
+      "id": "s18",
+      "stage": "chunk",
+      "board": {
+        "en": "Water, please.",
+        "zh": "请给我水。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Water, please."
+      },
+      "highlight": {
+        "phrase": "Water, please.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s19",
+      "stage": "chunk",
+      "board": {
+        "en": "Water, please.",
+        "zh": "请给我水。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "直接这样说，也很自然。"
+      },
+      "highlight": {
+        "phrase": "water please",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s20",
+      "stage": "chunk",
+      "board": {
+        "en": "Water, please.",
+        "zh": "请给我水。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Water, please."
+      },
+      "highlight": {
+        "phrase": "Water, please.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s21",
+      "stage": "sentence",
+      "board": {
+        "en": "Some water, please.",
+        "zh": "请给我一些水。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "再带上刚学的一些。"
+      },
+      "highlight": {
+        "phrase": "some water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s22",
+      "stage": "sentence",
+      "board": {
+        "en": "Some water, please.",
+        "zh": "请给我一些水。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Some water, please."
+      },
+      "highlight": {
+        "phrase": "Some water, please.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s23",
+      "stage": "sentence",
+      "board": {
+        "en": "Some water, please.",
+        "zh": "请给我一些水。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "水说清楚，请放轻一点。"
+      },
+      "highlight": {
+        "phrase": "please",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s24",
+      "stage": "sentence",
+      "board": {
+        "en": "Some water, please.",
+        "zh": "请给我一些水。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Some water, please."
+      },
+      "highlight": {
+        "phrase": "Some water, please.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s25",
+      "stage": "sentence",
+      "board": {
+        "en": "Some water, please.",
+        "zh": "请给我一些水。"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Some water, please."
+      }
+    },
+    {
+      "id": "s26",
+      "stage": "sentence",
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "递水给你时，我会说。"
+      },
+      "highlight": {
+        "phrase": "Here you are.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s27",
+      "stage": "sentence",
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Here you are."
+      },
+      "highlight": {
+        "phrase": "Here you are.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s28",
+      "stage": "sentence",
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这句就是，给你。"
+      },
+      "highlight": {
+        "phrase": "Here you are.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s29",
+      "stage": "sentence",
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Here you are."
+      },
+      "highlight": {
+        "phrase": "Here you are.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s30",
+      "stage": "sentence",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "接过水，回应一句谢谢。"
+      },
+      "highlight": {
+        "phrase": "Thank you.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s31",
+      "stage": "sentence",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Thank you."
+      },
+      "highlight": {
+        "phrase": "Thank you.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s32",
+      "stage": "sentence",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "自然连起来就行。"
+      },
+      "highlight": {
+        "phrase": "Thank you.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s33",
+      "stage": "sentence",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Thank you."
+      },
+      "highlight": {
+        "phrase": "Thank you.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s34",
+      "stage": "sentence",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Thank you."
+      }
+    },
+    {
+      "id": "s35",
+      "stage": "sentence",
+      "board": {
+        "en": "You're welcome.",
+        "zh": "不客气。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "You're welcome."
+      },
+      "highlight": {
+        "phrase": "You're welcome.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s36",
+      "stage": "sentence",
+      "board": {
+        "en": "You're welcome.",
+        "zh": "不客气。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "听到这句，就是不客气。"
+      },
+      "highlight": {
+        "phrase": "You're welcome.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s37",
+      "stage": "sentence",
+      "board": {
+        "en": "You're welcome.",
+        "zh": "不客气。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "You're welcome."
+      },
+      "highlight": {
+        "phrase": "You're welcome.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s38",
+      "stage": "dialogue",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "我就在旁边，你想喝点水。"
+      }
+    },
+    {
+      "id": "s39",
+      "stage": "dialogue",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "practice": {
+        "mode": "open",
+        "taskIntent": "礼貌地请求对方给自己一些水。必须表达要水。",
+        "modelAnswers": [
+          "Some water, please.",
+          "Water, please.",
+          "Can I have some water?",
+          "Could I have a glass of water, please?"
+        ],
+        "requiredMeaning": [
+          "request",
+          "water"
+        ],
+        "replyKeys": [
+          "serve_water"
+        ],
+        "rejectedExamples": [
+          "Some coffee, please.",
+          "I do not want water."
+        ]
+      }
+    },
+    {
+      "id": "s40",
+      "stage": "dialogue",
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "水递过来了，接着回应我。"
+      }
+    },
+    {
+      "id": "s41",
+      "stage": "dialogue",
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "practice": {
+        "mode": "open",
+        "taskIntent": "接过对方递来的东西，表达感谢。",
+        "modelAnswers": [
+          "Thank you.",
+          "Thanks.",
+          "Thank you very much."
+        ],
+        "requiredMeaning": [
+          "gratitude"
+        ],
+        "replyKeys": [
+          "acknowledge_thanks"
+        ],
+        "rejectedExamples": [
+          "No.",
+          "Some water, please."
+        ]
+      }
+    },
+    {
+      "id": "s42",
+      "stage": "closing",
+      "board": {
+        "en": "Some water, please.",
+        "zh": "请给我一些水。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "口渴时，这样开口就行。"
+      },
+      "highlight": {
+        "phrase": "Some water, please.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s43",
+      "stage": "closing",
+      "board": {
+        "en": "Some water, please.",
+        "zh": "请给我一些水。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Some water, please."
+      },
+      "highlight": {
+        "phrase": "Some water, please.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s44",
+      "stage": "closing",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "拿到水，别忘了回应对方。"
+      },
+      "highlight": {
+        "phrase": "Thank you.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s45",
+      "stage": "closing",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Thank you."
+      },
+      "highlight": {
+        "phrase": "Thank you.",
+        "occurrence": 0
+      }
+    }
+  ]
+}

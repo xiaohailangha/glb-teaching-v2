@@ -27,6 +27,11 @@ class SceneAssetBundle extends CachingAssetBundle {
     if (!key.startsWith('flutter_scene_generated/scene.storm-performance.') ||
         !key.endsWith('.fsceneb'))
       return rootBundle.load(key);
+    const localPreview = bool.fromEnvironment('SNOW_LOCAL_GUIDED_PREVIEW');
+    final origin = applicationOrigin;
+    if (localPreview && origin.host == '127.0.0.1') {
+      return rootBundle.load(key);
+    }
     if (_closed) return Future.error(StateError('人物加载已取消'));
     return _pending.putIfAbsent(
       key,

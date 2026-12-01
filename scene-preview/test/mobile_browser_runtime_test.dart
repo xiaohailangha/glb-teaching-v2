@@ -83,14 +83,14 @@ void main() {
     expect(bundle.requested.any((p) => p.contains('/images/')), false);
     expect(resources.courses, isEmpty);
   });
-  test('mobile rendering never inherits desktop 120 fps or expensive balanced shadows', () {
+  test('mobile rendering is capped at 30 fps for every quality preset', () {
     for (final quality in ['high', 'medium', 'low']) {
       final b = RenderBudget.resolve(quality, mobileBrowser: true);
-      expect(b.fps, lessThanOrEqualTo(60));
+      expect(b.fps, 30);
     }
     expect(RenderBudget.resolve('low', mobileBrowser: true).fps, 30);
-    expect(RenderBudget.resolve('medium', mobileBrowser: true).fps, 60);
-    expect(RenderBudget.resolve('high', mobileBrowser: true).fps, 60);
+    expect(RenderBudget.resolve('medium', mobileBrowser: true).fps, 30);
+    expect(RenderBudget.resolve('high', mobileBrowser: true).fps, 30);
     expect(RenderBudget.resolve('medium', mobileBrowser: true).shadows, false);
     expect(
       RenderBudget.resolve('medium', mobileBrowser: true).scale,

@@ -28,6 +28,14 @@ class CourseResources extends CachingAssetBundle {
   int expiresAt = 0;
   Future<void>? refreshing;
 
+  /// The independent Step trial needs the shared avatar boot barrier, without
+  /// installing or opening the formal course catalogue.
+  void initializeStepTrial() {
+    if (ready.isCompleted) return;
+    formal = true;
+    ready.complete();
+  }
+
   Future<void> initialize({String? previewToken}) async {
     if (release != null) return;
     preview = previewToken;
