@@ -1,457 +1,182 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-01T10:13:18.774Z",
+  "verifiedAt": "2026-12-01T15:08:09.664Z",
   "status": "released-awaiting-real-phone-acceptance",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v6",
-    "mainSha256": "311f2744c086e2ab6405330df15f0f974aebdf9c5e7b451fd25990b1e48cf0d8",
-    "mainFile": "main.311f2744c086e2ab.dart.js",
-    "bootstrapFile": "flutter_bootstrap.271adcd08cbe82e0.js",
-    "indexFile": "index.94d12bc8f74825b5.html"
+    "revision": "step-trial-20261201-v8",
+    "mainSha256": "3d4ae1921d212001662a9388260d06aa7c9f89e192d36d3acf8bcae6d34b6d8e",
+    "mainFile": "main.3d4ae1921d212001.dart.js",
+    "bootstrapFile": "flutter_bootstrap.124c5ace79228090.js",
+    "indexFile": "index.40f63ee00401f363.html"
   },
   "appBranch": "stage2/step-classroom-20261201",
   "serverBranch": "stage2/step-classroom-20261201",
-  "basis": {
-    "plan": "C:/Users/dyw/Desktop/Snow Speaks 项目整改与防跑偏执行方案.txt",
-    "doNotAuditAgainstOldThreeStandards": true,
-    "refineOldStandardsAfterPhoneApproval": true,
-    "chineseWarningAbove": 20,
-    "chineseErrorAbove": 26,
-    "chineseLessonMeanMaximum": 13.5,
-    "userRemediationPlan": "docs/step-trial-remediation/PLAN.md",
-    "remediationDoesNotReauditOldThreeStandards": true
+  "engineBasis": "Complete local V7 remediation plus targeted natural-English, open-dialogue and acoustic-gate fixes; packaged as V8.",
+  "source": {
+    "app": "92ecba2975b715c5cb37907e14966d1f41c5631c",
+    "backendArtifact": "44f5870633d7e48f052632cafacf96a8f55bc102",
+    "backendTestSource": "41e39d3069f311e7e169348d52abe0bea5547234"
   },
   "lessons": [
     {
       "id": "sample-borrow-a-pen",
       "title": "向身边的人借一支笔",
-      "sha256": "1073515709405e44a3425114d1d5f9c1592a677aad7b58a2a4a89acf0a36172f"
+      "lessonVersion": "85cc3ec6bc7644d7c507a49315392395a24aef2e2774b18425b113abbdf018b1",
+      "steps": 43
     },
     {
       "id": "sample-order-water",
       "title": "口渴时自然地要杯水",
-      "sha256": "ad9109e3d9afff6f03d68cc949bf44ec9860be6a889fc4386752e98bd289af11"
+      "lessonVersion": "c7d8655a0a1a659f2584c7a634cdb8e4b9edfdab943fd837afc541752d1aa409",
+      "steps": 43
     },
     {
       "id": "sample-ask-repeat",
       "title": "没听清名字时请对方重说",
-      "sha256": "cfe24828e65c28fa5d5bb1a11ea27b3e09d86141b7f362bba9e220b819ab9cb4"
+      "lessonVersion": "d24de1aa255155dff92aee881a70c58e3e0f9b0d1c7bd97e0a9b334a9e8aa6e2",
+      "steps": 42
     }
   ],
   "media": {
-    "passed": true,
-    "lessons": [
-      {
-        "id": "sample-borrow-a-pen",
-        "steps": 45,
-        "speech": 38,
-        "repeat": 5,
-        "open": 2,
-        "vocabulary": [
-          "pen",
-          "please"
-        ],
-        "ordinaryAudioSeconds": 77.707
-      },
-      {
-        "id": "sample-order-water",
-        "steps": 45,
-        "speech": 39,
-        "repeat": 4,
-        "open": 2,
-        "vocabulary": [
-          "water",
-          "some",
-          "please"
-        ],
-        "ordinaryAudioSeconds": 82.395
-      },
-      {
-        "id": "sample-ask-repeat",
-        "steps": 45,
-        "speech": 38,
-        "repeat": 5,
-        "open": 2,
-        "vocabulary": [
-          "sorry",
-          "again"
-        ],
-        "ordinaryAudioSeconds": 80.93
-      }
-    ],
-    "uniqueMedia": 121,
+    "clipsChecked": 154,
+    "prosodyChecks": 94,
     "publicFiles": 125,
-    "publicBytes": 2781172,
-    "clipsChecked": 145,
-    "captionEvents": 145,
-    "mouthEvents": 2077,
-    "focusEvents": 359,
-    "allHashesMatch": true,
-    "allSourceHashesCurrent": true,
-    "allTimesWithinLocalClip": true,
-    "allAudioDecodedAndCompared": true,
-    "feedback": {
-      "counts": {
-        "correct": 11,
-        "early": 11,
-        "unclear": 6,
-        "closing": 1,
-        "wordCorrection": 2,
-        "missingWord": 1,
-        "deferred": 2,
-        "openHints": 4,
-        "uncertain": 2,
-        "wordFocus": 1
-      },
-      "newRecordings": 21,
-      "acceptedSourceUnchanged": true,
-      "report": "work/step-trial-media-20261201/feedback-production-report.json",
-      "wordCorrectionReport": "work/step-trial-media-20261201/word-correction-report.json"
-    }
+    "publicBytes": 2727415,
+    "acceptedNewRecordings": 13,
+    "contextWords": 8,
+    "commaNormalizedPhrases": 5,
+    "preservedChecks": 86,
+    "voice": 403008,
+    "speed": 0,
+    "exactSourcePcmSlices": true,
+    "sayCorrectionVerified": true,
+    "manifestSha256": "4992a6a4e776c87adef0f35ef243f012055cb733bbce7900653dd68553938eda",
+    "displayPunctuationPreserved": true,
+    "teachingContextForNewIsolatedWords": true,
+    "losslessSourcePcmSlices": true,
+    "noAdjacentIdenticalEnglishAudio": true,
+    "weakArticleAIsOnlyContextualContentSlice": true,
+    "allOriginalChineseAndQualifiedEnglishRetained": true
   },
-  "scripts": {
-    "allThreeErrors": 0,
-    "allThreeWarnings": 0,
-    "baselineFirstThree": {
-      "errors": 4,
-      "warnings": 4,
-      "sourceSha256": "d7253e5e8b90fbecb9c5b1b01f9edbca483a140868f8da8a93d248350c23a1ed",
-      "originalAssetsUnchanged": true,
-      "report": "docs/stage1-20261201/first-three-lint-result.json"
-    }
+  "openDialogue": {
+    "cachedContextThenChinesePrompt": true,
+    "largeEnglishCounterpartyLineForbidden": true,
+    "contextEchoDeterministicallyRejected": true,
+    "echoImmediatelyRevealsModelAnswer": true,
+    "greenAnswerKeepsBreathing": true
   },
-  "isolation": {
-    "formalRelease": "formal-library-20261125-v9",
-    "formalMainSha256": "a34720017938531dc0bacc6774de04c3c211347e52df87da19d92fa13dc85586",
-    "formalSevenFilesProtected": true,
-    "noFormalLearningWrites": true,
-    "fourthLessonGenerated": false,
-    "bulkProductionPaused": true,
-    "modelContractUnchanged": true,
-    "model": {
-      "revision": "b8af9ea92ea8c156272010987f5fdae1c5fa8c2d9dd9a1cf769c325443ae93a0",
-      "size": 92460600,
-      "parts": 89,
-      "contentContractSha256": "a40fdc653fb8cab0b28189b060acdf148ad2e099206c2353eea6ba31b058ab34"
+  "grading": {
+    "phrases": {
+      "overall": 70,
+      "contentWord": 65,
+      "functionWord": 50,
+      "corePhone": 40
     },
-    "keysAndSystemdUntouched": true,
-    "formalFilesProtected": 2057,
-    "formalTreeUnchanged": true,
-    "apiRestarts": 0
-  },
-  "semanticOpen": {
-    "model": "hy4-flash",
-    "thinking": "disabled",
-    "realProviderCases": 16,
-    "passed": 16,
-    "report": "work/step-provider-remote-results.jsonl"
-  },
-  "semanticRepeat": {
-    "model": "hy4-flash",
-    "thinking": "disabled",
-    "stream": true,
-    "deadlineMs": 2000,
-    "sourceSha256": "9f0eb80469bd12a02737559a28cc9638e332e8a0cdf09d488c876145ed2bc9ae",
-    "inputKeys": [
-      "target",
-      "accepted",
-      "asrTranscript",
-      "wordScores"
-    ],
-    "outputKeys": [
-      "passed",
-      "redWords",
-      "hint"
-    ],
-    "hintMaximum": 15,
-    "shortExact": {
-      "wordCount": [
-        2,
-        6
-      ],
-      "literalAsrRequired": true,
-      "validVoiceRequired": true,
-      "wordScoreMinimum": 45,
-      "allWordTags": 0,
-      "completionMinimum": 0.98,
-      "noExtraScoredWords": true,
-      "overall75AndWord65NotRequired": true
+    "isolated": {
+      "overall": 70,
+      "word": 70,
+      "everyPhone": 50
     },
-    "targetRecognized": "Ordered complete literal target subsequence changes retry wording only; never a new pass rule.",
-    "mandatoryRedWords": "Trustworthy wrong/core-missing/extreme-low words are retained on model failure in target order.",
-    "fallbackDoesNotCountConfirmedErrors": true,
-    "dynamicHintTts": false,
-    "diagnostics": "Structured reason/duration/trusted target only; no keys, full learner transcript, audio or learning records.",
-    "evidence": {
-      "source": "Cached Tencent Leo 403008 audio, actual original Tencent SOE and classroom 16k_en_large ASR; not human recordings.",
-      "humanVoiceRecordings": 0,
-      "realPhoneAcceptance": false,
-      "backendSummary": "../server/work/repeat-regression-20261201/delivery-summary.json",
-      "installedVerification": "work/step-trial-v3-installed-repeat-verification.json",
-      "realProviderReplay": "../server/work/repeat-regression-20261201/evaluation.json",
-      "greyTimeout": "../server/work/repeat-regression-20261201/remote-results.jsonl"
-    }
-  },
-  "runtime": {
-    "audio": "Shared classroom AudioContext with per-course AudioBuffer pool; all mandatory course/reply/feedback/word/IPA sounds ready before first speech; optional nickname snapshot ready before course selection only.",
-    "hotPathAudioRequestsExpected": 0,
-    "hotPathDecodeCallsExpected": 0,
-    "interruptionFadeMs": 45,
-    "feedbackMix": "Separate quiet local oscillator track with cached praise voice.",
-    "capture": {
-      "transport": "One authenticated classroom WebSocket; binary PCM16LE16k mono,100ms3200-byte packets; Tencent raw slice_type2 retained.",
-      "microphone": "Resident AudioWorklet stream; target changes are soft state changes.",
-      "vad": "Pinned Silero5.1.2/ORT1.20.1 local Worker/WASM; bounded smooth gain at most8x is not a voice classifier.",
-      "historyMs": 500,
-      "additionalFrameMarginMs": 32,
-      "speakerEchoGuardMs": 180,
-      "wholeTargetQuietMs": 160,
-      "halfSecondPauseNotCut": true,
-      "globalUsers": 50,
-      "perUserConnections": 1,
-      "modelRearm": "Sample boundary queue barrier; no cross-clock comparison, no mid-utterance reset, preserves first-sound history.",
-      "timeBase": "Single per-capture PCM sample sequence shared by input, Worker and Reader; wall-clock arrival metadata is diagnostic only.",
-      "echoGuardSamples": 2880,
-      "reconnect": "Connected health checked on every resume; three bounded connection attempts retain the resident mic/Worker; a failed recovery shows a retry error instead of an active waiting microphone.",
-      "connectionTimeoutMs": 4000,
-      "reconnectBackoffMs": [
-        250,
-        750
-      ],
-      "hardCaptureRestart": "Resets submitted/processed sample counters and every guard/history boundary together."
+    "grayReview": {
+      "contentWord": 60,
+      "corePhone": 38
     },
-    "render": {
-      "quality": "Full original model/textures/visible meshes/visemes kept; preset cadence restored to formal source behavior without15fps idle downgrade.",
-      "mobileMediumHighCap": 60,
-      "mobileLowCap": 30,
-      "capIsNotMeasuredFps": true,
-      "softwareBrowserFrameSamplesAreNotPhoneAcceptance": true
-    },
-    "nickname": "Five background-prefetched moments; no lesson count or time quota; adjacent named-voice guard; unready sounds fall back to ordinary cache.",
-    "reviewDeadlineMs": 4500,
-    "neuralPrewarm": "Immutable, losslessly gzip-compressed local WASM/ONNX resources fetched asynchronously during the unchanged model load; never awaited by the welcome scene.",
-    "wordCorrection": "Cached word-focus guide, complete isolated marked word, then complete target phrase for multiword targets; resume only after healthy input; navigation retires all remaining clips."
+    "severeWordOrPhoneErrorsCannotBeOverriddenByModel": true,
+    "missingContentWordsRejected": true,
+    "exactTranscriptCannotOverrideWeakPronunciation": true,
+    "preciseCorrectionPositions": true,
+    "openConfidenceMinimumWhenPresent": 0.75,
+    "openVoicedDurationMinimumMs": 120
   },
-  "verification": {
-    "frontendTests": {
-      "passed": 321,
+  "tests": {
+    "flutter": {
+      "passed": 372,
       "skipped": 1,
-      "failed": 0,
-      "log": "work/step-v6-flutter-tests.log"
+      "failed": 0
     },
-    "backendTests": {
-      "passed": 110,
-      "failed": 0,
-      "syntaxModules": 81,
-      "log": "../server/work/upgrade-neural-server/full-test-final.log",
-      "syntaxLog": "../server/work/upgrade-neural-server/check-final.log"
+    "dartAnalysis": {
+      "errors": 0,
+      "warnings": 0,
+      "existingStyleInfo": 191
     },
-    "media": "tools/verify-step-trial-feedback.mjs",
+    "backend": {
+      "total": 163,
+      "passed": 163,
+      "failed": 0
+    },
+    "tools": {
+      "total": 36,
+      "passed": 36,
+      "failed": 0
+    }
+  },
+  "backend": {
+    "contentSha256": "b1ae4e2fb32cd48b95132f6f080c60ae5ab6465481273dec389851a1469a0d0a",
+    "archiveSha256": "79cce4f53d3fc5dc14fdf7efef70ceff2f51cf1557e305fc6af07748797bc1b2",
+    "independentEntry": "step-trial-server.mjs",
+    "listen": "127.0.0.1:5298",
+    "readonlyExistingLoginDatabase": true,
+    "productionLearningWrites": 0,
+    "exactRegistryVersions": {
+      "sample-borrow-a-pen": "85cc3ec6bc7644d7c507a49315392395a24aef2e2774b18425b113abbdf018b1",
+      "sample-order-water": "c7d8655a0a1a659f2584c7a634cdb8e4b9edfdab943fd837afc541752d1aa409",
+      "sample-ask-repeat": "d24de1aa255155dff92aee881a70c58e3e0f9b0d1c7bd97e0a9b334a9e8aa6e2"
+    }
+  },
+  "protection": {
+    "formalTree": {
+      "files": 2057,
+      "bytes": 1510941250,
+      "sha256": "2239c5fa9093431963621a260b7524daa3887992ed3168a93cde9998074e60b1"
+    },
+    "formalBackendAndConfigHashesProtected": 61,
+    "formalApiRestarts": 0,
+    "formalAdminRestarts": 0,
+    "formalPublicContinuity": {
+      "intervalMs": 500,
+      "probes": 12,
+      "routes": [
+        "/scene/",
+        "/api/auth/status"
+      ],
+      "failed": 0
+    },
+    "modelContractUnchanged": true,
+    "modelCorsUnchanged": true,
+    "nonTrialNginxBytesUnchanged": true,
+    "tlsUnchanged": true,
+    "intentionalNginxChanges": [
+      "/etc/nginx/snippets/pillrill-glb-teaching.conf"
+    ],
+    "previousClientAssetsRetained": true
+  },
+  "evidence": {
+    "aggregate": {
+      "path": "work/step-natural-20261201/verification.json",
+      "sha256": "b22e33022c217d8411f6b156ad63af962cfc059d5db604df160838998e7f1231"
+    },
+    "publication": {
+      "path": "work/step-natural-20261201/deploy/published.json",
+      "sha256": "15360d9b894b5cef61a9bb5f1ddb8daa662fb088acfaae8459ad20a87d36840f"
+    },
     "browser": [
       {
-        "path": "work/step-trial-v6-chrome-mobile-local-interaction-pillrill-final-regression/report.json",
-        "passed": true,
-        "release": "step-trial-20261201-v6",
-        "mainSha256": "311f2744c086e2ab6405330df15f0f974aebdf9c5e7b451fd25990b1e48cf0d8",
-        "origin": "https://www.pillrill.com",
-        "local": true,
-        "strictTls": true,
-        "realPhone": false,
-        "humanMicrophone": false,
-        "backendMocked": true,
-        "clockSkewMs": -900000,
-        "sockets": 3,
-        "microphoneStarts": 1,
-        "injectedDisconnects": [
-          {
-            "at": 1796119368927,
-            "active": [
-              {
-                "id": 14,
-                "sha": "0d86cc1f58b3852d1a8f543280d67a58c0349d5c0af6dd8b37fc7863f5ac7e9b"
-              }
-            ],
-            "lessonId": "sample-ask-repeat",
-            "stepId": "s16",
-            "reason": "test-only server disconnect during cached correction demonstration"
-          }
-        ],
-        "completeGuideWordPhrase": true,
-        "hotPathAudioGets": 0,
-        "hotPathDecodeCalls": 0,
-        "grader": "Explicit ASR/score fixtures; actual neural Worker and cached audio playback."
-      },
-      {
-        "path": "work/step-trial-v6-chrome-mobile-online-interaction-pillrill-published-regression/report.json",
-        "passed": true,
-        "release": "step-trial-20261201-v6",
-        "mainSha256": "311f2744c086e2ab6405330df15f0f974aebdf9c5e7b451fd25990b1e48cf0d8",
-        "origin": "https://www.pillrill.com",
-        "local": false,
-        "strictTls": true,
-        "realPhone": false,
-        "humanMicrophone": false,
-        "backendMocked": true,
-        "clockSkewMs": -900000,
-        "sockets": 2,
-        "microphoneStarts": 1,
-        "injectedDisconnects": [
-          {
-            "at": 1796119922976,
-            "active": [
-              {
-                "id": 14,
-                "sha": "0d86cc1f58b3852d1a8f543280d67a58c0349d5c0af6dd8b37fc7863f5ac7e9b"
-              }
-            ],
-            "lessonId": "sample-ask-repeat",
-            "stepId": "s16",
-            "reason": "test-only server disconnect during cached correction demonstration"
-          }
-        ],
-        "completeGuideWordPhrase": true,
-        "hotPathAudioGets": 0,
-        "hotPathDecodeCalls": 0,
-        "grader": "Explicit ASR/score fixtures; actual neural Worker and cached audio playback."
+        "path": "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-natural-v8-open-echo-verified/report.json",
+        "sha256": "e81d241181aed0cb48d209c23de83b8cc1f5c5af448edd9bbb873bd0293ed84a",
+        "passed": true
       }
     ],
-    "rapidArrows": {
-      "clicks": 40,
-      "started": 40,
-      "p50Ms": 0.8999999761581421,
-      "p95Ms": 1.7999999523162842,
-      "maximumMs": 2.3000000715255737,
-      "measurement": "Desktop Chrome iPhone UA, actual AudioBuffer source start after pointer event; not phone rendering FPS."
-    },
-    "captureComparison": {
-      "report": "work/trial-capture-before-after.json",
-      "realWorker": "work/trial-vad-worker-verification-fixtures.json",
-      "realTencent": "../server/work/upgrade-neural-server/worker-cloud-report.json",
-      "source": "Accepted cached Leo recordings, controlled attenuation, inserted pause and synthetic noise; no human microphone recordings.",
-      "repeatedShortWord": {
-        "before": "work/continuous-pen-vad-probe.json",
-        "after": "work/continuous-pen-vad-probe-rearmed.json",
-        "beforeDetected": 2,
-        "afterDetected": 60,
-        "repeats": 60,
-        "minimumAfterPeak": 0.7933989763,
-        "queueTest": "tools/trial-vad-rearm.test.mjs",
-        "note": "Actual WASM and production conditioner with the same controlled recording. Rearm preserves queued PCM, timestamps, gain and lead-in; no threshold reduction."
-      }
-    },
-    "review": {
-      "model": "hy4-flash",
-      "thinking": "disabled",
-      "deadlineMs": 4500,
-      "realProviderReport": "../server/work/upgrade-neural-server/review-remote-4500-report.json",
-      "actualProviderMilliseconds": [
-        1845,
-        3961,
-        3828
-      ],
-      "passed": 3,
-      "cases": 3,
-      "source": "Controlled performance summaries, actual cloud provider; not real student lesson completions."
-    },
-    "deployment": "work/step-trial-v6-deployment-result.json",
-    "trialAuth": {
-      "passed": 2,
-      "failed": 0,
-      "define": "SNOW_STEP_TRIAL=true",
-      "log": "work/step-upgrade-trial-auth.log",
-      "note": "The feature-gated login case skipped by the default full suite was executed here."
-    },
-    "public": "work/step-v6-public-verification.json",
-    "installedHttpWs": "../server/work/upgrade-neural-server/installed-http-ws-verification.json",
-    "audioAndFeedbackRegression": {
-      "reports": [
-        "work/step-trial-v4-chrome-mobile-local-final/report.json",
-        "work/step-trial-v4-chrome-mobile-local-interaction-final/report.json"
-      ],
-      "revision": "step-trial-20261201-v4",
-      "mainSha256": "b965e06b747b6614af05b5791572327ac67c3a85a754938d434c819c24f70214",
-      "neuralAssetKey": "19ea967f5d3d7df1",
-      "naturalTeachingClips": 115,
-      "allThreeLessonsPlayed": true,
-      "correctionGuideAndIsolatedWordPlayedCompletely": true,
-      "normalPraiseAndOpenRetryAndRecoveryPlayed": true,
-      "note": "This full continuous run preceded only the review deadline change and domain migration. Reports retain their actual V4 release tag; V5 domain/early/stress reports above verify the published candidate."
-    },
-    "nodeCaptureTests": {
-      "passed": 6,
-      "failed": 0,
-      "command": "node --test tools/trial-input-gain.test.mjs tools/trial-vad-rearm.test.mjs"
-    },
-    "previousReleaseBrowserEvidence": {
-      "revision": "step-trial-20261201-v5",
-      "reports": [
-        "work/step-trial-v4-chrome-mobile-local-interaction-v5-early-ready-gated/report.json",
-        "work/step-trial-v4-chrome-mobile-online-interaction-pillrill-domain-v5-early-empty/report.json",
-        "work/step-trial-v4-chrome-mobile-online-stress-pillrill-domain-v5-stress/report.json"
-      ],
-      "note": "Historical prior-release performance and feature checks, not the V6 bug-fix proof."
-    },
-    "captureFix": {
-      "clockTests": "Sample-count echo guard expires after 2880 samples despite hours/days of clock jumps; pending prior-target frames and hard-restart boundaries are isolated.",
-      "connectionTests": "Feedback/idle and active-turn loss, delayed onclose, exhausted retry, and reconnect during pending assessment; microphone retained for network-only faults."
-    },
-    "sayCorrection": "work/step-trial-media-20261201/say-correction-verification.json"
+    "artifactIsolation": {
+      "path": "../server/work/step-natural-20261201/artifact-isolation.json",
+      "sha256": "852f8134722fe1b626af1e3d211dc2108fb31ce254364661f7ee077eb61072e3"
+    }
   },
-  "pending": [
-    "Real iPhone/Safari human whisper, breathing/background noise, speaker echo, natural mid-sentence pause, visible reactions/mouth synchronization, frame rate/temperature and continuous comfort remain for phone acceptance.",
-    "Stage3 and further bulk lesson production remain paused."
-  ],
-  "domain": {
-    "canonicalOrigin": "https://www.pillrill.com",
-    "publicIpEnabled": false,
-    "ipHttpsRejected": true,
-    "apexRedirectsToWww": true,
-    "modelCorsWwwOnly": true,
-    "ipOnlyRenewalRetired": true,
-    "certificateHost": "www.pillrill.com",
-    "strictTlsVerified": true,
-    "formalSevenPublicHashesUnchanged": true,
-    "ipv4AndIpv6Verified": true,
-    "ipHttpRejected": true
-  },
-  "latestFix": {
-    "bugs": [
-      "Cross-clock permanent VAD suppression",
-      "Inactive feedback/idle socket loss and delayed-close recovery",
-      "Marked word correction omitted the full target phrase"
-    ],
-    "newTtsCalls": 0,
-    "audioFilesModified": false,
-    "bulkProductionPaused": true
-  },
-  "candidate": {
-    "verifiedAt": "2026-12-01T12:02:35.680Z",
-    "status": "local-isolated-verified-not-published",
-    "release": {
-      "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v7",
-      "mainSha256": "ebeca2b0bc1be8f28fe3cc5a381744125baf86d81b3328b5f876773f3d93850b",
-      "mainFile": "main.ebeca2b0bc1be8f2.dart.js",
-      "bootstrapFile": "flutter_bootstrap.11e4fe7e67a54a05.js",
-      "indexFile": "index.f0b57c56c0365e1c.html"
-    },
-    "appCommit": "db04bd7df2001671f2d7fa357c1de4d646953717",
-    "serverCommit": "4fa7184fd3ebae480999be5a30dd34a1b13c1614",
-    "manifest": "work/step-remediation-20261201/candidate-manifest.json",
-    "record": "docs/step-trial-remediation/ACCEPTANCE.md",
-    "frontendTests": {
-      "passed": 369,
-      "skipped": 1,
-      "failed": 0
-    },
-    "backendTests": {
-      "passed": 150,
-      "failed": 0
-    },
-    "realPhoneAccepted": false,
-    "productionPublished": false,
-    "note": "User deferred phones and requested local/isolated work; production stays V6. Phone/human/provider/publication gates are pending."
+  "rollout": {
+    "realPhoneAcceptance": false,
+    "bulkProductionPaused": true,
+    "automationPaused": true,
+    "next": "User iPhone Safari live-microphone and listening acceptance; browser evidence uses explicit fixtures."
   }
 }
