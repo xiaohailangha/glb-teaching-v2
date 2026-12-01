@@ -21,7 +21,9 @@ class RenderBudget {
     bool idle = false,
   }) {
     if (mobileBrowser) {
-      final fps = idle ? 15.0 : 30.0;
+      // Match the formal preset. Trial interaction never reduces animation
+      // cadence merely because the learner is listening, thinking or paused.
+      final fps = quality == 'low' ? 30.0 : 60.0;
       return switch (quality) {
         'low' => RenderBudget(
           fps: fps,
@@ -35,12 +37,7 @@ class RenderBudget {
           minScale: .65,
           shadows: true,
         ),
-        _ => RenderBudget(
-          fps: fps,
-          scale: .85,
-          minScale: .65,
-          shadows: false,
-        ),
+        _ => RenderBudget(fps: fps, scale: .85, minScale: .65, shadows: false),
       };
     }
     return RenderBudget(

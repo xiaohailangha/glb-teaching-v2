@@ -83,14 +83,14 @@ void main() {
     expect(bundle.requested.any((p) => p.contains('/images/')), false);
     expect(resources.courses, isEmpty);
   });
-  test('mobile rendering is capped at 30 fps for every quality preset', () {
+  test('mobile rendering keeps the original formal quality preset cadence', () {
     for (final quality in ['high', 'medium', 'low']) {
       final b = RenderBudget.resolve(quality, mobileBrowser: true);
-      expect(b.fps, 30);
+      expect(b.fps, quality == 'low' ? 30 : 60);
     }
     expect(RenderBudget.resolve('low', mobileBrowser: true).fps, 30);
-    expect(RenderBudget.resolve('medium', mobileBrowser: true).fps, 30);
-    expect(RenderBudget.resolve('high', mobileBrowser: true).fps, 30);
+    expect(RenderBudget.resolve('medium', mobileBrowser: true).fps, 60);
+    expect(RenderBudget.resolve('high', mobileBrowser: true).fps, 60);
     expect(RenderBudget.resolve('medium', mobileBrowser: true).shadows, false);
     expect(
       RenderBudget.resolve('medium', mobileBrowser: true).scale,

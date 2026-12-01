@@ -207,6 +207,7 @@ class SecondaryMotion {
     String phase = 'idle',
     double? storyTime,
     double stageElapsed = 0,
+    double reactionNod = 0,
   }) {
     final authoredHeadInverse = head == null
         ? null
@@ -311,7 +312,7 @@ class SecondaryMotion {
           ? 0
           : storyTime != null
           ? track('nod', t)
-          : intent.pitch,
+          : intent.pitch + reactionNod,
       24,
       dt,
     );

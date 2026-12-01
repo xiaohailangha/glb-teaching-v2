@@ -28,12 +28,15 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   final active = ValueNotifier<bool>(false);
   @override
+  final voiceDetected = ValueNotifier<bool>(false);
+  @override
   void dispose() {
     transcript.dispose();
     modelAnswer.dispose();
     feedback.dispose();
     wordFeedback.dispose();
     active.dispose();
+    voiceDetected.dispose();
   }
 }
 
@@ -47,6 +50,8 @@ class _Session extends LessonController implements LessonSession {
   }
   @override
   final boardState = StepBoardState();
+  @override
+  final lessonReview = ValueNotifier<String>('');
   @override
   final speaking = _Speaking();
   @override
@@ -113,6 +118,7 @@ class _Session extends LessonController implements LessonSession {
   @override
   void dispose() {
     boardState.dispose();
+    lessonReview.dispose();
     speaking.dispose();
     super.dispose();
   }
@@ -254,6 +260,17 @@ void main() {
     expect(find.text('跟读 2 · 提示表达 1 · 变式 0'), findsOneWidget);
     expect(find.text('待复习：Thank you.'), findsOneWidget);
     expect(find.text('跳过 1 段，未记作完成。'), findsOneWidget);
+    final countsPosition = tester.getTopLeft(find.text('跟读 2 · 提示表达 1 · 变式 0'));
+    const review =
+        '这次你第一次就说对了 A pen, please.，借笔时也敢主动开口了。回头再顺一遍这句话，下次需要笔时就用它试试。';
+    session.lessonReview.value = review;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(review), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('跟读 2 · 提示表达 1 · 变式 0')),
+      countsPosition,
+    );
     expect(find.byIcon(Icons.east_rounded), findsOneWidget);
     expect(find.byIcon(Icons.west_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -261,12 +278,14 @@ void main() {
     await tester.pump();
     expect(find.text('本课完整词表 · 4 词'), findsOneWidget);
     expect(find.text('本次实际表现'), findsNothing);
+    expect(find.text(review), findsNothing);
     expect(find.byIcon(Icons.east_rounded), findsOneWidget);
     expect(find.byIcon(Icons.west_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byIcon(Icons.west_rounded));
     await tester.pump();
     expect(find.text('本次实际表现'), findsOneWidget);
+    expect(find.text(review), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     session.dispose();
   });

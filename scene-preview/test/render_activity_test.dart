@@ -7,7 +7,7 @@ import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 
 void main() {
   test(
-    'mobile high and default presets preserve quality while idling at 15 fps',
+    'mobile presets preserve formal cadence even while waiting or paused',
     () {
       for (final quality in ['high', 'medium', 'low', 'default']) {
         final active = RenderBudget.resolve(quality, mobileBrowser: true);
@@ -17,9 +17,10 @@ void main() {
           idle: true,
         );
         final resumed = RenderBudget.resolve(quality, mobileBrowser: true);
-        expect(active.fps, 30);
-        expect(idle.fps, 15);
-        expect(resumed.fps, 30);
+        final expected = quality == 'low' ? 30 : 60;
+        expect(active.fps, expected);
+        expect(idle.fps, expected);
+        expect(resumed.fps, expected);
         expect(idle.scale, active.scale);
         expect(idle.minScale, active.minScale);
         expect(idle.shadows, active.shadows);
@@ -43,7 +44,7 @@ void main() {
     }
   });
 
-  test('SceneView pacing draws at 30 then 15 then restores 30 on phone vsync', () {
+  test('SceneView pacing retains formal 60 fps across trial activity', () {
     for (final vsync in [60, 120]) {
       final clock = SceneTickClock();
       var callback = 0;

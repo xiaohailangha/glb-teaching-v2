@@ -40,6 +40,7 @@ class FakeReader extends AutomaticReader {
     super.acceptsFrame,
   }) : super(httpClient: MockClient((_) async => http.Response('', 500)));
   bool failStart = false;
+  String startFailureHint = '请允许麦克风';
   int starts = 0, stops = 0, disposals = 0;
   Completer<void>? startBarrier;
 
@@ -49,7 +50,10 @@ class FakeReader extends AutomaticReader {
     await startBarrier?.future;
     if (disposals > 0) return;
     enabled = !failStart;
-    onState(failStart ? 'error' : 'listening', failStart ? '请允许麦克风' : '');
+    onState(
+      failStart ? 'error' : 'listening',
+      failStart ? startFailureHint : '',
+    );
     // Like the real reader, a denied permission resolves rather than throws.
   }
 
@@ -130,6 +134,144 @@ class Harness {
 }
 
 void main() {
+  for (final throwsRequest in [false, true]) {
+    testWidgets(
+      'early ${throwsRequest ? 'request error' : 'red-word failure'} after teacher tail is delivered for the current answer',
+      (tester) async {
+        final pending = Completer<http.Response>();
+        late http.Request request;
+        final h = Harness((value) {
+          request = value;
+          return pending.future;
+        });
+        try {
+          await h.begin(early: true, fixed: true);
+          final scoring = h.reader.speak('pan');
+          await tester.pump();
+          h.session.waitForAnswer();
+          if (throwsRequest) {
+            pending.completeError(StateError('isolated unavailable provider'));
+          } else {
+            pending.complete(
+              reply(request, {
+                'redPositions': [0],
+                'judgement': {
+                  'passed': false,
+                  'confirmed': true,
+                  'redWords': ['pen'],
+                  'hint': '留意这个词。',
+                  'source': 'soe',
+                },
+              }),
+            );
+          }
+          await scoring;
+          expect(h.results, hasLength(1));
+          expect(h.results.single.passed, isFalse);
+          expect(h.results.single.early, isFalse);
+          expect(h.results.single.confirmed, !throwsRequest);
+          expect(h.results.single.deferred, isFalse);
+          expect(h.session.active.value, isTrue);
+          expect(
+            h.session.wordFeedback.value,
+            throwsRequest
+                ? isEmpty
+                : [
+                    {'word': 'pen', 'status': 'wrong', 'position': 0},
+                  ],
+          );
+        } finally {
+          h.dispose();
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'a submitted verdict waits behind a soft pause without losing confirmed failures',
+    (tester) async {
+      final pending = Completer<http.Response>();
+      http.Request? held;
+      final failure = {
+        'redPositions': [0],
+        'judgement': {
+          'passed': false,
+          'confirmed': true,
+          'redWords': ['pen'],
+          'hint': '留意这个词。',
+          'source': 'soe',
+        },
+      };
+      final h = Harness((request) {
+        if (held == null) {
+          held = request;
+          return pending.future;
+        }
+        return Future.value(reply(request, failure));
+      });
+      try {
+        await h.begin(fixed: true);
+        final scoring = h.reader.speak('pan');
+        await tester.pump();
+        await h.session.pause();
+        pending.complete(reply(held!, failure));
+        await tester.pump();
+        expect(h.results, isEmpty);
+        expect(h.session.active.value, isFalse);
+        await h.session.resume();
+        await scoring;
+        expect(h.results, hasLength(1));
+        expect(h.results.single.confirmed, isTrue);
+        expect(h.session.wordFeedback.value.single['word'], 'pen');
+        for (var i = 0; i < 2; i++) await h.reader.speak('pan');
+        expect(h.results.last.deferred, isFalse);
+        await h.reader.speak('pan');
+        expect(h.results.last.deferred, isTrue);
+        expect(h.reader.starts, 1);
+        expect(h.reader.stops, 0);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'soft pause retires an unsubmitted recording but keeps the same practice retry count',
+    (tester) async {
+      var requests = 0;
+      final h = Harness((request) async {
+        requests++;
+        return reply(request, {
+          'judgement': {
+            'passed': true,
+            'confirmed': true,
+            'redWords': [],
+            'hint': '',
+            'source': 'soe',
+          },
+        });
+      });
+      final captured = Completer<String>();
+      try {
+        await h.begin(fixed: true);
+        final old = h.reader.speakPending('p', captured.future);
+        await tester.pump();
+        await h.session.pause();
+        await h.session.resume();
+        captured.complete('pen');
+        await old;
+        expect(requests, 0);
+        expect(h.results, isEmpty);
+        await h.reader.speak('pen');
+        expect(requests, 1);
+        expect(h.results.single.passed, isTrue);
+        expect(h.reader.starts, 1);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+
   testWidgets(
     'two seconds of silence reveal only the answer and retain support evidence',
     (tester) async {
@@ -212,7 +354,8 @@ void main() {
         await answer;
         await tester.pump(const Duration(seconds: 2));
         expect(h.session.modelAnswer.value, 'A pen, please.');
-        expect(h.results, isEmpty);
+        expect(h.results, hasLength(1));
+        expect(h.results.single.passed, isFalse);
       } finally {
         h.dispose();
       }
@@ -243,6 +386,70 @@ void main() {
       h.dispose();
     }
   });
+
+  testWidgets(
+    'VAD onset before teacher end keeps early credit when endpoint comes later',
+    (tester) async {
+      final h = Harness(
+        (request) async => reply(request, {
+          'passed': true,
+          'confirmed': true,
+          'hint': '',
+          'replyKey': 'hand_over_pen',
+        }),
+      );
+      try {
+        await h.begin(early: true);
+        h.reader.onSpeechStart!
+            .call(); // Real VAD onset while Leo still speaks.
+        expect(h.session.voiceDetected.value, isTrue);
+        h.session.waitForAnswer(); // Leo ends before the learner's endpoint.
+        await h.reader.onGuidedUtterance!(
+          Uint8List(44),
+          Future.value('A pen, please.'),
+        );
+        expect(h.results, hasLength(1));
+        expect(h.results.single.passed, isTrue);
+        expect(h.results.single.early, isTrue);
+        expect(h.results.single.transcript, 'A pen, please.');
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'a later answer cannot inherit the preceding early utterance flag',
+    (tester) async {
+      var pass = false;
+      final h = Harness(
+        (request) async => reply(request, {
+          'passed': pass,
+          'confirmed': true,
+          'hint': '',
+          'replyKey': pass ? 'hand_over_pen' : null,
+        }),
+      );
+      try {
+        await h.begin(early: true);
+        h.reader.onSpeechStart!.call();
+        h.session.waitForAnswer();
+        await h.reader.onGuidedUtterance!(
+          Uint8List(44),
+          Future.value('Coffee.'),
+        );
+        expect(h.results, hasLength(1));
+        expect(h.results.single.confirmed, isTrue);
+        expect(h.results.single.early, isFalse);
+        pass = true;
+        await h.reader.speak('A pen, please.');
+        expect(h.results, hasLength(2));
+        expect(h.results.last.early, isFalse);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
 
   testWidgets('cancelled results cannot pass or overwrite a later turn', (
     tester,
@@ -647,7 +854,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 20));
           await h.reader.speak('pen');
           expect(requests, attempt + 1);
-          h.session.resumeAfterModel(tokens.last);
+          await h.session.resumeAfterModel(tokens.last);
           expect(h.session.active.value, isTrue);
           expect(h.reader.text, 'pen');
         }
@@ -670,12 +877,142 @@ void main() {
         await h.begin(fixed: true);
         final token = h.session.suspendForModel();
         h.session.cancel();
-        h.session.resumeAfterModel(token);
+        await h.session.resumeAfterModel(token);
         expect(h.session.active.value, isFalse);
         expect(h.reader.text, '');
         expect(h.results, isEmpty);
         h.session.dispose();
         expect(() => h.session.resumeAfterModel(token), returnsNormally);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'model completion waits for a lost capture to become ready again',
+    (tester) async {
+      final h = Harness((request) async => reply(request, {}));
+      try {
+        await h.begin(fixed: true);
+        final token = h.session.suspendForModel();
+        h.reader.enabled = false;
+        h.reader.onState('error', '收音连接中断');
+        final barrier = h.reader.startBarrier = Completer<void>();
+        final restoring = h.session.resumeAfterModel(token);
+        expect(h.session.active.value, isFalse);
+        await tester.pump();
+        expect(h.reader.starts, 2);
+        barrier.complete();
+        await restoring;
+        expect(h.session.active.value, isTrue);
+        expect(h.session.feedback.value, isEmpty);
+        expect(h.reader.text, 'pen');
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+  testWidgets(
+    'reconnect state is never presented as a live answer microphone',
+    (tester) async {
+      final h = Harness((request) async => reply(request, {}));
+      try {
+        await h.begin(fixed: true);
+        h.reader.onState('reconnecting', '正在恢复收音连接…');
+        expect(h.session.active.value, isFalse);
+        expect(h.session.feedback.value, contains('恢复'));
+        h.reader.onState('listening', '');
+        expect(h.session.active.value, isTrue);
+        h.reader.onState('reconnecting', '正在恢复收音连接…');
+        h.session.cancel();
+        h.reader.onState('listening', '');
+        expect(h.session.active.value, isFalse);
+        expect(h.reader.text, isEmpty);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+  testWidgets(
+    'a fast reconnect during pending assessment restores the answer after stale scoring cleanup',
+    (tester) async {
+      final first = Completer<http.Response>();
+      http.Request? firstRequest;
+      var calls = 0;
+      final pass = {
+        'redPositions': <int>[],
+        'judgement': {
+          'passed': true,
+          'confirmed': true,
+          'redWords': <String>[],
+          'source': 'sse',
+          'hint': '',
+        },
+      };
+      final h = Harness((request) async {
+        calls++;
+        if (calls == 1) {
+          firstRequest = request;
+          return first.future;
+        }
+        return reply(request, pass);
+      });
+      try {
+        await h.begin(fixed: true);
+        final scoring = h.reader.speak('pen');
+        await tester.pump();
+        expect(firstRequest, isNotNull);
+        h.reader.onState('reconnecting', '正在恢复收音连接…');
+        h.reader.onState('listening', '');
+        expect(h.session.active.value, isFalse);
+        first.complete(reply(firstRequest!, pass));
+        await scoring;
+        expect(h.results, isEmpty);
+        expect(h.session.active.value, isTrue);
+        expect(h.session.feedback.value, isEmpty);
+        await h.reader.speak('pen');
+        expect(h.results, hasLength(1));
+        expect(h.results.single.passed, isTrue);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+  testWidgets(
+    'failed feedback capture recovery returns a visible network error',
+    (tester) async {
+      final h = Harness((request) async => reply(request, {}));
+      try {
+        await h.begin(fixed: true);
+        final token = h.session.suspendForModel();
+        h.reader.enabled = false;
+        h.reader.failStart = true;
+        h.reader.startFailureHint = '网络连接未恢复，请点右箭头重试';
+        await expectLater(h.session.resumeAfterModel(token), throwsStateError);
+        expect(h.session.active.value, isFalse);
+        expect(h.session.feedback.value, contains('网络连接'));
+        expect(h.session.feedback.value, isNot(contains('允许麦克风')));
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+  testWidgets(
+    'cancel during asynchronous feedback restore cannot reopen the old question',
+    (tester) async {
+      final h = Harness((request) async => reply(request, {}));
+      try {
+        await h.begin(fixed: true);
+        final token = h.session.suspendForModel();
+        h.reader.enabled = false;
+        final barrier = h.reader.startBarrier = Completer<void>();
+        final restoring = h.session.resumeAfterModel(token);
+        h.session.cancel();
+        barrier.complete();
+        await restoring;
+        expect(h.session.active.value, isFalse);
+        expect(h.reader.text, isEmpty);
       } finally {
         h.dispose();
       }
@@ -689,7 +1026,11 @@ void main() {
       try {
         await h.begin(fixed: true);
         await h.reader.speak('pen');
-        expect(h.results, isEmpty);
+        expect(h.results, hasLength(1));
+        expect(h.results.single.passed, isFalse);
+        expect(h.results.single.confirmed, isFalse);
+        expect(h.results.single.deferred, isFalse);
+        expect(h.results.single.words, isEmpty);
         expect(h.session.active.value, isTrue);
         expect(h.session.feedback.value, '这次暂时没确认，再说一次。');
       } finally {
@@ -714,13 +1055,68 @@ void main() {
       try {
         await h.begin();
         await h.reader.speak('A pen please');
-        expect(h.results, isEmpty);
+        expect(h.results, hasLength(1));
+        expect(h.results.single.passed, isFalse);
+        expect(h.results.single.confirmed, isFalse);
+        expect(h.results.single.deferred, isFalse);
+        expect(h.results.single.replyKey, isNull);
         expect(h.session.active.value, isTrue);
         expect(h.session.feedback.value, contains('暂时没确认'));
       } finally {
         h.dispose();
       }
     });
+  }
+
+  for (final failure in ['HTTP503', 'malformed JSON']) {
+    testWidgets(
+      '$failure offers unconfirmed audible feedback without consuming any confirmed retry',
+      (tester) async {
+        var uncertain = true;
+        final h = Harness((request) async {
+          if (uncertain)
+            return http.Response(
+              failure == 'HTTP503' ? '{}' : '{not-json',
+              failure == 'HTTP503' ? 503 : 200,
+            );
+          return reply(request, {
+            'result': null,
+            'redPositions': [0],
+            'judgement': {
+              'passed': false,
+              'confirmed': true,
+              'redWords': ['pen'],
+              'hint': '先听一遍，再试一次。',
+              'source': 'sse',
+              'route': 'clear-fail',
+            },
+          });
+        });
+        try {
+          await h.begin(fixed: true);
+          for (var i = 0; i < 4; i++) await h.reader.speak('pen');
+          expect(h.results, hasLength(4));
+          expect(
+            h.results.every(
+              (result) =>
+                  !result.passed && !result.confirmed && !result.deferred,
+            ),
+            isTrue,
+          );
+          expect(h.session.active.value, isTrue);
+          expect(h.session.feedback.value, contains('暂时没确认'));
+          uncertain = false;
+          for (var i = 0; i < 3; i++) await h.reader.speak('pan');
+          expect(h.session.active.value, isTrue);
+          expect(h.results.any((result) => result.deferred), isFalse);
+          await h.reader.speak('pan');
+          expect(h.results.last.deferred, isTrue);
+          expect(h.session.active.value, isFalse);
+        } finally {
+          h.dispose();
+        }
+      },
+    );
   }
 
   testWidgets(

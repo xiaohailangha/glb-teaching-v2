@@ -32,8 +32,11 @@ import 'neutral_gaze.dart';
 import 'lesson_resources.dart';
 import 'render_budget.dart';
 import 'narration_timing.dart';
+import 'trial_reaction.dart';
+import 'trial_vad_warmup.dart';
 
 class SceneRuntime extends ChangeNotifier {
+  final _trialReaction = TrialReaction();
   NarrationTiming? _narrationTiming;
   int _captionCharacters = -1;
   void _updateCaption() {
@@ -54,6 +57,9 @@ class SceneRuntime extends ChangeNotifier {
     this.presentStage,
     this.feedbackDelay = const Duration(milliseconds: 1900),
   }) {
+    if (const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
+      unawaited(warmTrialVadResources());
+    }
     if (presentStage == null) scene = _measuredScene();
     controller.attach(command);
     automatic = AutomaticReader(
@@ -685,6 +691,8 @@ class SceneRuntime extends ChangeNotifier {
   Future<void> _command(Map<String, Object?> c) async {
     try {
       switch (c['type']) {
+        case 'trial-react':
+          _trialReaction.trigger(c['kind'] as String? ?? 'neutral', now);
         case 'audio-position':
           (c['read'] as void Function(double))(
             loadingAudio ? 0.0 : speech.seconds,
@@ -1400,7 +1408,11 @@ class SceneRuntime extends ChangeNotifier {
       phase: phase,
       storyTime: mode == 'story' ? now - phaseStarted : null,
       stageElapsed: now - phaseStarted,
+      reactionNod: _trialReaction.nod(now),
     );
+    // Apply after secondary facial motion so its idle emotion blend cannot
+    // erase the live listening/correct-answer reaction. Articulation is kept.
+    _trialReaction.apply(motion.weights, now);
     for (final node in meshes) {
       final names = node.morphTargetNames;
       if (names.isEmpty) continue;

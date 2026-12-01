@@ -1,0 +1,111 @@
+{
+  "schema": "snow-speaks.capture-comparison/1",
+  "sampleRate": 16000,
+  "source": "Existing accepted Leo cache, controlled attenuation/pause, synthetic noise; no human/device acceptance",
+  "cases": [
+    {
+      "id": "pen",
+      "target": "Pen.",
+      "file": "pen.wav",
+      "sourceSha256": "90f3d520bc349253c74ebc98604f00df622b06df0ef321ea190224b8e10c53c8",
+      "gain": 1,
+      "firstReferenceSoundMs": 770,
+      "targetEndMs": 1500,
+      "humanRecording": false,
+      "provenance": "cached Tencent Leo 403008 recording"
+    },
+    {
+      "id": "pen-quiet",
+      "target": "Pen.",
+      "file": "pen-quiet.wav",
+      "sourceSha256": "90f3d520bc349253c74ebc98604f00df622b06df0ef321ea190224b8e10c53c8",
+      "gain": 0.15,
+      "firstReferenceSoundMs": 770,
+      "targetEndMs": 1500,
+      "humanRecording": false,
+      "provenance": "controlled 0.15 gain, not a human whisper"
+    },
+    {
+      "id": "pen-very-quiet",
+      "target": "Pen.",
+      "file": "pen-very-quiet.wav",
+      "sourceSha256": "90f3d520bc349253c74ebc98604f00df622b06df0ef321ea190224b8e10c53c8",
+      "gain": 0.02,
+      "firstReferenceSoundMs": 770,
+      "targetEndMs": 1500,
+      "humanRecording": false,
+      "provenance": "controlled 0.02 gain, not a human whisper"
+    },
+    {
+      "id": "thank",
+      "target": "Thank you.",
+      "file": "thank.wav",
+      "sourceSha256": "ef07a41c7a21a8e6cdd5829fd9eb3ef3483b643fae71f2aa32724265edbf7472",
+      "gain": 1,
+      "firstReferenceSoundMs": 890,
+      "targetEndMs": 1840,
+      "humanRecording": false,
+      "provenance": "cached Tencent Leo 403008 recording"
+    },
+    {
+      "id": "thank-quiet",
+      "target": "Thank you.",
+      "file": "thank-quiet.wav",
+      "sourceSha256": "ef07a41c7a21a8e6cdd5829fd9eb3ef3483b643fae71f2aa32724265edbf7472",
+      "gain": 0.15,
+      "firstReferenceSoundMs": 890,
+      "targetEndMs": 1840,
+      "humanRecording": false,
+      "provenance": "controlled 0.15 gain, not a human whisper"
+    },
+    {
+      "id": "thank-very-quiet",
+      "target": "Thank you.",
+      "file": "thank-very-quiet.wav",
+      "sourceSha256": "ef07a41c7a21a8e6cdd5829fd9eb3ef3483b643fae71f2aa32724265edbf7472",
+      "gain": 0.02,
+      "firstReferenceSoundMs": 890,
+      "targetEndMs": 1840,
+      "humanRecording": false,
+      "provenance": "controlled 0.02 gain, not a human whisper"
+    },
+    {
+      "id": "phrase",
+      "target": "A pen, please.",
+      "file": "phrase.wav",
+      "sourceSha256": "2ae69914f5e1c40f33bba85102af4e2fa3d059b9de0da2e52a2936a0ddaecc7b",
+      "gain": 1,
+      "firstReferenceSoundMs": 920,
+      "targetEndMs": 3040,
+      "humanRecording": false,
+      "provenance": "cached Tencent Leo 403008 recording"
+    },
+    {
+      "id": "phrase-half-second-pause",
+      "target": "A pen, please.",
+      "file": "phrase-half-second-pause.wav",
+      "sourceSha256": "2ae69914f5e1c40f33bba85102af4e2fa3d059b9de0da2e52a2936a0ddaecc7b",
+      "gain": 1,
+      "firstReferenceSoundMs": 920,
+      "targetEndMs": 3180,
+      "pauseStartMs": 1720,
+      "pauseMilliseconds": 500,
+      "humanRecording": false,
+      "provenance": "controlled exact 500ms gap replacing the original aligned gap in cached Leo phrase"
+    },
+    {
+      "id": "light-noise",
+      "target": "pen",
+      "file": "light-noise.wav",
+      "humanRecording": false,
+      "provenance": "deterministic synthetic white noise, not measured room ambience"
+    },
+    {
+      "id": "noise-above-old-rms-threshold",
+      "target": "pen",
+      "file": "noise-above-old-rms-threshold.wav",
+      "humanRecording": false,
+      "provenance": "deterministic synthetic white noise, not measured room ambience"
+    }
+  ]
+}

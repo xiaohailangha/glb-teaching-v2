@@ -1,14 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {packageSceneWeb} from './package-scene-web.mjs';
+import {trialVadAssets} from './trial-vad-assets.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const build=path.resolve(root,'work/step-trial-web-20261201');
 const media=path.resolve(root,'work/step-trial-media-20261201');
 const revision=process.argv[2]||'step-trial-20261201-v1';
-if(!/^step-trial-20261201-v[123]$/.test(revision))throw Error('Unexpected trial revision');
+if(!/^step-trial-20261201-v[1-6]$/.test(revision))throw Error('Unexpected trial revision');
+const neuralUpgrade=/^step-trial-20261201-v[456]$/.test(revision);
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 if(!fs.readFileSync(path.join(build,'index.html'),'utf8').includes('<base href="/scene/step-trial/">'))throw Error('Unexpected build');
 
@@ -48,7 +51,8 @@ for(const name of ['assets/assets/guided','assets/assets/avatar/images','voice-r
  if(!target.startsWith(build+path.sep))throw Error('Unsafe generated path');
  fs.rmSync(target,{recursive:true,force:true});
 }
-for(const file of JSON.parse(fs.readFileSync(path.join(media,'asset-manifest.json'))).files){
+const trialFiles=JSON.parse(fs.readFileSync(path.join(media,'asset-manifest.json'))).files;
+for(const file of trialFiles){
  if(!/^(index\.json|lessons\/[a-z-]+\.json|media\/[a-f0-9]{64}\.mp3)$/.test(file.path))throw Error('Unexpected trial asset');
  const bytes=fs.readFileSync(path.join(media,file.path));
  if(bytes.length!==file.bytes||sha(bytes)!==file.sha256)throw Error('Media integrity failure');
@@ -60,10 +64,39 @@ for(const name of fs.readdirSync(build)){
   fs.unlinkSync(path.join(build,name));
  }
 }
+if(neuralUpgrade){
+ const resources=trialVadAssets();
+ if(!fs.readFileSync(path.join(build,'main.dart.js'),'utf8').includes(resources.key))throw Error('Build neural asset key differs from source; rebuild required');
+ const target=path.resolve(build,'trial-vad',resources.key);
+ if(!target.startsWith(path.resolve(build,'trial-vad')+path.sep))throw Error('Unsafe neural resource path');
+ fs.mkdirSync(target,{recursive:true});
+ for(const file of resources.files){
+  fs.copyFileSync(path.join(resources.directory,file.name),path.join(target,file.name));
+  if(/\.(onnx|mjs)$/.test(file.name)){
+   const filePath=path.join(target,file.name);
+   fs.writeFileSync(filePath+'.gz',gzipSync(fs.readFileSync(filePath),{level:6}));
+   const stat=fs.statSync(filePath);fs.utimesSync(filePath+'.gz',stat.atime,stat.mtime);
+  }
+  const flat=path.join(build,'trial-vad',file.name);
+  if(fs.existsSync(flat)){
+   if(sha(fs.readFileSync(flat))!==file.sha256)throw Error('Stale generated neural file');
+   fs.unlinkSync(flat);
+  }
+ }
+ fs.writeFileSync(path.join(build,'trial-runtime-assets.json'),JSON.stringify(resources, (key,value)=>key==='directory'?undefined:value,2)+'\n');
+}
 const release=packageSceneWeb(path.join(root,'scene-preview'),revision,build,'/scene/step-trial/');
 // This independent worker retires only its own registration and touches no
 // formal app cache. It is not a course or account-data migration.
 const worker="self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));\nself.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));\n";
 for(const name of ['flutter_service_worker.js','retire_service_worker.js'])fs.writeFileSync(path.join(build,name),worker);
 fs.writeFileSync(path.join(root,'work/step-trial-candidate.json'),JSON.stringify(release,null,2)+'\n');
-console.log(JSON.stringify({...release,legacyLessonsAndImagesBundled:false,trialMediaFiles:82},null,2));
+if(neuralUpgrade){
+ const resources=trialVadAssets();
+ for(const file of resources.files){
+  const bytes=fs.readFileSync(path.join(build,'trial-vad',resources.key,file.name));
+  if(bytes.length!==file.bytes||sha(bytes)!==file.sha256)throw Error('Neural VAD resource integrity failure: '+file.name);
+ }
+ if(!fs.existsSync(path.join(build,'trial-vad',resources.key,'neural-vad-worker.js')))throw Error('Missing isolated VAD worker');
+}
+console.log(JSON.stringify({...release,legacyLessonsAndImagesBundled:false,trialMediaFiles:trialFiles.length},null,2));

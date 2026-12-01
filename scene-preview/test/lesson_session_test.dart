@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:http/http.dart' as http;
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
@@ -23,11 +25,22 @@ class _Play {
 class _Player extends Fake implements StepPlayer {
   final plays = <_Play>[];
   final cached = <Map<String, dynamic>>[];
+  final failingIds = <String>{};
   int stopped = 0, preparations = 0;
+  int tones = 0;
   bool disposed = false;
   Completer<void>? preparationBarrier;
   @override
   bool prepared = false;
+  @override
+  bool hasClip(Map<String, dynamic> clip) => prepared;
+  @override
+  void Function(bool)? onPlaybackChanged;
+  @override
+  void feedbackTone({bool early = false}) {
+    tones++;
+  }
+
   @override
   double seconds = 0;
   @override
@@ -51,6 +64,8 @@ class _Player extends Fake implements StepPlayer {
   Future<bool> play(Map<String, dynamic> step, {double from = 0}) {
     final value = _Play(step['id'] as String, from, step);
     plays.add(value);
+    if (failingIds.contains(value.id))
+      value.completed.completeError(StateError('Isolated unavailable audio'));
     return value.completed.future;
   }
 
@@ -68,16 +83,31 @@ class _Player extends Fake implements StepPlayer {
       play.finish(false);
     }
   }
+
+  @override
+  Future<void> release() async => dispose();
 }
 
 class _Speaking extends Fake implements SpeakingSession {
-  _Speaking(this.answer, this.inputError);
-  final void Function(SpeakingResult) answer;
+  _Speaking(this._answer, this.inputError);
+  final void Function(SpeakingResult) _answer;
+  bool _paused = false, _wanted = false;
+  SpeakingResult? _heldResult;
+  void answer(SpeakingResult result) {
+    if (_paused) {
+      _heldResult = result;
+    } else {
+      _answer(result);
+    }
+  }
+
   final void Function(String) inputError;
   final began = <({String step, bool early})>[];
   int waits = 0, pauses = 0, cancellations = 0;
   int _generation = 0;
   final suspended = <int>[], resumed = <int>[], resumeAttempts = <int>[];
+  Completer<void>? resumeBarrier;
+  String? resumeFailure;
   bool disposed = false;
   @override
   final wordFeedback = ValueNotifier<List<Map<String, dynamic>>>(const []);
@@ -89,6 +119,12 @@ class _Speaking extends Fake implements SpeakingSession {
   final feedback = ValueNotifier<String>('');
   @override
   final active = ValueNotifier<bool>(false);
+  @override
+  final voiceDetected = ValueNotifier<bool>(false);
+  @override
+  void setTeacherPlaying(bool playing) {}
+  @override
+  Future<void> prepareCapture() async {}
   @override
   Future<void> begin(
     String lesson,
@@ -122,9 +158,14 @@ class _Speaking extends Fake implements SpeakingSession {
   }
 
   @override
-  void resumeAfterModel(int token) {
+  Future<void> resumeAfterModel(int token) async {
     resumeAttempts.add(token);
+    await resumeBarrier?.future;
     if (disposed || token != _generation) return;
+    if (resumeFailure != null) {
+      feedback.value = resumeFailure!;
+      throw StateError(resumeFailure!);
+    }
     resumed.add(token);
     active.value = true;
   }
@@ -132,9 +173,26 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   Future<void> pause() async {
     pauses++;
-    _generation++;
+    _paused = true;
+    _wanted = active.value;
     active.value = false;
   }
+
+  @override
+  Future<void> resume() async {
+    _paused = false;
+    active.value = _wanted;
+    final held = _heldResult;
+    _heldResult = null;
+    if (held != null) _answer(held);
+  }
+
+  @override
+  Future<void> releaseCapture() async {}
+  @override
+  Future<void> resumeCaptureAfterBackground() async {}
+  @override
+  Future<void> release() async => dispose();
 
   @override
   void dispose() {
@@ -145,6 +203,7 @@ class _Speaking extends Fake implements SpeakingSession {
     modelAnswer.dispose();
     feedback.dispose();
     active.dispose();
+    voiceDetected.dispose();
   }
 }
 
@@ -163,12 +222,19 @@ Map<String, dynamic> _practice(String id, [String mode = 'repeat']) => {
 };
 
 class _Rig {
-  _Rig(List<Map<String, dynamic>> steps) {
+  _Rig(
+    List<Map<String, dynamic>> steps, {
+    Map<String, dynamic> feedback = const {},
+    Map<String, dynamic> addresses = const {},
+    Map<String, dynamic> extraReplays = const {},
+    String nickname = '',
+    MockClient? client,
+  }) {
     api = AuthApi(
       origin: Uri.parse('https://example.test'),
-      client: MockClient(
-        (_) async => throw StateError('No network in this test'),
-      ),
+      client:
+          client ??
+          MockClient((_) async => throw StateError('No network in this test')),
     );
     session = LessonSession(
       avatar: avatar,
@@ -178,8 +244,11 @@ class _Rig {
         'id': 'trial-pen',
         'title': '向身边的人借一支笔',
         'steps': steps,
+        'feedback': feedback,
+        'addresses': addresses,
         'replyClips': {'ok': _audio('reply-ok')},
         'replays': {
+          ...extraReplays,
           'pen': {
             ..._audio('replay-pen'),
             'board': {'en': 'pen', 'zh': '笔'},
@@ -203,6 +272,7 @@ class _Rig {
           },
         ],
       },
+      nickname: nickname,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
           speaking = _Speaking(answer, inputError),
@@ -237,8 +307,674 @@ Future<void> _flush() async {
   }
 }
 
+_Rig _sayCorrectionRig({bool singleWord = false}) {
+  final step = _practice('say-turn');
+  step['practice']['target'] = singleWord ? 'Say.' : 'Say again?';
+  step['board'] = {
+    'en': singleWord ? 'Say.' : 'Say again?',
+    'zh': singleWord ? '说' : '再说一次？',
+  };
+  return _Rig(
+    [step, _audio('after-say')],
+    feedback: {
+      'wordFocus': [_audio('explicit-word-guide')],
+      'wordCorrection': [_audio('generic-follow-guide')],
+    },
+    extraReplays: {
+      'say': {
+        ..._audio('isolated-say'),
+        'focusTimeline': [
+          [.14, 'say', 0],
+          [.55, '', null],
+        ],
+      },
+      'say again?': {
+        ..._audio('whole-say-again'),
+        'focusTimeline': [
+          [.18, 'Say', 0],
+          [.62, 'again', 0],
+          [1.22, '', null],
+        ],
+      },
+    },
+  );
+}
+
+void _markSayWrong(_Rig rig) => rig.speaking.answer(
+  const SpeakingResult(
+    passed: false,
+    confirmed: true,
+    words: [
+      {'word': 'say', 'status': 'wrong', 'position': 0},
+    ],
+  ),
+);
+
 void main() {
+  test('demo end commits one practice boundary when verdict arrives on the same board notification', () async {
+    final rig = _Rig([_audio('demo'), _practice('turn'), _audio('after')]);
+    addTearDown(rig.dispose);
+    unawaited(rig.session.start());
+    await _flush();
+    var injected = false;
+    rig.session.boardState.board.addListener(() {
+      if (injected || rig.session.stepIndex != 1) return;
+      injected = true;
+      expect(rig.session.phase, LessonPhase.waiting);
+      rig.speaking.answer(
+        const SpeakingResult(
+          passed: true,
+          confirmed: true,
+          lessonId: 'trial-pen',
+          stepId: 'turn',
+          attemptId: 'same-beat',
+          replyKey: 'ok',
+        ),
+      );
+    });
+    rig.player.plays.first.finish();
+    await _flush();
+    expect(injected, isTrue);
+    expect(rig.session.stepIndex, 1);
+    expect(rig.session.passed, {'turn'});
+    expect(rig.session.phase, LessonPhase.feedback);
+    expect(rig.player.plays.last.id, 'reply-ok');
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: true,
+        confirmed: true,
+        lessonId: 'trial-pen',
+        stepId: 'turn',
+        attemptId: 'same-beat',
+        replyKey: 'ok',
+      ),
+    );
+    await _flush();
+    expect(rig.player.plays.where((x) => x.id == 'reply-ok'), hasLength(1));
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.stepIndex, 2);
+  });
+
+  for (var stage = 0; stage < 3; stage++) {
+    test(
+      'correction substage $stage resumes its exact clip after every pause reason releases',
+      () async {
+        final rig = _sayCorrectionRig();
+        addTearDown(rig.dispose);
+        await rig.session.start();
+        rig.speaking.answer(
+          const SpeakingResult(
+            passed: false,
+            confirmed: true,
+            words: [
+              {'word': 'say', 'position': 0, 'status': 'wrong'},
+            ],
+          ),
+        );
+        await _flush();
+        for (var i = 0; i < stage; i++) {
+          rig.player.plays.last.finish();
+          await _flush();
+        }
+        final interrupted = rig.player.plays.last;
+        final count = rig.player.plays.length;
+        rig.player.seconds = .18;
+        rig.session.pauseForOverlay(reason: 'settings');
+        rig.session.pauseForOverlay(reason: 'portrait');
+        rig.session.resumeFromOverlay(reason: 'settings');
+        await _flush();
+        expect(rig.player.plays.length, count);
+        expect(rig.session.phase, LessonPhase.paused);
+        rig.session.resumeFromOverlay(reason: 'portrait');
+        await _flush();
+        final resumed = rig.player.plays.last;
+        expect(resumed.id, interrupted.id);
+        expect(resumed.from, .18);
+        interrupted.finish();
+        await _flush();
+        expect(rig.player.plays.length, count + 1);
+        resumed.finish();
+        await _flush();
+        for (var i = stage + 1; i < 3; i++) {
+          rig.player.plays.last.finish();
+          await _flush();
+        }
+        expect(rig.session.phase, LessonPhase.waiting);
+        expect(rig.speaking.resumeAttempts, hasLength(1));
+        expect(rig.speaking.began, hasLength(1));
+      },
+    );
+  }
+
+  test('a verdict under settings is kept and feedback resumes without reopening a passed question', () async {
+    final rig = _Rig(
+      [_practice('turn'), _audio('after')],
+      feedback: {
+        'correct': [_audio('good')],
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.session.pauseForOverlay(reason: 'settings');
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: true,
+        confirmed: true,
+        lessonId: 'trial-pen',
+        stepId: 'turn',
+        attemptId: 'held-verdict',
+      ),
+    );
+    await _flush();
+    expect(rig.session.passed, isEmpty);
+    rig.session.resumeFromOverlay(reason: 'settings');
+    await _flush();
+    expect(rig.session.passed, {'turn'});
+    expect(rig.player.plays.last.id, 'good');
+    rig.player.seconds = .12;
+    rig.session.pauseForOverlay(reason: 'preview');
+    rig.session.resumeFromOverlay(reason: 'preview');
+    await _flush();
+    expect(rig.player.plays.last.id, 'good');
+    expect(rig.player.plays.last.from, .12);
+    expect(rig.speaking.began, hasLength(1));
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.stepIndex, 1);
+    expect(rig.player.plays.last.id, 'after');
+  });
+
+  test('missing isolated word keeps the full target and missing full target fails visibly', () async {
+    final turn = _practice('turn');
+    turn['practice']['target'] = 'Thank you.';
+    final rig = _Rig(
+      [turn],
+      extraReplays: {'Thank you.': _audio('complete-thanks')},
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: false,
+        confirmed: true,
+        words: [
+          {'word': 'thank', 'position': 0, 'status': 'wrong'},
+        ],
+      ),
+    );
+    await _flush();
+    expect(rig.player.plays.single.id, 'complete-thanks');
+    rig.player.plays.single.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    final broken = _Rig([turn]);
+    addTearDown(broken.dispose);
+    await broken.session.start();
+    broken.speaking.answer(
+      const SpeakingResult(
+        passed: false,
+        confirmed: true,
+        words: [
+          {'word': 'thank', 'position': 0, 'status': 'wrong'},
+        ],
+      ),
+    );
+    await _flush();
+    expect(broken.session.phase, LessonPhase.failed);
+    expect(broken.session.failure, contains('完整示范'));
+    expect(broken.speaking.resumeAttempts, isEmpty);
+  });
+  test('unconfirmed retry preserves first-correct credit and does not add a review error', () async {
+    Map? submitted;
+    final rig = _Rig([_practice('turn')], feedback: {
+      'unclear': [_audio('uncertain')], 'correct': [_audio('good')],
+    }, client: MockClient((request) async {
+      submitted = jsonDecode(request.body) as Map;
+      return http.Response('{}', 200);
+    }));
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(const SpeakingResult(passed: false, confirmed: false,
+      transcript: 'A pen, please.', hint: '这次暂时没确认，再说一次。'));
+    await _flush();
+    rig.player.plays.last.finish();
+    await _flush();
+    rig.speaking.answer(const SpeakingResult(passed: true, confirmed: true,
+      transcript: 'A pen, please.'));
+    await _flush();
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.complete);
+    expect(submitted?['summary']['firstPass'], ['A pen, please.']);
+    expect(submitted?['summary']['retryWords'], isEmpty);
+  });
+  test('failed optional single-word clip falls back to the explicit complete demonstration', () async {
+    final turn = _practice('turn');
+    turn['practice']['target'] = 'Pen.';
+    turn['practice']['demoClipId'] = 'complete-pen';
+    final rig = _Rig([turn, {
+      ..._audio('complete-pen'),
+      'audio': {'sha256': 'complete-pen-audio'},
+    }]);
+    addTearDown(rig.dispose);
+    rig.player.failingIds.add('replay-pen');
+    await rig.session.start();
+    rig.speaking.answer(const SpeakingResult(passed: false, confirmed: true,
+      words: [{'word': 'pen', 'position': 0, 'status': 'wrong'}]));
+    await _flush();
+    expect(rig.player.plays.map((clip) => clip.id), ['replay-pen', 'complete-pen']);
+    expect(rig.speaking.resumed, isEmpty);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.speaking.resumed, hasLength(1));
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('red say plays explicit word guide, complete word, then the complete Say again expression before restoring capture', () async {
+    final rig = _sayCorrectionRig();
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    final board = Map<String, dynamic>.from(rig.session.boardState.board.value);
+    _markSayWrong(rig);
+    await _flush();
+    expect(rig.player.plays.single.id, 'explicit-word-guide');
+    expect(rig.speaking.active.value, isFalse);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'isolated-say');
+    expect(rig.player.plays.last.step['board'], board);
+    expect(rig.speaking.resumed, isEmpty);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'whole-say-again');
+    expect(rig.player.plays.last.step['board'], board);
+    expect(rig.player.plays.last.step['focusTimeline'][1], [.62, 'again', 0]);
+    expect(rig.session.phase, LessonPhase.feedback);
+    expect(rig.speaking.resumed, isEmpty);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.map((play) => play.id), [
+      'explicit-word-guide',
+      'isolated-say',
+      'whole-say-again',
+    ]);
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.speaking.resumed, rig.speaking.suspended);
+    expect(rig.speaking.began.length, 1);
+    expect(rig.session.passed, isEmpty);
+  });
+
+  test(
+    'single-word Say does not replay the word twice after its guide',
+    () async {
+      final rig = _sayCorrectionRig(singleWord: true);
+      addTearDown(rig.dispose);
+      await rig.session.start();
+      _markSayWrong(rig);
+      await _flush();
+      rig.player.plays.last.finish();
+      await _flush();
+      rig.player.plays.last.finish();
+      await _flush();
+      expect(rig.player.plays.map((play) => play.id), [
+        'explicit-word-guide',
+        'isolated-say',
+      ]);
+      expect(rig.session.phase, LessonPhase.waiting);
+      expect(rig.speaking.resumed.length, 1);
+    },
+  );
+
+  test('a complete correction keeps its feedback state until microphone and socket recovery is ready', () async {
+    final rig = _sayCorrectionRig();
+    addTearDown(rig.dispose);
+    rig.speaking.resumeBarrier = Completer<void>();
+    await rig.session.start();
+    _markSayWrong(rig);
+    await _flush();
+    for (var i = 0; i < 3; i++) {
+      rig.player.plays.last.finish();
+      await _flush();
+    }
+    expect(rig.session.phase, LessonPhase.feedback);
+    expect(rig.speaking.active.value, isFalse);
+    expect(rig.speaking.resumed, isEmpty);
+    rig.speaking.resumeBarrier!.complete();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.speaking.active.value, isTrue);
+  });
+
+  test('exhausted recovery after correction is visible as a network failure instead of a dead answer window', () async {
+    final rig = _sayCorrectionRig();
+    addTearDown(rig.dispose);
+    rig.speaking.resumeFailure = '实时连接暂时未能恢复，请重试';
+    await rig.session.start();
+    _markSayWrong(rig);
+    await _flush();
+    for (var i = 0; i < 3; i++) {
+      rig.player.plays.last.finish();
+      await _flush();
+    }
+    expect(rig.session.phase, LessonPhase.failed);
+    expect(rig.session.failure, '实时连接暂时未能恢复，请重试');
+    expect(rig.speaking.active.value, isFalse);
+    expect(rig.session.failure, isNot(contains('允许麦克风')));
+  });
+
+  test('navigation while correction capture is reconnecting cannot restore the old answer state', () async {
+    final rig = _sayCorrectionRig();
+    addTearDown(rig.dispose);
+    rig.speaking.resumeBarrier = Completer<void>();
+    await rig.session.start();
+    _markSayWrong(rig);
+    await _flush();
+    for (var i = 0; i < 3; i++) {
+      rig.player.plays.last.finish();
+      await _flush();
+    }
+    rig.session.navigateCourse(1);
+    await _flush();
+    rig.speaking.resumeBarrier!.complete();
+    await _flush();
+    expect(rig.session.stepIndex, 1);
+    expect(rig.session.phase, LessonPhase.playing);
+    expect(rig.speaking.resumed, isEmpty);
+  });
+
+  for (final stage in ['guide', 'word', 'sentence'].indexed) {
+    test(
+      'navigation during Say ${stage.$2} stops the remaining correction chain and never resumes old capture',
+      () async {
+        final rig = _sayCorrectionRig();
+        addTearDown(rig.dispose);
+        await rig.session.start();
+        _markSayWrong(rig);
+        await _flush();
+        for (var completed = 0; completed < stage.$1; completed++) {
+          rig.player.plays.last.finish();
+          await _flush();
+        }
+        final pending = rig.player.plays.last;
+        rig.session.navigateCourse(1);
+        await _flush();
+        expect(rig.player.plays.last.id, 'after-say');
+        final count = rig.player.plays.length;
+        pending.finish();
+        await _flush();
+        expect(rig.player.plays.length, count);
+        expect(rig.session.stepIndex, 1);
+        expect(rig.session.phase, LessonPhase.playing);
+        expect(rig.speaking.resumeAttempts, isEmpty);
+      },
+    );
+  }
+
+  test('a standalone wrong word speaks its cached guide then the cached word before capture resumes', () async {
+    final turn = _practice('turn');
+    turn['practice']['target'] = 'Pen.';
+    final rig = _Rig(
+      [turn],
+      feedback: {
+        'wordCorrection': [_audio('guide')],
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: false,
+        confirmed: true,
+        words: [
+          {'word': 'pen', 'status': 'wrong', 'position': 0},
+        ],
+      ),
+    );
+    await _flush();
+    expect(rig.player.plays.single.id, 'guide');
+    expect(rig.speaking.active.value, isFalse);
+    rig.player.plays.single.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'replay-pen');
+    expect(rig.speaking.resumed, isEmpty);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.speaking.resumed.length, 1);
+    expect(rig.speaking.began.length, 1);
+    expect(rig.session.passed, isEmpty);
+  });
+
+  test('a newly packaged thank word is followed by its complete expression while the sentence remains on the board', () async {
+    final target = _practice('thanks');
+    target['practice']['target'] = 'Thank you.';
+    target['board'] = {'en': 'Thank you.', 'zh': '谢谢。'};
+    final rig = _Rig(
+      [target],
+      feedback: {
+        'wordCorrection': [_audio('guide')],
+      },
+      extraReplays: {
+        'thank': {
+          ..._audio('isolated-thank'),
+          'focusTimeline': [
+            [.05, 'thank', 0],
+            [.4, '', null],
+          ],
+        },
+        'thank you.': _audio('whole-thank-you'),
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: false,
+        confirmed: true,
+        words: [
+          {'word': 'thank', 'status': 'wrong', 'position': 0},
+        ],
+      ),
+    );
+    await _flush();
+    rig.player.plays.last.finish();
+    await _flush();
+    final word = rig.player.plays.last;
+    expect(word.id, 'isolated-thank');
+    expect(word.step['board']['en'], 'Thank you.');
+    expect(word.step['focusTimeline'][0], [.05, 'thank', 0]);
+    word.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'whole-thank-you');
+    expect(rig.player.plays.last.step['board']['en'], 'Thank you.');
+    expect(rig.speaking.resumed, isEmpty);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+  });
+
+  test('unclear speech rotates cached voices and always restores this same answer window', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      feedback: {
+        'unclear': [for (var i = 0; i < 6; i++) _audio('unclear-$i')],
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    for (var i = 0; i < 12; i++) {
+      rig.speaking.answer(const SpeakingResult(passed: false));
+      await _flush();
+      expect(rig.session.phase, LessonPhase.feedback);
+      rig.player.plays.last.finish();
+      await _flush();
+      expect(rig.session.phase, LessonPhase.waiting);
+    }
+    final ids = rig.player.plays.map((play) => play.id).toList();
+    expect(ids.take(6).toSet().length, 6);
+    for (var i = 1; i < ids.length; i++) expect(ids[i], isNot(ids[i - 1]));
+    expect(rig.speaking.began.length, 1);
+    expect(rig.session.stepIndex, 0);
+  });
+
+  test('a clear complete target with uncertain grading uses a neutral voice instead of blaming microphone or missing words', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      feedback: {
+        'uncertain': [_audio('neutral-wait')],
+        'unclear': [_audio('move-closer')],
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(
+      const SpeakingResult(passed: false, transcript: 'Um, a pen, please.'),
+    );
+    await _flush();
+    expect(rig.player.plays.single.id, 'neutral-wait');
+    rig.player.plays.single.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.session.passed, isEmpty);
+    expect(rig.session.deferred, isEmpty);
+  });
+
+  test('an open retry plays the task authored hint instead of a generic silent failure', () async {
+    final practice = _practice('turn', 'open');
+    practice['practice']['feedbackKey'] = 'pen';
+    final rig = _Rig(
+      [practice],
+      feedback: {
+        'openHints': {'pen': _audio('borrow-hint')},
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: false,
+        confirmed: true,
+        transcript: 'Good morning.',
+      ),
+    );
+    await _flush();
+    expect(rig.player.plays.single.id, 'borrow-hint');
+    rig.player.plays.single.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.session.passed, isEmpty);
+  });
+
+  test('summary enters immediately and review uses actual utterances without blocking vocabulary navigation', () async {
+    final pending = Completer<http.Response>(),
+        requests = <Map<String, dynamic>>[];
+    final rig = _Rig(
+      [_practice('turn', 'open')],
+      feedback: {
+        'correct': [_audio('good')],
+      },
+      client: MockClient((request) {
+        requests.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return pending.future;
+      }),
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: true,
+        confirmed: true,
+        transcript: 'Can I have a pen, please?',
+      ),
+    );
+    await _flush();
+    expect(rig.player.plays.single.id, 'good');
+    rig.player.plays.single.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.complete);
+    expect(rig.session.lessonReview.value, isEmpty);
+    final summary = requests.single['summary'] as Map;
+    expect(summary['firstPass'], ['A pen, please.']);
+    expect(summary['openAnswers'], [
+      {'stepId': 'turn', 'text': 'Can I have a pen, please?', 'passed': true},
+    ]);
+    expect(summary['earlyAnswers'], 0);
+    rig.session.navigateCourse(1);
+    const review =
+        '这次你第一次就说对了 A pen, please.，借笔时也敢主动开口了。回头再顺一遍这句话，下次需要笔时就用它试试。';
+    final reviewReady = Completer<void>();
+    rig.session.lessonReview.addListener(() {
+      if (rig.session.lessonReview.value.isNotEmpty &&
+          !reviewReady.isCompleted) {
+        reviewReady.complete();
+      }
+    });
+    pending.complete(
+      http.Response.bytes(
+        utf8.encode(jsonEncode({'review': review})),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      ),
+    );
+    await reviewReady.future.timeout(const Duration(seconds: 1));
+    expect(rig.session.lessonReview.value, review);
+    expect(rig.session.reviewPage, 1);
+  });
+
+  for (final completesBeforeDeadline in [true, false]) {
+    testWidgets(
+      completesBeforeDeadline
+          ? 'review accepts a response at 4499ms without delaying summary'
+          : 'review quietly ignores a response after the exact 4500ms deadline',
+      (tester) async {
+        final pending = Completer<http.Response>();
+        final rig = _Rig(
+          [_practice('turn', 'open')],
+          feedback: {
+            'correct': [_audio('good')],
+          },
+          client: MockClient((_) => pending.future),
+        );
+        addTearDown(rig.dispose);
+        await rig.session.start();
+        rig.speaking.answer(
+          const SpeakingResult(
+            passed: true,
+            confirmed: true,
+            transcript: 'A pen, please.',
+          ),
+        );
+        await tester.pump();
+        rig.player.plays.single.finish();
+        await tester.pump();
+        expect(rig.session.phase, LessonPhase.complete);
+        expect(rig.session.lessonReview.value, isEmpty);
+        await tester.pump(const Duration(milliseconds: 4499));
+        expect(rig.session.lessonReview.value, isEmpty);
+        if (!completesBeforeDeadline) {
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+        const review =
+            '这次你第一次就说对了 A pen, please.，借笔时也敢主动开口了。回头再顺一遍这句话，下次需要笔时就用它试试。';
+        pending.complete(
+          http.Response.bytes(
+            utf8.encode(jsonEncode({'review': review})),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(
+          rig.session.lessonReview.value,
+          completesBeforeDeadline ? review : isEmpty,
+        );
+        expect(rig.session.phase, LessonPhase.complete);
+      },
+    );
+  }
 
   test(
     'late audio completion cannot advance past a newer navigation',
@@ -282,28 +1018,36 @@ void main() {
     expect(rig.session.phase, LessonPhase.playing);
   });
 
-  test('early successful answer waits for the complete demonstration before reply and advance', () async {
-    final rig = _Rig([_audio('demo'), _practice('turn'), _audio('next-demo')]);
-    addTearDown(rig.dispose);
-    unawaited(rig.session.start());
-    await _flush();
-    expect(rig.speaking.began.single, (step: 'turn', early: true));
-    rig.speaking.answer(
-      const SpeakingResult(passed: true, confirmed: true, replyKey: 'ok'),
-    );
-    expect(rig.session.passed, isEmpty);
-    expect(rig.session.stepIndex, 0);
-    expect(rig.player.plays.length, 1);
-    rig.player.plays.first.finish();
-    await _flush();
-    expect(rig.session.passed, {'turn'});
-    expect(rig.session.phase, LessonPhase.feedback);
-    expect(rig.player.plays.last.id, 'reply-ok');
-    rig.player.plays.last.finish();
-    await _flush();
-    expect(rig.session.stepIndex, 2);
-    expect(rig.player.plays.last.id, 'next-demo');
-  });
+  test(
+    'verified early answer retires the demonstration and replies immediately',
+    () async {
+      final rig = _Rig([
+        _audio('demo'),
+        _practice('turn'),
+        _audio('next-demo'),
+      ]);
+      addTearDown(rig.dispose);
+      unawaited(rig.session.start());
+      await _flush();
+      expect(rig.speaking.began.single, (step: 'turn', early: true));
+      rig.speaking.answer(
+        const SpeakingResult(passed: true, confirmed: true, replyKey: 'ok'),
+      );
+      await _flush();
+      expect(rig.session.passed, {'turn'});
+      expect(rig.session.stepIndex, 1);
+      expect(rig.session.phase, LessonPhase.feedback);
+      expect(rig.player.plays.last.id, 'reply-ok');
+      rig.player.plays.first.finish();
+      await _flush();
+      expect(rig.session.phase, LessonPhase.feedback);
+      expect(rig.session.stepIndex, 1);
+      rig.player.plays.last.finish();
+      await _flush();
+      expect(rig.session.stepIndex, 2);
+      expect(rig.player.plays.last.id, 'next-demo');
+    },
+  );
 
   test(
     'early incorrect answer does not pass, defer or skip the answer turn',
@@ -418,8 +1162,10 @@ void main() {
     expect(rig.session.reviewPage, 0);
   });
 
-  test('confirmed word error replays only the cached word and resumes the same practice', () async {
-    final rig = _Rig([_practice('turn'), _audio('next')]);
+  test('confirmed single-word error replays the cached word once and resumes the same practice', () async {
+    final turn = _practice('turn');
+    turn['practice']['target'] = 'Pen.';
+    final rig = _Rig([turn, _audio('next')]);
     addTearDown(rig.dispose);
     await rig.session.start();
     final begins = rig.speaking.began.length;
@@ -432,7 +1178,7 @@ void main() {
         confirmed: true,
         hint: '先听一遍，再试一次。',
         words: [
-          {'word': 'pen', 'status': 'wrong', 'position': 1},
+          {'word': 'pen', 'status': 'wrong', 'position': 0},
         ],
       ),
     );
@@ -462,7 +1208,9 @@ void main() {
   test(
     'navigation during cached correction makes its late completion inert',
     () async {
-      final rig = _Rig([_practice('turn'), _audio('next')]);
+      final turn = _practice('turn');
+      turn['practice']['target'] = 'Pen.';
+      final rig = _Rig([turn, _audio('next')]);
       addTearDown(rig.dispose);
       await rig.session.start();
       rig.speaking.answer(
@@ -494,7 +1242,9 @@ void main() {
   test(
     'closing the lesson during cached correction cannot restore old capture',
     () async {
-      final rig = _Rig([_practice('turn')]);
+      final turn = _practice('turn');
+      turn['practice']['target'] = 'Pen.';
+      final rig = _Rig([turn]);
       addTearDown(rig.dispose);
       await rig.session.start();
       rig.speaking.answer(

@@ -1,0 +1,37 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:snow_speaks/features/lesson/application/trial_feedback_deck.dart';
+
+void main() {
+  for (final category in ['correct', 'early']) {
+    test(
+      'uses all eleven $category voices per bag without adjacent repeats at refill',
+      () {
+        final deck = TrialFeedbackDeck({
+          category: [
+            for (var i = 0; i < 11; i++) {'id': 'voice-$i'},
+          ],
+        }, random: Random(8));
+        final values = [
+          for (var i = 0; i < 44; i++) deck.next(category)!['id'],
+        ];
+        for (var start = 0; start < values.length; start += 11) {
+          expect(values.sublist(start, start + 11).toSet().length, 11);
+        }
+        for (var i = 1; i < values.length; i++)
+          expect(values[i], isNot(values[i - 1]));
+      },
+    );
+  }
+  test('open correction selects the authored task hint and missing pools are absent', () {
+    final deck = TrialFeedbackDeck({
+      'openHints': {
+        'thanks': {'id': 'say-thanks'},
+      },
+    });
+    expect(deck.openHint('thanks')?['id'], 'say-thanks');
+    expect(deck.openHint('unknown'), isNull);
+    expect(deck.next('early'), isNull);
+  });
+}

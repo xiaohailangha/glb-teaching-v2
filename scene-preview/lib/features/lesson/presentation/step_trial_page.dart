@@ -10,6 +10,8 @@ import '../../settings/application/app_settings.dart';
 import '../../settings/presentation/settings_panel.dart';
 import '../application/lesson_controller.dart';
 import '../application/lesson_session.dart';
+import '../application/leo_classroom_address.dart';
+import '../application/trial_address_cache.dart';
 import 'guided_classroom_panel.dart' show GuidedModelAnswerText;
 import 'ipa_text.dart';
 import 'landscape_classroom.dart';
@@ -55,8 +57,12 @@ class _StepTrialPageState extends State<StepTrialPage>
       );
   List<Map<String, dynamic>> _catalog = [];
   final _lessons = <String, Map<String, dynamic>>{};
+  final _addressPacks = <String, Map<String, dynamic>>{};
+  late TrialAddressCache _addressCache = TrialAddressCache(widget.auth);
+  final _addressRequests = <String>{};
+  var _leoAddress = LeoClassroomAddress(trialMode: true);
   LessonSession? _session;
-  bool _loading = true, _overlay = false;
+  bool _loading = true, _overlay = false, _coursePicking = false;
   String _loadError = '';
   String? _renderSettings;
 
@@ -112,6 +118,9 @@ class _StepTrialPageState extends State<StepTrialPage>
         _catalog = entries;
         _lessons.addAll(loaded);
       });
+      for (final entry in entries) {
+        unawaited(_prefetchAddress(entry['id'] as String));
+      }
     } catch (_) {
       if (mounted) setState(() => _loadError = '课程暂时未能加载，请重试。');
     } finally {
@@ -119,101 +128,196 @@ class _StepTrialPageState extends State<StepTrialPage>
     }
   }
 
+  Future<void> _prefetchAddress(String id) async {
+    if (!mounted || (widget.account?.nickname.trim().isEmpty ?? true)) return;
+    bool mayLoad() => mounted && (_session == null || _coursePicking);
+    if (_addressPacks.containsKey(id)) {
+      try {
+        await _addressCache.prefetch(id, mayLoad: mayLoad);
+      } catch (_) {}
+      return;
+    }
+    if (!_addressRequests.add(id)) return;
+    final nickname = widget.account!.nickname;
+    final accountId = widget.account!.id;
+    try {
+      final response = await widget.auth.client
+          .post(
+            widget.auth.origin.resolve('/api/auth/guided/address-prefetch'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'lessonId': id}),
+          )
+          .timeout(const Duration(seconds: 25));
+      if (!mounted ||
+          widget.account?.nickname != nickname ||
+          widget.account?.id != accountId ||
+          response.statusCode != 200)
+        return;
+      final pack = jsonDecode(response.body) as Map;
+      if (pack['schema'] == 'snow-speaks.step-address/1' &&
+          pack['lessonId'] == id &&
+          pack['clips'] is Map) {
+        // A ready pack is snapshotted only by the next selected course. It is
+        // never spliced into a live classroom or fetched by a feedback trigger.
+        final metadata = Map<String, dynamic>.from(pack);
+        _addressPacks[id] = metadata;
+        _addressCache.remember(id, metadata);
+        await _addressCache.prefetch(id, mayLoad: mayLoad);
+      }
+    } catch (_) {
+      /* Ordinary cached feedback is always available. */
+    } finally {
+      _addressRequests.remove(id);
+      if (mounted &&
+          (widget.account?.nickname != nickname ||
+              widget.account?.id != accountId)) {
+        unawaited(_prefetchAddress(id));
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant StepTrialPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.account?.id != widget.account?.id) {
+      _session?.dispose();
+      _session = null;
+      _leoAddress = LeoClassroomAddress(trialMode: true);
+    }
+    if (oldWidget.account?.nickname != widget.account?.nickname ||
+        oldWidget.account?.id != widget.account?.id) {
+      _addressPacks.clear();
+      _addressCache.dispose();
+      _addressCache = TrialAddressCache(widget.auth);
+      for (final entry in _catalog) {
+        unawaited(_prefetchAddress(entry['id'] as String));
+      }
+    }
+  }
+
   void _select(Map<String, dynamic> lesson) {
+    final id = lesson['id'] as String;
+    _coursePicking = false;
+    final address = _addressCache.ready(id);
     final old = _session;
     final next = LessonSession(
       avatar: _avatar,
       api: widget.auth,
       root: _root,
-      lesson: lesson,
+      lesson: {
+        ...lesson,
+        if (address != null) ...{
+          'addresses': address['clips'],
+          'addressBytes': address['bytes'],
+        },
+      },
+      nickname: widget.account?.nickname ?? '',
+      leoAddress: _leoAddress,
     );
     setState(() => _session = next);
     old?.dispose();
     // start() unlocks audio synchronously inside this course selection gesture.
-    unawaited(next.start().catchError((Object _) {}));
+    unawaited(
+      next.start(afterRelease: old?.released).catchError((Object _) {}),
+    );
   }
 
-  Future<void> _withOverlay(Future<void> Function() show) async {
+  Future<void> _withOverlay(
+    Future<void> Function() show, {
+    required String reason,
+  }) async {
     if (_overlay) return;
     final current = _session;
     _overlay = true;
-    current?.pauseForOverlay();
+    current?.pauseForOverlay(reason: reason);
     try {
       await show();
     } finally {
       _overlay = false;
-      if (mounted && identical(current, _session)) _resume();
+      if (mounted && identical(current, _session)) {
+        current?.resumeFromOverlay(reason: reason);
+      }
     }
   }
 
   Future<void> _courses() => _withOverlay(() async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: const Color(0xFF484A49),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 540),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        '课程',
-                        style: TextStyle(color: Colors.white, fontSize: 22),
+    _coursePicking = true;
+    for (final entry in _catalog) {
+      unawaited(_prefetchAddress(entry['id'] as String));
+    }
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          backgroundColor: const Color(0xFF484A49),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '课程',
+                          style: TextStyle(color: Colors.white, fontSize: 22),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '关闭',
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(Icons.close, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (_catalog.isEmpty)
+                    Text(
+                      _loading ? '课程正在准备…' : _loadError,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          for (final entry in _catalog)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              enabled: _lessons.containsKey(entry['id']),
+                              selected: _session?.courseId == entry['id'],
+                              selectedColor: accent,
+                              textColor: Colors.white,
+                              title: Text(entry['title'] as String),
+                              trailing: _session?.courseId == entry['id']
+                                  ? const Icon(Icons.check, color: accent)
+                                  : null,
+                              onTap: () {
+                                final lesson = _lessons[entry['id']];
+                                if (lesson == null) return;
+                                Navigator.pop(dialogContext);
+                                _select(lesson);
+                              },
+                            ),
+                        ],
                       ),
                     ),
-                    IconButton(
-                      tooltip: '关闭',
-                      onPressed: () => Navigator.pop(dialogContext),
-                      icon: const Icon(Icons.close, color: Colors.white70),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_catalog.isEmpty)
-                  Text(
-                    _loading ? '课程正在准备…' : _loadError,
-                    style: const TextStyle(color: Colors.white70),
                   ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        for (final entry in _catalog)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            enabled: _lessons.containsKey(entry['id']),
-                            selected: _session?.courseId == entry['id'],
-                            selectedColor: accent,
-                            textColor: Colors.white,
-                            title: Text(entry['title'] as String),
-                            trailing: _session?.courseId == entry['id']
-                                ? const Icon(Icons.check, color: accent)
-                                : null,
-                            onTap: () {
-                              final lesson = _lessons[entry['id']];
-                              if (lesson == null) return;
-                              Navigator.pop(dialogContext);
-                              _select(lesson);
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-  });
+      );
+    } finally {
+      _coursePicking = false;
+    }
+  }, reason: 'courses');
 
   Future<void> _showSettings() => _withOverlay(() async {
     await showLearningSettings(
@@ -233,7 +337,7 @@ class _StepTrialPageState extends State<StepTrialPage>
         'trend': <Map<String, dynamic>>[],
       },
     );
-  });
+  }, reason: 'settings');
 
   void _applySettings() {
     final signature = '${_settings.preset}/${_settings.adaptive}';
@@ -244,10 +348,11 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   void _resume() {
     if (mounted &&
-        !_overlay &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-        MediaQuery.sizeOf(context).aspectRatio >= 1) {
-      _session?.resumeFromOverlay();
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      _session?.resumeFromOverlay(reason: 'background');
+      if (MediaQuery.sizeOf(context).aspectRatio >= 1) {
+        _session?.resumeFromOverlay(reason: 'portrait');
+      }
     }
   }
 
@@ -256,7 +361,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     if (state == AppLifecycleState.resumed) {
       _resume();
     } else {
-      _session?.pauseForOverlay();
+      _session?.pauseForOverlay(reason: 'background', releaseCapture: true);
     }
   }
 
@@ -337,7 +442,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     );
     if (_session == null) return content;
     return LandscapeClassroom(
-      onPortrait: () => _session?.pauseForOverlay(),
+      onPortrait: () => _session?.pauseForOverlay(reason: 'portrait'),
       onLandscape: _resume,
       child: content,
     );
@@ -347,6 +452,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _session?.dispose();
+    _addressCache.dispose();
     _settings.removeListener(_applySettings);
     _settings.dispose();
     if (widget.sharedController == null) _avatar.dispose();
@@ -384,7 +490,13 @@ class StepTrialPanel extends StatelessWidget {
             Positioned.fromRect(
               rect: lane,
               child: session.phase == LessonPhase.complete
-                  ? TeachingEnginePanel(controller: session)
+                  ? TeachingEnginePanel(
+                      controller: session,
+                      summaryReview: _LessonReview(
+                        session: session,
+                        compact: compact,
+                      ),
+                    )
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -586,4 +698,38 @@ class StepTrialPanel extends StatelessWidget {
     final practice = session.currentStep['practice'] as Map?;
     return (practice?['modelAnswers'] as List?)?.firstOrNull as String? ?? '';
   }
+}
+
+class _LessonReview extends StatelessWidget {
+  const _LessonReview({required this.session, required this.compact});
+  final LessonSession session;
+  final bool compact;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: session.lessonReview,
+    builder: (context, review, _) {
+      if (review.isEmpty) return const SizedBox.shrink();
+      return TweenAnimationBuilder<double>(
+        key: ValueKey(review),
+        tween: Tween(begin: 0, end: 1),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 280),
+        builder: (context, opacity, child) =>
+            Opacity(opacity: opacity, child: child),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 6),
+          child: Text(
+            review,
+            style: TextStyle(
+              fontFamily: 'NotoSansSC',
+              fontSize: compact ? 13 : 16,
+              height: 1.4,
+              color: const Color(0xFFBDE5DD),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

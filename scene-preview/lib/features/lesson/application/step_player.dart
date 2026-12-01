@@ -4,7 +4,6 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:just_audio/just_audio.dart' show ProcessingState;
 import 'package:http/http.dart' as http;
 
 import '../../auth/auth_api.dart';
@@ -26,12 +25,9 @@ class StepPlayer {
     http.Client? mediaClient,
   }) : _audio = audio ?? StepAudioPlayer(),
        _mediaClient = mediaClient ?? http.Client() {
-    _ended = _audio.processingStateStream.listen((state) {
-      if (state == ProcessingState.completed &&
-          _completion?.isCompleted == false) {
-        _completion!.complete();
-      }
-    });
+    _audibility = _audio.playbackStateStream.listen(
+      (value) => onPlaybackChanged?.call(value),
+    );
   }
   final LessonController avatar;
   final AuthApi api;
@@ -41,17 +37,26 @@ class StepPlayer {
   final http.Client _mediaClient;
   final _cache = <String, Future<Uint8List>>{};
   final _ready = <String>{};
+  final _wantedHashes = <String>{};
   final _phonetics = <String, Map<String, dynamic>>{};
   Future<void>? _preparation;
   bool _prepared = false;
-  late final StreamSubscription<ProcessingState> _ended;
-  Completer<void>? _completion;
+  late final StreamSubscription<bool> _audibility;
+  void Function(bool playing)? onPlaybackChanged;
+  void Function(Map<String, dynamic> clip)? onClipStarted;
+  void feedbackTone({bool early = false}) => _audio.feedbackTone(early: early);
+  StepAudioRun? _playback;
+  StepPlaybackResult? lastPlaybackResult;
+  Future<void>? _releasing;
   Ticker? _clock;
   int _generation = 0;
+  int _preparationEpoch = 0;
   bool _closed = false;
   bool get prepared => _prepared;
+  bool hasClip(Map<String, dynamic> clip) =>
+      _prepared && _ready.contains(clip['audio']?['sha256']);
   Map<String, dynamic>? phoneticClip(String symbol) => _phonetics[symbol];
-  bool get playing => _completion != null;
+  bool get playing => _playback != null;
   double get seconds => _audio.position.inMicroseconds / 1000000;
   late final double Function() _mouthClock = () => playing ? seconds : -1;
 
@@ -60,6 +65,8 @@ class StepPlayer {
 
   Future<void> prepareLesson(Map<String, dynamic> lesson) =>
       _preparation ??= () async {
+        final epoch = ++_preparationEpoch;
+        if (_closed) throw StateError('课程声音已释放');
         final audios = <String, Map>{};
         final phonemes = <String>{};
         void collect(dynamic value) {
@@ -87,7 +94,43 @@ class StepPlayer {
           }
         }
 
-        collect(lesson);
+        final required = Map<String, dynamic>.from(lesson)
+          ..remove('addresses')
+          ..remove('addressBytes');
+        collect(required);
+        _wantedHashes
+          ..clear()
+          ..addAll(audios.keys);
+        // Nickname bytes must already be ready from the welcome/course picker.
+        // Decode them alongside mandatory media, never wait for optional I/O.
+        final addresses = lesson['addressBytes'];
+        if (addresses is Map) {
+          for (final entry in addresses.entries) {
+            final hash = entry.key, bytes = entry.value;
+            if (hash is! String ||
+                bytes is! Uint8List ||
+                audios.containsKey(hash))
+              continue;
+            _wantedHashes.add(hash);
+            unawaited(() async {
+              try {
+                if (sha256.convert(bytes).toString() != hash) return;
+                await _audio.prepareMedia(bytes, hash);
+                if (_closed || _prepared || epoch != _preparationEpoch) {
+                  if (_closed ||
+                      !_wantedHashes.contains(hash) ||
+                      epoch == _preparationEpoch)
+                    _audio.releasePreparedMedia(hash);
+                  return;
+                }
+                _cache[hash] = Future.value(bytes);
+                _ready.add(hash);
+              } catch (_) {
+                /* Ordinary feedback remains available. */
+              }
+            }());
+          }
+        }
         final entries = audios.values.toList();
         var next = 0;
         Future<void> worker() async {
@@ -129,6 +172,15 @@ class StepPlayer {
           if (_closed) throw StateError('课程声音已释放');
           _prepared = true;
         } catch (_) {
+          ++_preparationEpoch;
+          for (final hash in _ready) {
+            _audio.releasePreparedMedia(hash);
+          }
+          _ready.clear();
+          _wantedHashes.clear();
+          _cache.clear();
+          _phonetics.clear();
+          _prepared = false;
           _preparation = null;
           rethrow;
         }
@@ -139,7 +191,16 @@ class StepPlayer {
     return _cache.putIfAbsent(hash, () async {
       try {
         final url = root.resolve(audio['url'] as String);
-        if (!url.toString().startsWith(root.toString()))
+        final asset =
+            url.origin == root.origin && url.path.startsWith(root.path);
+        final address =
+            url.origin == root.origin &&
+            RegExp(
+              r'^/api/auth/guided/address-audio/[a-f0-9]{64}/(?:opening|early|streak|recovery|closing)\.mp3$',
+            ).hasMatch(url.path) &&
+            !url.hasQuery &&
+            !url.hasFragment;
+        if (url.userInfo.isNotEmpty || (!asset && !address))
           throw StateError('声音地址无效');
         final response = await _mediaClient
             .get(url)
@@ -164,45 +225,76 @@ class StepPlayer {
   }
 
   Future<bool> play(Map<String, dynamic> step, {double from = 0}) async {
-    stop();
+    _stop(preserveEffects: true);
     final generation = _generation;
     final audio = step['audio'];
     board.show(step);
     if (audio is! Map) return true;
     final hash = audio['sha256'] as String;
     if (!_prepared || !_ready.contains(hash)) throw StateError('本课声音尚未准备完成');
-    final bytes = await _cache[hash]!;
-    if (_closed || generation != _generation) return false;
-    await _audio.setVerifiedMedia(bytes, audio['sha256'] as String);
-    if (_closed || generation != _generation) return false;
-    await _audio.seek(Duration(microseconds: (from * 1000000).round()));
-    if (_closed || generation != _generation) return false;
-    final completion = Completer<void>();
-    _completion = completion;
-    avatar.guidedMouthCues = MouthCue.fromJson(step['visemes']);
-    avatar.guidedTrackClock = _mouthClock;
-    avatar.setCurriculumPhase('demonstrate');
-    _clock = Ticker((_) => board.updateAudio(step, seconds))..start();
-    unawaited(
-      _audio.play().catchError((Object error) {
-        if (!completion.isCompleted) completion.completeError(error);
-      }),
+    final run = _playback = StepAudioRun(
+      step['id'] as String? ?? hash,
+      generation,
     );
+    Future<bool> current(Future<void> action) =>
+        Future.any([action.then((_) => true), run.done.then((_) => false)]);
     try {
-      await completion.future;
-      return !_closed && generation == _generation;
+      final bytes = await _cache[hash]!;
+      if (_closed || generation != _generation || run.settled) return false;
+      if (!await current(
+        _audio
+            .setVerifiedMedia(bytes, hash)
+            .timeout(const Duration(seconds: 2)),
+      ))
+        return false;
+      if (_closed || generation != _generation || run.settled) return false;
+      if (!await current(
+        _audio
+            .seek(Duration(microseconds: (from * 1000000).round()))
+            .timeout(const Duration(seconds: 2)),
+      ))
+        return false;
+      if (_closed || generation != _generation || run.settled) return false;
+      final playback = _audio.playBound(run.clipId, generation);
+      final started = await Future.any([
+        playback.started,
+        run.done.then((_) => false),
+      ]);
+      if (_closed || generation != _generation || run.settled) return false;
+      if (started) {
+        run.markStarted();
+        avatar.guidedMouthCues = MouthCue.fromJson(step['visemes']);
+        avatar.guidedTrackClock = _mouthClock;
+        avatar.setCurriculumPhase('demonstrate');
+        board.updateAudio(step, seconds);
+        _clock = Ticker((_) => board.updateAudio(step, seconds))..start();
+        onClipStarted?.call(step);
+      }
+      final result = await Future.any([playback.done, run.done]);
+      run.finish(result.outcome, result.error);
+      lastPlaybackResult = result;
+      if (result.error != null) throw result.error!;
+      return !_closed &&
+          generation == _generation &&
+          result.outcome == StepPlaybackOutcome.completed;
+    } catch (error) {
+      run.finish(StepPlaybackOutcome.failed, error);
+      lastPlaybackResult = await run.done;
+      rethrow;
     } finally {
-      if (generation == _generation) stop();
+      if (generation == _generation) _stop(preserveEffects: true);
     }
   }
 
-  void stop() {
+  void stop() => _stop();
+  void _stop({bool preserveEffects = false}) {
     _generation++;
     _clock?.dispose();
     _clock = null;
-    final completion = _completion;
-    _completion = null;
-    if (completion != null && !completion.isCompleted) completion.complete();
+    final playback = _playback;
+    _playback = null;
+    playback?.finish(StepPlaybackOutcome.cancelled);
+    if (!preserveEffects) _audio.cancelEffects();
     unawaited(_audio.pause());
     if (identical(avatar.guidedTrackClock, _mouthClock)) {
       avatar.guidedTrackClock = null;
@@ -211,17 +303,23 @@ class StepPlayer {
     board.clearAudio();
   }
 
-  void dispose() {
+  void dispose() => unawaited(release());
+
+  /// Course handoff awaits the old pool's release before decoding the next one.
+  Future<void> release() => _releasing ??= _release();
+  Future<void> _release() async {
     _closed = true;
+    ++_preparationEpoch;
     _prepared = false;
     _preparation = null;
     stop();
-    unawaited(_ended.cancel());
+    await _audibility.cancel();
     _audio.restoreAudioSession();
-    unawaited(_audio.dispose());
     _cache.clear();
     _ready.clear();
+    _wantedHashes.clear();
     _phonetics.clear();
     _mediaClient.close();
+    await _audio.dispose();
   }
 }

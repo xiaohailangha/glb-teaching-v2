@@ -9,6 +9,10 @@ import 'lesson_controller.dart';
 import 'speaking_session.dart';
 import 'step_board_state.dart';
 import 'step_player.dart';
+import 'leo_classroom_address.dart';
+import 'trial_feedback_deck.dart';
+
+import 'package:flutter/foundation.dart';
 
 enum LessonPhase {
   preparing,
@@ -20,6 +24,16 @@ enum LessonPhase {
   failed,
 }
 
+class _LessonClip {
+  _LessonClip(this.clip, this.purpose, this.stepId, this.generation, this.from);
+  final Map<String, dynamic> clip;
+  final String purpose, stepId;
+  final int generation;
+  double from;
+  Completer<void>? interrupted;
+  bool resumeClip = false;
+}
+
 /// Trial-only step coordination. Never persists formal progress or review data.
 class LessonSession extends LessonController {
   LessonSession({
@@ -27,13 +41,15 @@ class LessonSession extends LessonController {
     required this.api,
     required this.root,
     required this.lesson,
+    this.nickname = '',
+    LeoClassroomAddress? leoAddress,
     StepPlayer Function(StepBoardState)? playerFactory,
     SpeakingSession Function(
       void Function(SpeakingResult),
       void Function(String),
     )?
     speakingFactory,
-  }) {
+  }) : _leoAddress = leoAddress ?? LeoClassroomAddress(trialMode: true) {
     courseId = lesson['id'] as String;
     ready = true;
     _player =
@@ -52,20 +68,46 @@ class LessonSession extends LessonController {
         speakingFactory?.call(_answer, inputError) ??
         SpeakingSession(api: api, onResult: _answer, onInputError: inputError);
     speaking.wordFeedback.addListener(_marks);
+    speaking.voiceDetected.addListener(_voice);
+    _player.onPlaybackChanged = speaking.setTeacherPlaying;
   }
   final LessonController avatar;
   final AuthApi api;
   final Uri root;
   final Map<String, dynamic> lesson;
+  final String nickname;
+  final LeoClassroomAddress _leoAddress;
+  late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
+    Map<String, dynamic>.from(lesson['feedback'] as Map? ?? {}),
+  );
+  late final TrialFeedbackDeck _addresses = TrialFeedbackDeck(
+    Map<String, dynamic>.from(lesson['addresses'] as Map? ?? {}),
+  );
+  final lessonReview = ValueNotifier<String>('');
+  final _attempts = <String, int>{},
+      _firstPass = <String>{},
+      _retryWords = <String>{};
+  final _retryPending = <String>{};
+  final _openAnswers = <Map<String, dynamic>>[];
+  final _reviewSession = DateTime.now().microsecondsSinceEpoch.toString();
+  int _earlyAnswers = 0, _consecutive = 0;
+  bool _opened = false, _reviewRequested = false;
+  bool _classroomPrepared = false;
+  Future<void>? _capturePreparation;
   final boardState = StepBoardState();
   late final StepPlayer _player;
   late final SpeakingSession speaking;
   LessonPhase phase = LessonPhase.preparing;
   int _stepIndex = 0, _generation = 0;
-  bool _closed = false, _resumeWanted = false;
-  double _held = 0;
+  int _previewSerial = 0;
+  bool _closed = false;
+  final _pauseReasons = <String>{};
+  final _settledAttempts = <String>{};
+  Completer<void>? _pauseRelease;
+  LessonPhase? _pausedPhase;
+  _LessonClip? _activeClip;
+  Future<void>? _backgroundRelease, _release;
   String failure = '';
-  SpeakingResult? _earlyResult;
   String? _earlyStep;
   final deferred = <String>{}, skipped = <String>{}, passed = <String>{};
   final _supported = <String>{};
@@ -191,38 +233,122 @@ class LessonSession extends LessonController {
     return result;
   }
 
-  Future<void> start() async {
+  Future<void> start({Future<void>? afterRelease}) async {
     await _player.unlock();
+    await afterRelease;
     if (!_closed) await _go(0);
+  }
+
+  Future<bool> _playClip(
+    Map<String, dynamic> clip, {
+    double from = 0,
+    String purpose = 'lesson',
+  }) async {
+    final run = _LessonClip(
+      clip,
+      purpose,
+      currentStep['id'] as String,
+      _generation,
+      from,
+    );
+    _activeClip = run;
+    try {
+      while (!_closed && run.generation == _generation) {
+        if (_pauseReasons.isNotEmpty) await _pauseRelease?.future;
+        if (_closed || run.generation != _generation) return false;
+        final interrupted = run.interrupted = Completer<void>();
+        final completed = await Future.any<bool>([
+          _player.play(run.clip, from: run.from),
+          interrupted.future.then((_) => false),
+        ]);
+        if (_closed || run.generation != _generation) return false;
+        if (completed) {
+          // A dialog can arrive in the same event turn as ended. Keep the
+          // completed clip's continuation suspended, rather than replaying it.
+          if (_pauseReasons.isNotEmpty) await _pauseRelease?.future;
+          return !_closed && run.generation == _generation;
+        }
+        if (run.resumeClip) {
+          // A dialog may close before the interrupted play Future settles.
+          // The snapshot, rather than today's pause-reason count, decides
+          // whether this exact logical clip still needs to finish.
+          run.resumeClip = false;
+          continue;
+        }
+        if (_pauseReasons.isEmpty) return false;
+      }
+      return false;
+    } finally {
+      if (identical(_activeClip, run)) _activeClip = null;
+    }
   }
 
   void _marks() {
     wordFeedback = speaking.wordFeedback.value;
   }
 
+  void _voice() {
+    if (!_closed &&
+        speaking.voiceDetected.value &&
+        (phase == LessonPhase.waiting || _earlyStep != null)) {
+      avatar.trialReact('listening');
+    }
+  }
+
   Future<void> _go(int nextIndex, {double from = 0}) async {
     final generation = ++_generation;
+    final interrupted = _activeClip?.interrupted;
+    if (interrupted != null && !interrupted.isCompleted) interrupted.complete();
+    final paused = _pauseRelease;
+    _pauseRelease = null;
+    _pauseReasons.clear();
+    _pausedPhase = null;
+    if (paused != null && !paused.isCompleted) paused.complete();
     _player.stop();
     speaking.cancel();
-    _earlyResult = null;
     _earlyStep = null;
     failure = '';
     if (nextIndex >= steps.length) {
       phase = LessonPhase.complete;
+      unawaited(speaking.releaseCapture());
       reviewPage = 0;
       boardState.board.value = {'en': 'Thank you.', 'zh': '本次练习结束'};
       notifyListeners();
+      unawaited(_requestReview());
+      unawaited(_closing(generation));
       return;
     }
     _stepIndex = nextIndex.clamp(0, steps.length - 1);
     final current = currentStep;
     boardState.show(current);
     try {
-      if (!_player.prepared) {
+      if (!_classroomPrepared) {
         phase = LessonPhase.preparing;
         notifyListeners();
-        await _player.prepareLesson(lesson);
+        _capturePreparation ??= speaking.prepareCapture().catchError((
+          Object _,
+        ) {
+          // Permission errors are handled again by the actual answer window;
+          // teacher audio remains usable and never switches to an RMS fallback.
+        });
+        await Future.wait([
+          _player.prepareLesson(lesson),
+          _capturePreparation!,
+        ]);
         if (_closed || generation != _generation) return;
+        _classroomPrepared = true;
+      }
+      if (_pauseReasons.isNotEmpty) await _pauseRelease?.future;
+      if (_closed || generation != _generation) return;
+      if (!_opened) {
+        _opened = true;
+        final opening = _personal(LeoMoment.opening, 'opening');
+        if (opening != null) {
+          phase = LessonPhase.playing;
+          notifyListeners();
+          await _playVoice(opening, personalized: true);
+          if (_closed || generation != _generation) return;
+        }
       }
       final practice = current['practice'];
       if (practice is Map<String, dynamic>) {
@@ -234,6 +360,7 @@ class LessonSession extends LessonController {
       }
       phase = LessonPhase.playing;
       notifyListeners();
+      _leoAddress.markPlain();
       final next = _stepIndex + 1 < steps.length ? steps[_stepIndex + 1] : null;
       Future<void>? earlyReady;
       if (next?['practice'] is Map<String, dynamic>) {
@@ -248,14 +375,21 @@ class LessonSession extends LessonController {
             )
             .catchError((Object _) {
               if (!_closed && generation == _generation)
-                failure = '请允许麦克风，再重试本段';
+                failure = _captureFailureMessage();
             });
       }
-      final completed = await _player.play(current, from: from);
+      final completed = await _playClip(current, from: from);
       if (_closed || generation != _generation || !completed) return;
       if (_earlyStep != null && next != null) {
+        // Commit this boundary synchronously. No judgement may see the new
+        // index paired with the previous demonstration's playing phase.
         _stepIndex++;
+        _earlyStep = null;
+        phase = LessonPhase.waiting;
         boardState.show(next);
+        if (_closed || generation != _generation) return;
+        speaking.waitForAnswer();
+        notifyListeners();
         if (earlyReady != null) await earlyReady;
         if (_closed || generation != _generation) return;
         if (failure.isNotEmpty) {
@@ -263,21 +397,13 @@ class LessonSession extends LessonController {
           notifyListeners();
           return;
         }
-        phase = LessonPhase.waiting;
-        notifyListeners();
-        final answer = _earlyResult;
-        if (answer != null) {
-          _answer(answer);
-        } else {
-          speaking.waitForAnswer();
-        }
       } else {
         await _go(_stepIndex + 1);
       }
     } catch (_) {
       if (!_closed && generation == _generation) {
         failure = current['practice'] != null
-            ? '请允许麦克风，再重试本段'
+            ? _captureFailureMessage()
             : '声音暂时未能加载，请重试本段';
         phase = LessonPhase.failed;
         notifyListeners();
@@ -287,18 +413,57 @@ class LessonSession extends LessonController {
 
   void _answer(SpeakingResult result) {
     if (_closed) return;
-    if (phase == LessonPhase.playing && _earlyStep != null) {
-      if (result.passed) _earlyResult = result;
+    if (result.lessonId != null && result.lessonId != courseId) return;
+    final expectedStep = _earlyStep ?? currentStep['id'];
+    if (result.stepId != null && result.stepId != expectedStep) return;
+    if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
+    var early = result.early;
+    if (phase == LessonPhase.playing && _earlyStep != null) {
+      if (!result.passed) return;
+      // A verified interruption retires the old demonstration immediately.
+      final interrupted = _activeClip?.interrupted;
+      if (interrupted != null && !interrupted.isCompleted) interrupted.complete();
+      _player.stop();
+      _stepIndex++;
+      _earlyStep = null;
+      boardState.show(currentStep);
+      phase = LessonPhase.waiting;
+      early = true;
     }
     if (phase != LessonPhase.waiting) return;
+    final id = currentStep['id'] as String;
+    final practice = currentStep['practice'] as Map? ?? {};
+    final target =
+        practice['target'] as String? ??
+        (practice['modelAnswers'] as List?)?.firstOrNull as String? ??
+        '';
+    final attempts = _attempts[id] ?? 0;
+    if (result.passed || result.confirmed) _attempts[id] = attempts + 1;
+    if ((result.passed || result.confirmed) &&
+        practice['mode'] == 'open' &&
+        result.transcript.trim().isNotEmpty) {
+      _openAnswers.add({
+        'stepId': id,
+        'text': result.transcript.trim(),
+        'passed': result.passed,
+      });
+    }
+    if (result.passed && attempts == 0 && target.isNotEmpty)
+      _firstPass.add(target);
+    if (!result.passed && result.confirmed) {
+      _retryPending.add(id);
+      if (target.isNotEmpty) _retryWords.add(target);
+    }
     if (!result.passed && !result.deferred) {
-      if (result.confirmed && result.words.isNotEmpty)
-        _correctWord(result.words.first);
+      if (result.confirmed) _consecutive = 0;
+      _retry(result);
       return;
     }
-    final id = currentStep['id'] as String;
+    final recovered = result.passed && _retryPending.remove(id);
     if (result.passed) {
+      _consecutive++;
+      if (early) _earlyAnswers++;
       passed.add(id);
       if (result.supported)
         _supported.add(id);
@@ -307,7 +472,15 @@ class LessonSession extends LessonController {
       deferred.remove(id);
       skipped.remove(id);
       avatar.guidedCelebration.value = DateTime.now().microsecondsSinceEpoch;
+      avatar.trialReact(
+        recovered
+            ? 'recovered'
+            : early
+            ? 'early'
+            : 'correct',
+      );
     } else {
+      _consecutive = 0;
       deferred.add(id);
     }
     speaking.cancel();
@@ -316,9 +489,10 @@ class LessonSession extends LessonController {
     phase = LessonPhase.feedback;
     notifyListeners();
     unawaited(() async {
+      if (result.passed) _player.feedbackTone(early: early);
       if (reply is Map<String, dynamic>) {
         try {
-          await _player.play(reply);
+          await _playVoice(reply);
         } catch (_) {
           if (!_closed && generation == _generation) {
             failure = '回应声音未能加载，请重试本段';
@@ -327,24 +501,95 @@ class LessonSession extends LessonController {
           }
           return;
         }
-      } else {
+      }
+      if (_closed || generation != _generation) return;
+      final personal = !result.passed
+          ? null
+          : recovered
+          ? _personal(LeoMoment.recovered, 'recovery')
+          : early
+          ? _personal(LeoMoment.early, 'early')
+          : _consecutive == 2
+          ? _personal(LeoMoment.streak, 'streak')
+          : null;
+      final encouragement =
+          personal ??
+          _feedback.next(
+            !result.passed
+                ? 'deferred'
+                : early
+                ? 'early'
+                : 'correct',
+          );
+      if (encouragement != null) {
+        try {
+          await _playVoice(encouragement, personalized: personal != null);
+        } catch (_) {}
+      } else if (reply is! Map) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
       if (!_closed && generation == _generation) await _go(_stepIndex + 1);
     }());
   }
 
-  void _correctWord(Map<String, dynamic> mark) {
-    final word = mark['word'] as String? ?? '';
-    final clip = _replay(word);
-    if (clip == null) return;
+  void _retry(SpeakingResult result) {
+    final mark = result.words.firstOrNull;
+    final word = mark?['word'] as String? ?? '';
+    final clip = word.isEmpty ? null : _replay(word);
+    final practice = currentStep['practice'] as Map? ?? {};
+    final heard = _soundKey(result.transcript)
+        .split(' ')
+        .where((word) => word.isNotEmpty)
+        .toList();
+    final answers = [
+      if (practice['target'] is String) practice['target'] as String,
+      ...(practice['modelAnswers'] as List? ?? []).whereType<String>(),
+    ];
+    final fullTargetHeard = answers.any((answer) {
+      final target = _soundKey(answer)
+          .split(' ')
+          .where((word) => word.isNotEmpty)
+          .toList();
+      var cursor = 0;
+      for (final word in heard) {
+        if (cursor < target.length && word == target[cursor]) cursor++;
+      }
+      return target.isNotEmpty && cursor == target.length;
+    });
+    final guide = result.words.isEmpty && !result.confirmed && fullTargetHeard
+        ? _feedback.next('uncertain') ?? _feedback.next('unclear')
+        : clip != null
+        ? _feedback.next('wordFocus') ?? _feedback.next('wordCorrection')
+        : practice['mode'] == 'open' &&
+              result.confirmed &&
+              result.transcript.trim().isNotEmpty
+        ? _feedback.openHint(practice['feedbackKey'] as String?) ??
+              _feedback.next('unclear')
+        : _feedback.next('unclear');
+    if (clip == null && guide == null && word.isEmpty) return;
     final board = Map<String, dynamic>.from(boardState.board.value);
-    final position = mark['position'] as int? ?? 0;
+    final position = mark?['position'] as int? ?? 0;
     final target = currentStep['practice']?['target'] as String? ?? '';
     final tokens = RegExp(r"[a-z]+(?:'[a-z]+)?")
         .allMatches(target.toLowerCase())
         .map((match) => match[0]!)
         .toList();
+    // A red word is a focused example, followed by the complete expression.
+    // Both clips already belong to the course's preloaded replay pool.
+    final authoredDemoId = practice['demoClipId'] as String?;
+    final needsDemo = practice['mode'] == 'repeat' && word.isNotEmpty;
+    final fullExpression = needsDemo
+        ? (authoredDemoId == null
+                  ? null
+                  : steps
+                        .where(
+                          (step) =>
+                              step['id'] == authoredDemoId &&
+                              step['audio'] is Map,
+                        )
+                        .firstOrNull) ??
+              _replay(target)
+        : null;
     final occurrence =
         (tokens
                     .take(position + 1)
@@ -355,49 +600,201 @@ class LessonSession extends LessonController {
     final captureToken = speaking.suspendForModel();
     final generation = ++_generation;
     phase = LessonPhase.feedback;
+    avatar.trialReact('retry');
     notifyListeners();
     unawaited(() async {
       try {
-        await _player.play({
-          ...clip,
-          'board': board,
-          'focusTimeline': [
-            for (final row in clip['focusTimeline'] as List? ?? [])
-              [row[0], row[1], row[1] == '' ? null : occurrence],
-          ],
-        });
+        if (needsDemo && fullExpression == null) {
+          throw StateError('完整示范声音未能准备好，请重试本段');
+        }
+        if (guide != null && !await _playVoice(guide, purpose: 'retry-guide'))
+          return;
+        if (_closed || generation != _generation) return;
+        var wordPlayed = false;
+        if (clip != null) {
+          try {
+            final completed = await _playClip({
+              ...clip,
+              'board': board,
+              'focusTimeline': [
+                for (final row in clip['focusTimeline'] as List? ?? [])
+                  [row[0], row[1], row[1] == '' ? null : occurrence],
+              ],
+            }, purpose: 'retry-word');
+            if (!completed) return;
+            wordPlayed = true;
+          } catch (_) {
+            // A focused word is optional. The complete authored example is not.
+          }
+        }
+        if (_closed || generation != _generation) return;
+        if (fullExpression != null && (!wordPlayed || tokens.length > 1)) {
+          final completed = await _playClip({
+            ...fullExpression,
+            'board': board,
+          }, purpose: 'retry-demo');
+          if (!completed) return;
+        }
       } catch (_) {
-        // The existing word remains tappable; a failed cache read cannot mark
-        // an attempt complete or prevent another recording.
+        if (_closed || generation != _generation) return;
+        failure = '完整示范声音未能准备好，请重试本段';
+        phase = LessonPhase.failed;
+        notifyListeners();
+        return;
       }
       if (_closed || generation != _generation) return;
-      phase = LessonPhase.waiting;
-      speaking.resumeAfterModel(captureToken);
+      try {
+        await speaking.resumeAfterModel(captureToken);
+        if (_closed || generation != _generation) return;
+        failure = '';
+        phase = LessonPhase.waiting;
+      } catch (_) {
+        if (_closed || generation != _generation) return;
+        failure = _captureFailureMessage();
+        phase = LessonPhase.failed;
+      }
       notifyListeners();
     }());
   }
 
-  void pauseForOverlay() {
-    if (_closed) return;
-    if (phase == LessonPhase.paused) {
-      _generation++;
-      _player.stop();
-      return;
-    }
-    _resumeWanted = phase != LessonPhase.complete;
-    _held = running ? _player.seconds : 0;
-    _generation++;
-    _player.stop();
-    unawaited(speaking.pause());
-    if (_resumeWanted) phase = LessonPhase.paused;
-    notifyListeners();
+  String _captureFailureMessage() {
+    final message = speaking.feedback.value.trim();
+    if (message.isNotEmpty) return message;
+    return failure.isNotEmpty ? failure : '收音暂时未能恢复，请重试本段';
   }
 
-  void resumeFromOverlay() {
-    if (_resumeWanted && phase == LessonPhase.paused) {
-      _resumeWanted = false;
-      unawaited(_go(_stepIndex, from: _held));
+  Map<String, dynamic>? _personal(LeoMoment moment, String category) {
+    if (!_leoAddress.canAddress(nickname, courseId, moment)) return null;
+    final clip = _addresses.next(category);
+    if (clip == null || !_player.hasClip(clip)) return null;
+    _leoAddress.markAddressed(nickname, courseId, moment);
+    return clip;
+  }
+
+  Future<bool> _playVoice(
+    Map<String, dynamic> clip, {
+    bool personalized = false,
+    String purpose = 'feedback',
+  }) {
+    if (!personalized) _leoAddress.markPlain();
+    return _playClip({
+      ...clip,
+      'board': Map<String, dynamic>.from(boardState.board.value),
+    }, purpose: purpose);
+  }
+
+  Future<void> _closing(int generation) async {
+    final personalized = _personal(LeoMoment.closing, 'closing');
+    final clip = personalized ?? _feedback.next('closing');
+    if (clip == null || _closed || generation != _generation) return;
+    try {
+      await _playVoice(clip, personalized: personalized != null);
+    } catch (_) {}
+  }
+
+  Future<void> _requestReview() async {
+    if (_reviewRequested || _closed) return;
+    _reviewRequested = true;
+    try {
+      final response = await api.client
+          .post(
+            api.origin.resolve('/api/auth/guided/lesson-review'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'lessonId': courseId,
+              'sessionId': _reviewSession,
+              'summary': {
+                'firstPass': _firstPass.toList(),
+                'retryWords': _retryWords.toList(),
+                'reviewWords': [
+                  for (final step in steps)
+                    if (deferred.contains(step['id']))
+                      step['practice']?['target'] ??
+                          (step['practice']?['modelAnswers'] as List?)
+                              ?.firstOrNull,
+                ],
+                'openAnswers': _openAnswers,
+                'earlyAnswers': _earlyAnswers,
+              },
+            }),
+          )
+          .timeout(const Duration(milliseconds: 4500));
+      if (_closed || response.statusCode != 200) return;
+      final review = (jsonDecode(response.body) as Map)['review'];
+      if (review is String &&
+          review.runes.length >= 45 &&
+          review.runes.length <= 80 &&
+          !RegExp(r'\d|分数|得分|评分|音素|音标|语法|置信|模型').hasMatch(review)) {
+        lessonReview.value = review;
+      }
+    } catch (_) {
+      /* An optional review never delays or replaces the summary. */
     }
+  }
+
+  void pauseForOverlay({
+    String reason = 'overlay',
+    bool releaseCapture = false,
+  }) {
+    if (_closed || !_pauseReasons.add(reason)) return;
+    if (_pauseRelease == null) {
+      _pausedPhase = phase;
+      _pauseRelease = Completer<void>();
+      final run = _activeClip;
+      if (run != null) {
+        run.from = _player.seconds;
+        run.resumeClip = true;
+      }
+      final interrupted = run?.interrupted;
+      if (interrupted != null && !interrupted.isCompleted)
+        interrupted.complete();
+      _player.stop();
+      unawaited(speaking.pause());
+      if (phase != LessonPhase.complete) phase = LessonPhase.paused;
+      notifyListeners();
+    }
+    if (releaseCapture) {
+      _backgroundRelease ??= speaking.releaseCapture();
+    }
+  }
+
+  void resumeFromOverlay({String reason = 'overlay'}) {
+    if (_closed || !_pauseReasons.remove(reason) || _pauseReasons.isNotEmpty)
+      return;
+    final generation = _generation;
+    unawaited(() async {
+      try {
+        final release = _backgroundRelease;
+        if (release != null) {
+          await release;
+          if (_pausedPhase != LessonPhase.complete)
+            await speaking.resumeCaptureAfterBackground();
+          _backgroundRelease = null;
+        }
+        if (_closed || generation != _generation || _pauseReasons.isNotEmpty)
+          return;
+        // Restore phase before releasing a retained judgement: its callback
+        // must see this same question, not a synthetic new answer window.
+        phase = _pausedPhase ?? phase;
+        _pausedPhase = null;
+        final paused = _pauseRelease;
+        _pauseRelease = null;
+        if (paused != null && !paused.isCompleted) paused.complete();
+        await speaking.resume();
+        if (_closed || generation != _generation || _pauseReasons.isNotEmpty)
+          return;
+        notifyListeners();
+      } catch (_) {
+        if (_closed || generation != _generation) return;
+        failure = _captureFailureMessage();
+        phase = LessonPhase.failed;
+        final paused = _pauseRelease;
+        _pauseRelease = null;
+        if (paused != null && !paused.isCompleted) paused.complete();
+        _generation++;
+        notifyListeners();
+      }
+    }());
   }
 
   @override
@@ -416,6 +813,7 @@ class LessonSession extends LessonController {
         currentStep['practice'] != null &&
         !passed.contains(currentStep['id'])) {
       skipped.add(currentStep['id'] as String);
+      _consecutive = 0;
     }
     unawaited(_go(_stepIndex + direction.sign));
   }
@@ -452,15 +850,16 @@ class LessonSession extends LessonController {
     final clip = _player.phoneticClip(symbol);
     if (clip == null) return;
     final board = Map<String, dynamic>.from(boardState.board.value);
-    pauseForOverlay();
-    final generation = ++_generation;
+    final reason = 'preview:${++_previewSerial}';
+    pauseForOverlay(reason: reason);
+    final generation = _generation;
     unawaited(() async {
       avatar.setRenderIdle(false);
       try {
         await _player.play({...clip, 'board': board});
       } catch (_) {}
       if (!_closed && generation == _generation) {
-        resumeFromOverlay();
+        resumeFromOverlay(reason: reason);
         avatar.setRenderIdle(
           phase != LessonPhase.playing && phase != LessonPhase.feedback,
         );
@@ -472,8 +871,9 @@ class LessonSession extends LessonController {
     final replay = _replay(text);
     if (_closed || replay == null) return;
     final original = Map<String, dynamic>.from(boardState.board.value);
-    pauseForOverlay();
-    final generation = ++_generation;
+    final reason = 'preview:${++_previewSerial}';
+    pauseForOverlay(reason: reason);
+    final generation = _generation;
     unawaited(() async {
       avatar.setRenderIdle(false);
       try {
@@ -488,7 +888,7 @@ class LessonSession extends LessonController {
         });
       } catch (_) {}
       if (!_closed && generation == _generation) {
-        resumeFromOverlay();
+        resumeFromOverlay(reason: reason);
         avatar.setRenderIdle(
           phase != LessonPhase.playing && phase != LessonPhase.feedback,
         );
@@ -496,15 +896,26 @@ class LessonSession extends LessonController {
     }());
   }
 
+  Future<void> get released => _release ?? Future<void>.value();
+
   @override
   void dispose() {
+    if (_closed) return;
     _closed = true;
     avatar.setRenderIdle(true);
     _generation++;
+    final interrupted = _activeClip?.interrupted;
+    if (interrupted != null && !interrupted.isCompleted) interrupted.complete();
+    final paused = _pauseRelease;
+    _pauseRelease = null;
+    _pauseReasons.clear();
+    if (paused != null && !paused.isCompleted) paused.complete();
     speaking.wordFeedback.removeListener(_marks);
-    speaking.dispose();
-    _player.dispose();
+    speaking.voiceDetected.removeListener(_voice);
+    _release = Future.wait<void>([speaking.release(), _player.release()])
+        .then((_) {});
     boardState.dispose();
+    lessonReview.dispose();
     super.dispose();
   }
 }

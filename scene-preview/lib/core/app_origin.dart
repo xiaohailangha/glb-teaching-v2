@@ -6,6 +6,6 @@ Uri get applicationOrigin => kIsWeb
     : Uri.parse(
         const String.fromEnvironment(
           'API_ORIGIN',
-          defaultValue: 'https://49.233.179.83',
+          defaultValue: 'https://www.pillrill.com',
         ),
       );

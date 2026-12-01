@@ -223,7 +223,7 @@ void main() {
             ),
           ),
         );
-        final control = find.byTooltip('跳过当前小段');
+        final control = find.bySemanticsLabel('跳过当前小段');
         final actual = tester.getSize(control);
         expect(actual.width, greaterThanOrEqualTo(56));
         expect(actual.height, greaterThanOrEqualTo(56));

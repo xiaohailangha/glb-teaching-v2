@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/avatar/scene/automatic_reader.dart';
+import '../../../core/avatar/scene/trial_reader.dart';
 import '../../auth/auth_api.dart';
 
 class SpeakingResult {
@@ -16,11 +17,19 @@ class SpeakingResult {
     this.deferred = false,
     this.supported = false,
     this.words = const [],
+    this.transcript = '',
+    this.early = false,
+    this.lessonId,
+    this.stepId,
+    this.attemptId,
   });
   final bool passed, confirmed, deferred, supported;
   final String hint;
   final String? replyKey;
   final List<Map<String, dynamic>> words;
+  final String transcript;
+  final bool early;
+  final String? lessonId, stepId, attemptId;
 }
 
 typedef SpeakingReaderFactory = AutomaticReader Function(
@@ -47,6 +56,8 @@ class SpeakingSession {
   final feedback = ValueNotifier<String>('');
   final wordFeedback = ValueNotifier<List<Map<String, dynamic>>>(const []);
   final active = ValueNotifier<bool>(false);
+  final voiceDetected = ValueNotifier<bool>(false);
+  ValueNotifier<bool> get voiceActivity => voiceDetected;
   final String sessionId = DateTime.now().microsecondsSinceEpoch.toString();
   late final AutomaticReader _reader = _createReader();
   AutomaticReader _createReader() {
@@ -58,6 +69,8 @@ class SpeakingSession {
       if (_closed || !active.value) return;
       _hintTimer?.cancel();
       _heard = true;
+      _utteranceEarly = _early;
+      voiceDetected.value = true;
       feedback.value = '';
     }
 
@@ -69,7 +82,7 @@ class SpeakingSession {
           onSpeechStart,
           acceptsFrame,
         ) ??
-        AutomaticReader.classroom(
+        TrialReader(
           (path) => api.origin.resolve(path),
           _state,
           onTranscript: onTranscript,
@@ -84,31 +97,94 @@ class SpeakingSession {
   int _generation = 0, _attempt = 0, _failed = 0;
   bool _closed = false, _early = false, _heard = false, _busy = false;
   bool _supported = false;
+  bool? _utteranceEarly;
   bool _modelSuspended = false;
   bool _captureFault = false;
+  bool _answerDesired = false;
   Timer? _hintTimer;
   Future<void>? _starting;
+  bool _paused = false, _submitted = false, _pauseRetainedScore = false;
+  Completer<void>? _pauseRelease;
+  Future<void>? _release;
+
+  bool _currentScore(int generation) =>
+      !_closed &&
+      generation == _generation &&
+      (active.value || _pauseRetainedScore);
+
+  Future<void> _waitWhilePaused(int generation) async {
+    while (!_closed && generation == _generation && _paused) {
+      await _pauseRelease?.future;
+    }
+  }
 
   Future<void> _ensureCapture() {
     final pending = _starting;
     if (pending != null) return pending;
-    if (_reader.enabled && !_captureFault) return Future<void>.value();
+    final reader = _reader;
+    if (reader is TrialReader) {
+      return _starting = reader.ensureReady().whenComplete(
+        () => _starting = null,
+      );
+    }
+    if (reader.enabled && !_captureFault) return Future<void>.value();
     // One permission request / stream for this classroom. Step changes only
     // replace the target, including while this first startup is still pending.
     return _starting = _reader.start().whenComplete(() => _starting = null);
   }
 
+  /// Warm the local neural worker and resident microphone during course preload.
+  Future<void> prepareCapture() => _ensureCapture();
+
+  /// Use the actual playback boundary, including its short fade-out tail.
+  void setTeacherPlaying(bool playing) {
+    final reader = _reader;
+    if (reader is TrialReader) reader.setTeacherPlaying(playing);
+  }
+
   void _state(String state, String message) {
     if (_closed) return;
-    if (state == 'listening') _captureFault = false;
+    if (state == 'speech-end') voiceDetected.value = false;
+    if (state == 'unclear' && active.value && !_early) {
+      feedback.value = message;
+      onResult(
+        SpeakingResult(
+          passed: false,
+          hint: message,
+          transcript: transcript.value,
+        ),
+      );
+    }
+    if (state == 'reconnecting' || state == 'starting') {
+      if (_answerDesired && !_modelSuspended && !_paused) {
+        voiceDetected.value = false;
+        active.value = false;
+        _hintTimer?.cancel();
+        feedback.value = message;
+      }
+    }
+    if (state == 'listening') {
+      _captureFault = false;
+      if (_answerDesired && !_modelSuspended && !_paused) feedback.value = '';
+      if (_answerDesired &&
+          !_modelSuspended &&
+          !_paused &&
+          !_busy &&
+          _inputReady) {
+        active.value = true;
+        if (!_early) waitForAnswer();
+      }
+    }
     if (state == 'error') {
+      voiceDetected.value = false;
       _captureFault = true;
-      if (!active.value) return;
+      final wanted = _answerDesired;
+      _answerDesired = false;
       feedback.value = message;
       _hintTimer?.cancel();
       active.value = false;
       _reader.playing = true;
-      onInputError?.call(message);
+      if (wanted && !_modelSuspended) onInputError?.call(message);
     }
   }
 
@@ -126,19 +202,31 @@ class SpeakingSession {
     _step = step;
     _early = early;
     _failed = 0;
+    _answerDesired = true;
     active.value = true;
     final target =
         practice['target'] as String? ??
         (practice['modelAnswers'] as List?)?.firstOrNull as String? ??
         '';
-    _reader.target(target, '$lesson:$step:$generation');
+    _reader.target(
+      target,
+      '$lesson:$step:$generation',
+      recognizeOnly: practice['mode'] == 'open',
+    );
     _reader.playing = false;
     _reader.resumeCapture();
     try {
       await _ensureCapture();
-    } catch (_) {
+    } catch (error) {
       if (!_closed && generation == _generation) {
-        _state('error', '请允许麦克风，再重试本段');
+        _state(
+          'error',
+          feedback.value.isNotEmpty
+              ? feedback.value
+              : error is StateError
+              ? error.message.toString()
+              : '收音暂时未能恢复，请重试本段',
+        );
       }
       rethrow;
     }
@@ -149,9 +237,13 @@ class SpeakingSession {
     if (!_early) waitForAnswer();
   }
 
+  bool get _inputReady =>
+      _reader is TrialReader ? (_reader as TrialReader).ready : _reader.enabled;
+
   void waitForAnswer() {
     _early = false;
-    if (_closed || !active.value || !_reader.enabled || _busy) return;
+    if (_closed || _paused || !active.value || !_reader.enabled || _busy)
+      return;
     final answers = _practice?['modelAnswers'] as List?;
     if (_practice?['mode'] != 'open' || _heard || answers?.isEmpty != false)
       return;
@@ -190,16 +282,23 @@ class SpeakingSession {
   Future<void> _score(Uint8List wav, Future<String> captured) async {
     if (_closed || !active.value || _busy) return;
     final generation = _generation, practice = _practice!;
-    final wasEarly = _early;
+    // Credit barge-in at real VAD onset, even if the teacher finishes before
+    // the learner's utterance ends or cloud assessment returns.
+    final wasEarly = _utteranceEarly ?? _early;
+    _utteranceEarly = null;
     _busy = true;
+    _submitted = false;
+    voiceDetected.value = false;
     try {
       final heard = await captured.timeout(
-        const Duration(seconds: 3),
+        _reader is TrialReader
+            ? const Duration(milliseconds: 3500)
+            : const Duration(seconds: 3),
         onTimeout: () => !_closed && generation == _generation && active.value
             ? transcript.value
             : '',
       );
-      if (_closed || generation != _generation || !active.value) return;
+      if (!_currentScore(generation)) return;
       transcript.value = heard;
       _attempt++;
       final identity = {
@@ -209,11 +308,17 @@ class SpeakingSession {
         'generation': generation,
         'attemptId': '$sessionId-$generation-$_attempt',
       };
+      final resultIdentity = (
+        lesson: _lesson,
+        step: _step,
+        attempt: identity['attemptId'] as String,
+      );
       SpeakingResult result;
       if (practice['mode'] == 'open') {
         if (heard.trim().isEmpty) {
           result = const SpeakingResult(passed: false, hint: '这次没听清，再说一次。');
         } else {
+          _submitted = true;
           final response = await _request('/api/auth/guided/judge-open', {
             ...identity,
             'studentTranscript': heard,
@@ -224,15 +329,26 @@ class SpeakingSession {
             supported: _supported,
             hint: response['hint'] as String? ?? '',
             replyKey: response['replyKey'] as String?,
+            transcript: heard,
+            early: response['passed'] == true && wasEarly,
+            lessonId: resultIdentity.lesson,
+            stepId: resultIdentity.step,
+            attemptId: resultIdentity.attempt,
           );
         }
       } else {
         final target = practice['target'] as String;
+        _submitted = true;
         final response = await _request('/api/auth/guided/step-oral', {
           ...identity,
           'audio': base64Encode(wav),
           'asrTranscript': heard,
+          if (_reader case TrialReader(lastCaptureId: final String captureId))
+            'captureId': captureId,
         });
+        if (!_currentScore(generation)) return;
+        final finalTranscript = response['asrTranscript'] as String? ?? heard;
+        transcript.value = finalTranscript;
         final judgement = response['judgement'] as Map;
         final pass = judgement['passed'] == true;
         final red = (judgement['redWords'] as List? ?? const [])
@@ -257,28 +373,40 @@ class SpeakingSession {
               judgement['confirmed'] == true,
           hint: judgement['hint'] as String? ?? '',
           words: marks,
+          transcript: finalTranscript,
+          early: pass && wasEarly,
+          lessonId: resultIdentity.lesson,
+          stepId: resultIdentity.step,
+          attemptId: resultIdentity.attempt,
         );
       }
-      if (_closed || generation != _generation || !active.value) return;
+      await _waitWhilePaused(generation);
+      if (!_currentScore(generation)) return;
       if (result.passed) {
+        _answerDesired = false;
         active.value = false;
         _hintTimer?.cancel();
         modelAnswer.value = '';
         _reader.playing = true;
         onResult(result);
-      } else if (!wasEarly) {
+      } else if (!_early) {
         if (result.confirmed) _failed++;
         feedback.value = result.hint;
         wordFeedback.value = result.words;
         if (_failed >= 4) {
+          _answerDesired = false;
           active.value = false;
           _reader.playing = true;
           _hintTimer?.cancel();
           onResult(
-            const SpeakingResult(
+            SpeakingResult(
               passed: false,
               deferred: true,
               hint: '这一句留到复习，我们继续。',
+              transcript: result.transcript,
+              lessonId: resultIdentity.lesson,
+              stepId: resultIdentity.step,
+              attemptId: resultIdentity.attempt,
             ),
           );
         } else {
@@ -286,17 +414,34 @@ class SpeakingSession {
         }
       }
     } catch (_) {
-      if (!_closed && generation == _generation && active.value && !wasEarly) {
+      await _waitWhilePaused(generation);
+      if (_currentScore(generation) && !_early) {
         feedback.value = '这次暂时没确认，再说一次。';
+        onResult(
+          SpeakingResult(
+            passed: false,
+            hint: feedback.value,
+            transcript: transcript.value,
+            lessonId: _lesson,
+            stepId: _step,
+            attemptId: '$sessionId-$generation-$_attempt',
+          ),
+        );
       }
     } finally {
       if (!_closed && generation == _generation) {
         _busy = false;
+        _submitted = false;
+        _pauseRetainedScore = false;
+        if (_answerDesired && !_modelSuspended && !_paused && _inputReady)
+          active.value = true;
         if (active.value) {
+          _reader.playing = false;
           _reader.resumeCapture();
           // A failed utterance during narration must not suppress help forever.
           // Each resumed answer window gets its own silence deadline.
           _heard = false;
+          _utteranceEarly = null;
           if (!_early) waitForAnswer();
         }
       }
@@ -307,10 +452,17 @@ class SpeakingSession {
     _generation++;
     _hintTimer?.cancel();
     active.value = false;
+    _answerDesired = false;
+    voiceDetected.value = false;
     _busy = false;
     _heard = false;
+    _utteranceEarly = null;
     _supported = false;
     _modelSuspended = false;
+    _submitted = _pauseRetainedScore = _paused = false;
+    final paused = _pauseRelease;
+    _pauseRelease = null;
+    if (paused != null && !paused.isCompleted) paused.complete();
     _reader.playing = true;
     _reader.target('', 'cancelled:$_generation');
     transcript.value = '';
@@ -325,44 +477,136 @@ class SpeakingSession {
     // confirmed failure count or the correction currently visible on the board.
     final token = ++_generation;
     _modelSuspended = true;
+    _answerDesired = false;
+    _utteranceEarly = null;
     _hintTimer?.cancel();
     active.value = false;
+    voiceDetected.value = false;
     _busy = false;
     _reader.playing = true;
     _reader.target('', 'model:$token');
     return token;
   }
 
-  void resumeAfterModel(int token) {
+  Future<void> resumeAfterModel(int token) async {
     if (_closed || token != _generation || !_modelSuspended) return;
     _modelSuspended = false;
     final practice = _practice;
-    if (practice == null || !_reader.enabled) return;
+    if (practice == null) return;
     final target =
         practice['target'] as String? ??
         (practice['modelAnswers'] as List?)?.firstOrNull as String? ??
         '';
-    _reader.target(target, '$_lesson:$_step:$_generation');
+    _reader.target(
+      target,
+      '$_lesson:$_step:$_generation',
+      recognizeOnly: practice['mode'] == 'open',
+    );
     _heard = false;
-    active.value = true;
+    _utteranceEarly = null;
+    _answerDesired = true;
+    active.value = false;
     _reader.resumeCapture();
-    if (!_early) waitForAnswer();
+    try {
+      await _ensureCapture();
+      if (_closed || token != _generation) return;
+      if (!_inputReady) throw StateError('收音连接尚未恢复，请点右箭头重试');
+      _captureFault = false;
+      feedback.value = '';
+      active.value = true;
+      if (!_early) waitForAnswer();
+    } catch (error) {
+      if (_closed || token != _generation) return;
+      _answerDesired = false;
+      active.value = false;
+      final message = feedback.value.isNotEmpty
+          ? feedback.value
+          : error is StateError
+          ? error.message.toString()
+          : '收音未恢复，请点右箭头重试';
+      feedback.value = message;
+      throw StateError(message);
+    }
   }
 
   Future<void> pause() async {
-    if (_closed) return;
-    cancel();
+    if (_closed || _paused) return;
+    _paused = true;
+    _pauseRelease = Completer<void>();
+    _hintTimer?.cancel();
+    active.value = false;
+    voiceDetected.value = false;
+    _reader.playing = true;
+    if (_submitted && _busy) {
+      // A submitted judgement belongs to this question and survives a dialog.
+      _pauseRetainedScore = true;
+    } else if (_answerDesired && !_modelSuspended) {
+      // The interrupted, unsubmitted recording must not submit its tail later.
+      _generation++;
+      _busy = false;
+      _utteranceEarly = null;
+      _reader.target('', 'pause:$_generation');
+    }
   }
 
-  void dispose() {
+  Future<void> resume() async {
+    if (_closed || !_paused) return;
+    if (_answerDesired && !_modelSuspended) {
+      await _ensureCapture();
+      if (_closed || !_paused) return;
+      if (!_inputReady) throw StateError('收音尚未恢复，请重试本段');
+      if (!_pauseRetainedScore) {
+        final practice = _practice;
+        if (practice != null) {
+          final target =
+              practice['target'] as String? ??
+              (practice['modelAnswers'] as List?)?.firstOrNull as String? ??
+              '';
+          _reader.target(
+            target,
+            '$_lesson:$_step:$_generation',
+            recognizeOnly: practice['mode'] == 'open',
+          );
+          _heard = false;
+          _reader.playing = false;
+          _reader.resumeCapture();
+        }
+      }
+      active.value = !_busy;
+    }
+    _paused = false;
+    final paused = _pauseRelease;
+    _pauseRelease = null;
+    if (paused != null && !paused.isCompleted) paused.complete();
+    if (_answerDesired && !_modelSuspended && !_busy && !_early)
+      waitForAnswer();
+  }
+
+  Future<void> releaseCapture() => _reader.stop();
+
+  Future<void> resumeCaptureAfterBackground() async {
+    final reader = _reader;
+    if (reader is TrialReader) {
+      await reader.resumeFromBackground();
+    } else {
+      await _ensureCapture();
+    }
+  }
+
+  Future<void> release() => _release ??= () async {
     if (_closed) return;
     cancel();
     _closed = true;
-    unawaited(_reader.dispose());
+    await _reader.dispose();
     transcript.dispose();
     modelAnswer.dispose();
     feedback.dispose();
     wordFeedback.dispose();
     active.dispose();
+    voiceDetected.dispose();
+  }();
+
+  void dispose() {
+    unawaited(release());
   }
 }
