@@ -210,6 +210,33 @@ class ReceiptHarness {
 }
 
 void main() {
+  testWidgets(
+    'repeating the other speaker immediately reveals the persistent model answer',
+    (tester) async {
+      final h = Harness(
+        (request) async => reply(request, {
+          'passed': false,
+          'confirmed': true,
+          'source': 'context_echo',
+          'showModelAnswer': true,
+          'hint': '这是我刚才说的话，试着向我道谢。',
+          'replyKey': null,
+        }),
+      );
+      try {
+        await h.begin();
+        await h.reader.speak('Here you are.');
+        expect(h.results.single.passed, isFalse);
+        expect(h.session.feedback.value, '这是我刚才说的话，试着向我道谢。');
+        expect(h.session.modelAnswer.value, 'A pen, please.');
+        await tester.pump(const Duration(milliseconds: 100));
+        h.reader.onSpeechStart?.call();
+        expect(h.session.modelAnswer.value, 'A pen, please.');
+      } finally {
+        h.dispose();
+      }
+    },
+  );
   for (final fixed in [true, false]) {
     testWidgets(
       'V2 ${fixed ? 'fixed' : 'open'} judgement uploads only immutable receipt metadata',
@@ -577,40 +604,39 @@ void main() {
     },
   );
 
-  testWidgets(
-    'speech already in flight at the narration boundary delays the hint',
-    (tester) async {
-      final pending = Completer<http.Response>();
-      late http.Request request;
-      final h = Harness((incoming) {
-        request = incoming;
-        return pending.future;
-      });
-      try {
-        await h.begin(early: true);
-        final answer = h.reader.speak('Coffee.');
-        await tester.pump();
-        h.session.waitForAnswer();
-        await tester.pump(const Duration(seconds: 2));
-        expect(h.session.modelAnswer.value, '');
-        pending.complete(
-          reply(request, {
-            'passed': false,
-            'confirmed': true,
-            'hint': '',
-            'replyKey': null,
-          }),
-        );
-        await answer;
-        await tester.pump(const Duration(seconds: 2));
-        expect(h.session.modelAnswer.value, 'A pen, please.');
-        expect(h.results, hasLength(1));
-        expect(h.results.single.passed, isFalse);
-      } finally {
-        h.dispose();
-      }
-    },
-  );
+  testWidgets('speech in flight cannot suppress open dialogue help forever', (
+    tester,
+  ) async {
+    final pending = Completer<http.Response>();
+    late http.Request request;
+    final h = Harness((incoming) {
+      request = incoming;
+      return pending.future;
+    });
+    try {
+      await h.begin(early: true);
+      final answer = h.reader.speak('Coffee.');
+      await tester.pump();
+      h.session.waitForAnswer();
+      await tester.pump(const Duration(seconds: 2));
+      expect(h.session.modelAnswer.value, 'A pen, please.');
+      pending.complete(
+        reply(request, {
+          'passed': false,
+          'confirmed': true,
+          'hint': '',
+          'replyKey': null,
+        }),
+      );
+      await answer;
+      await tester.pump(const Duration(seconds: 2));
+      expect(h.session.modelAnswer.value, 'A pen, please.');
+      expect(h.results, hasLength(1));
+      expect(h.results.single.passed, isFalse);
+    } finally {
+      h.dispose();
+    }
+  });
 
   testWidgets('an early correct answer is returned once without help', (
     tester,

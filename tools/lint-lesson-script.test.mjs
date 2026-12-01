@@ -22,6 +22,26 @@ test('review sample passes and retains human review requirements', () => {
   assert.equal(report.manualReviewRequired, true);
   assert.equal(report.lessons[0].openTurns, 2);
 });
+test('open dialogue rejects a large English target and requires performed context plus spoken hand-off',()=>{
+ assert(has(check(draft=>{draft.steps.find(s=>s.practice?.mode==='open').board={en:'pen',zh:'笔'};}),'OPEN_BOARD_PROMPT'));
+ assert(has(check(draft=>{delete draft.steps.find(s=>s.id==='s45').practice.contextClipId;}),'OPEN_SPOKEN_CONTEXT_REQUIRED'));
+ assert(has(check(draft=>{delete draft.steps.find(s=>s.id==='s45').practice.promptClipId;}),'OPEN_SPOKEN_PROMPT_REQUIRED'));
+ assert(has(check(draft=>{draft.steps.find(s=>s.id==='s45').board.context.en="I'm Ben.";}),'OPEN_CONTEXT_BOARD'));
+});
+test('adjacent identical English demonstration is rejected before production', () => {
+  const report=check(draft=>{
+    const first=draft.steps.findIndex(step=>step.speech?.lang==='en');
+    draft.steps.splice(first+1,0,{...structuredClone(draft.steps[first]),id:'duplicate-demo'});
+  });
+  assert(has(report,'ADJACENT_ENGLISH_REPLAY'));
+});
+test('TTS punctuation may remove a short-phrase comma but cannot change words or meaning', () => {
+  const valid=check(draft=>{const step=draft.steps.find(step=>step.speech?.text==='A pen, please.');step.speech.ttsText='A pen please.';});
+  assert.equal(has(valid,'TTS_TEXT_POLICY'),false);
+  for(const ttsText of ['A pencil please.','Please a pen.','A pen please!']){
+    assert(has(check(draft=>{const step=draft.steps.find(step=>step.speech?.text==='A pen, please.');step.speech.ttsText=ttsText;}),'TTS_TEXT_POLICY'));
+  }
+});
 test('20 Chinese characters pass, 21 and 26 warn, 27 block', () => {
   assert.equal(has(check(draft => firstZh(draft).speech.text = '字'.repeat(20)), 'CHINESE_LENGTH', 'warning'), false);
   for (const length of [21, 26]) {

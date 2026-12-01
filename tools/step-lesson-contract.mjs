@@ -1,4 +1,5 @@
 const normalized = text => String(text ?? '').toLowerCase().replaceAll('’', "'").match(/[a-z]+(?:'[a-z]+)?/g)?.join(' ') ?? '';
+import {openDialogueErrors} from './open-dialogue-contract.mjs';
 const hasText = text => typeof text === 'string' && text.trim().length > 0;
 
 // The same released JSON is installed as the trial server's registry. Neither
@@ -6,6 +7,12 @@ const hasText = text => typeof text === 'string' && text.trim().length > 0;
 export function stepLessonContract(lesson) {
   const errors = [], compiled = lesson.schema === 'snow-speaks.step-lesson/1';
   const steps = lesson.steps ?? [], byId = new Map(steps.map(step => [step.id, step]));
+  for(let i=1;i<steps.length;i++){
+    const previous=steps[i-1],current=steps[i];
+    if(previous.speech?.lang==='en'&&current.speech?.lang==='en'&&previous.audio?.sha256&&previous.audio.sha256===current.audio?.sha256){
+      errors.push({stepId:current.id,code:'ADJACENT_ENGLISH_REPLAY'});
+    }
+  }
   const playable = clip => clip?.speech?.lang === 'en' && hasText(clip.speech.text) &&
     (!compiled || (clip.audio?.bytes > 0 && /^[a-f0-9]{64}$/.test(clip.audio.sha256 ?? '') &&
       hasText(clip.audio.url) && clip.audio.duration > 0));
@@ -25,6 +32,7 @@ export function stepLessonContract(lesson) {
     const target = task.mode === 'repeat' ? task.target : task.modelAnswers?.[0];
     if (!hasText(target) || !full(task, target)) fail('COMPLETE_DEMO_REQUIRED');
     if (task.mode === 'open') {
+      for(const code of openDialogueErrors(step,lesson)) fail(code);
       if (!Array.isArray(task.requiredMeaning) || !task.requiredMeaning.length) fail('OPEN_MEANING_REQUIRED');
       if (!Array.isArray(task.replyKeys) || !task.replyKeys.length || task.replyKeys.some(key => !lesson.replyClips?.[key])) fail('OPEN_REPLY_REQUIRED');
       if (!hasText(task.feedbackKey) || (compiled && !lesson.feedback?.openHints?.[task.feedbackKey])) fail('OPEN_FEEDBACK_REQUIRED');

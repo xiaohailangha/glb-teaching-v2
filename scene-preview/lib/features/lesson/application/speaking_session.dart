@@ -76,7 +76,7 @@ class SpeakingSession {
   String? get trialSessionId =>
       _trialSessionId ??
       (_reader is TrialReader
-          ? (_reader as TrialReader).serverSessionId
+          ? _reader.serverSessionId
           : null);
   final transcript = ValueNotifier<String>('');
   final modelAnswer = ValueNotifier<String>('');
@@ -94,8 +94,7 @@ class SpeakingSession {
 
     void onSpeechStart() {
       if (_closed || !active.value) return;
-      _hintTimer?.cancel();
-      _heard = true;
+      if (_practice?['mode'] != 'open') _hintTimer?.cancel();
       _utteranceEarly = _early;
       voiceDetected.value = true;
       feedback.value = '';
@@ -129,7 +128,7 @@ class SpeakingSession {
   Map<String, dynamic>? _practice;
   String _lesson = '', _step = '';
   int _generation = 0, _attempt = 0, _failed = 0;
-  bool _closed = false, _early = false, _heard = false, _busy = false;
+  bool _closed = false, _early = false, _busy = false;
   bool _supported = false;
   bool? _utteranceEarly;
   bool _modelSuspended = false;
@@ -298,21 +297,23 @@ class SpeakingSession {
   }
 
   bool get _inputReady =>
-      _reader is TrialReader ? (_reader as TrialReader).ready : _reader.enabled;
+      _reader is TrialReader ? _reader.ready : _reader.enabled;
 
   void waitForAnswer() {
     _early = false;
     final reader = _reader;
     if (reader is TrialReader) reader.setTrialEarly(false);
-    if (_closed || _paused || !active.value || !_reader.enabled || _busy)
-      return;
+    if (_closed || _paused || !active.value || !_reader.enabled) return;
     final answers = _practice?['modelAnswers'] as List?;
-    if (_practice?['mode'] != 'open' || _heard || answers?.isEmpty != false)
+    if (_practice?['mode'] != 'open' ||
+        answers?.isEmpty != false ||
+        modelAnswer.value.isNotEmpty ||
+        _hintTimer?.isActive == true)
       return;
     _hintTimer?.cancel();
     final generation = _generation;
     _hintTimer = Timer(const Duration(seconds: 2), () {
-      if (!_closed && generation == _generation && active.value && !_heard) {
+      if (!_closed && generation == _generation && active.value) {
         modelAnswer.value = answers!.first as String;
         _supported = true;
       }
@@ -344,7 +345,8 @@ class SpeakingSession {
         throw StateError('本次作答已取消');
       response = await post();
     }
-    final result = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final result =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     if (response.statusCode != 200)
       throw _SpeakingRequestException(
         result['error'] ?? '暂时未能确认，请再说一次',
@@ -447,6 +449,14 @@ class SpeakingSession {
             throw StateError('本次回应未能确认，请再说一次');
           if (!_currentScore(generation)) return;
           transcript.value = finalTranscript;
+          if (!pass && response['showModelAnswer'] == true) {
+            final answers = practice['modelAnswers'] as List?;
+            if (answers?.isNotEmpty == true) {
+              modelAnswer.value = answers!.first as String;
+              _supported = true;
+              _hintTimer?.cancel();
+            }
+          }
           result = SpeakingResult(
             passed: pass,
             confirmed: response['confirmed'] == true,
@@ -572,7 +582,6 @@ class SpeakingSession {
           _reader.resumeCapture();
           // A failed utterance during narration must not suppress help forever.
           // Each resumed answer window gets its own silence deadline.
-          _heard = false;
           _utteranceEarly = null;
           if (!_early) waitForAnswer();
         }
@@ -587,7 +596,6 @@ class SpeakingSession {
     _answerDesired = false;
     voiceDetected.value = false;
     _busy = false;
-    _heard = false;
     _utteranceEarly = null;
     _supported = false;
     _modelSuspended = false;
@@ -636,7 +644,6 @@ class SpeakingSession {
       _generation,
       recognizeOnly: practice['mode'] == 'open',
     );
-    _heard = false;
     _utteranceEarly = null;
     _answerDesired = true;
     active.value = false;
@@ -703,7 +710,6 @@ class SpeakingSession {
             _generation,
             recognizeOnly: practice['mode'] == 'open',
           );
-          _heard = false;
           _reader.playing = false;
           _reader.resumeCapture();
         }

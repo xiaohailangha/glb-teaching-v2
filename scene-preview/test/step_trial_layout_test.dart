@@ -43,8 +43,9 @@ class _Speaking extends Fake implements SpeakingSession {
 class _Session extends LessonController implements LessonSession {
   _Session() {
     boardState.board.value = {
-      'en': 'Could I borrow a pen, please?',
-      'zh': '能借支笔吗？',
+      'prompt': '轮到你回应',
+      'zh': '向我开口借一支笔',
+      'context': {'speaker': 'Leo', 'en': 'Here you are.', 'zh': '给你。'},
     };
     boardState.caption.value = '先说说你需要什么，再试着开口借一支笔。';
   }
@@ -159,13 +160,18 @@ void main() {
         await tester.pumpWidget(_frame(session, size, safe));
         await tester.pump();
         expect(tester.takeException(), isNull);
-        final board = find.byWidgetPredicate(
-          (widget) =>
-              widget is LearningText &&
-              widget.text == 'Could I borrow a pen, please?' &&
-              !widget.singleLineCaption,
-        );
+        final board = find.byKey(const ValueKey('open-dialogue-prompt'));
         expect(board, findsOneWidget);
+        expect(tester.widget<Text>(board).data, '轮到你回应');
+        final contextLine = find.byKey(const ValueKey('open-dialogue-context'));
+        expect(tester.widget<Text>(contextLine).style!.fontSize, lessThan(28));
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is LearningText && widget.text == 'Here you are.',
+          ),
+          findsNothing,
+        );
         final caption = find.byWidgetPredicate(
           (widget) => widget is LearningText && widget.singleLineCaption,
         );

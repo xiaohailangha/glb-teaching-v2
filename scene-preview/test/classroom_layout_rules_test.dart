@@ -9,7 +9,6 @@ import 'package:snow_speaks/features/lesson/presentation/adult_course_panel.dart
 import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 import 'package:snow_speaks/features/lesson/presentation/ipa_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/learning_text.dart';
-import 'package:snow_speaks/features/lesson/presentation/trial_presentation.dart';
 
 import 'teaching_trial_test.dart' show TrialFixture, content;
 

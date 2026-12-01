@@ -622,34 +622,62 @@ class StepTrialPanel extends StatelessWidget {
     final en = board['en'] as String? ?? '', zh = board['zh'] as String? ?? '';
     final ipa = board['ipa'] as String? ?? '', pos = board['pos'] as String?;
     final wordType = TrialType(layout.reading.size);
+    final open = session.currentStep['practice']?['mode'] == 'open';
+    final contextLine = board['context'] as Map?;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ValueListenableBuilder<(String, int?)>(
-          valueListenable: session.boardState.focus,
-          builder: (context, focus, _) =>
-              ValueListenableBuilder<List<Map<String, dynamic>>>(
-                valueListenable: session.speaking.wordFeedback,
-                builder: (context, _, _) => LearningText(
-                  en,
-                  controller: session,
-                  size: math.min(compact ? 28.0 : 44.0, type.main(en)),
-                  trailing: TeachingEnginePanel.wordClassTag(pos, wordType),
-                  trailingWidth: TeachingEnginePanel.wordClassWidth(
-                    pos,
-                    wordType,
-                  ),
-                  focusPhrase: focus.$1,
-                  focusOccurrence: focus.$2,
-                  animateFocus: true,
-                  waveWordMarks: true,
-                  redCorrections: true,
-                  animate: false,
+        if (open) ...[
+          if (contextLine != null)
+            Padding(
+              padding: EdgeInsets.only(bottom: compact ? 7 : 12),
+              child: Text(
+                '${contextLine['speaker'] ?? 'Leo'}: “${contextLine['en'] ?? ''}”（${contextLine['zh'] ?? ''}）',
+                key: const ValueKey('open-dialogue-context'),
+                maxLines: 2,
+                style: TextStyle(
+                  fontSize: type.caption,
+                  color: Colors.white60,
+                  height: 1.3,
                 ),
               ),
-        ),
-        if (ipa.isNotEmpty)
+            ),
+          Text(
+            board['prompt'] as String? ?? '轮到你回应',
+            key: const ValueKey('open-dialogue-prompt'),
+            style: TextStyle(
+              fontSize: compact ? 25 : 34,
+              fontWeight: FontWeight.w500,
+              color: Colors.white,
+            ),
+          ),
+        ],
+        if (!open)
+          ValueListenableBuilder<(String, int?)>(
+            valueListenable: session.boardState.focus,
+            builder: (context, focus, _) =>
+                ValueListenableBuilder<List<Map<String, dynamic>>>(
+                  valueListenable: session.speaking.wordFeedback,
+                  builder: (context, _, _) => LearningText(
+                    en,
+                    controller: session,
+                    size: math.min(compact ? 28.0 : 44.0, type.main(en)),
+                    trailing: TeachingEnginePanel.wordClassTag(pos, wordType),
+                    trailingWidth: TeachingEnginePanel.wordClassWidth(
+                      pos,
+                      wordType,
+                    ),
+                    focusPhrase: focus.$1,
+                    focusOccurrence: focus.$2,
+                    animateFocus: true,
+                    waveWordMarks: true,
+                    redCorrections: true,
+                    animate: false,
+                  ),
+                ),
+          ),
+        if (!open && ipa.isNotEmpty)
           IpaText(
             ipa,
             controller: session,

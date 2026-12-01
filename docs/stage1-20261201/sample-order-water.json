@@ -43,6 +43,32 @@
         "phrase": "You're welcome.",
         "occurrence": 0
       }
+    },
+    "prompt_s39": {
+      "id": "s38",
+      "stage": "dialogue",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "我就在旁边，你想喝点水。"
+      }
+    },
+    "prompt_s41": {
+      "id": "s40",
+      "stage": "dialogue",
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "水递过来了，接着回应我。"
+      }
     }
   },
   "steps": [
@@ -97,24 +123,6 @@
       }
     },
     {
-      "id": "s04",
-      "stage": "word",
-      "board": {
-        "en": "water",
-        "zh": "水",
-        "pos": "名词",
-        "ipa": "/ˈwɔːtə/"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Water."
-      },
-      "highlight": {
-        "phrase": "water",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s05",
       "stage": "word",
       "board": {
@@ -126,6 +134,24 @@
       "speech": {
         "lang": "zh",
         "text": "后面轻轻收住，轮到你。"
+      },
+      "highlight": {
+        "phrase": "water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s04",
+      "stage": "word",
+      "board": {
+        "en": "water",
+        "zh": "水",
+        "pos": "名词",
+        "ipa": "/ˈwɔːtə/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Water."
       },
       "highlight": {
         "phrase": "water",
@@ -287,22 +313,6 @@
       }
     },
     {
-      "id": "s15",
-      "stage": "chunk",
-      "board": {
-        "en": "some water",
-        "zh": "一些水"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Some water."
-      },
-      "highlight": {
-        "phrase": "some water",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s16",
       "stage": "chunk",
       "board": {
@@ -312,6 +322,22 @@
       "speech": {
         "lang": "zh",
         "text": "一小口气说完，你来。"
+      },
+      "highlight": {
+        "phrase": "some water",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s15",
+      "stage": "chunk",
+      "board": {
+        "en": "some water",
+        "zh": "一些水"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Some water."
       },
       "highlight": {
         "phrase": "some water",
@@ -339,7 +365,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Water, please."
+        "text": "Water, please.",
+        "ttsText": "Water please."
       },
       "highlight": {
         "phrase": "Water, please.",
@@ -371,7 +398,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Water, please."
+        "text": "Water, please.",
+        "ttsText": "Water please."
       },
       "highlight": {
         "phrase": "Water, please.",
@@ -403,7 +431,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Some water, please."
+        "text": "Some water, please.",
+        "ttsText": "Some water please."
       },
       "highlight": {
         "phrase": "Some water, please.",
@@ -435,7 +464,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Some water, please."
+        "text": "Some water, please.",
+        "ttsText": "Some water please."
       },
       "highlight": {
         "phrase": "Some water, please.",
@@ -643,27 +673,11 @@
       }
     },
     {
-      "id": "s38",
-      "stage": "dialogue",
-      "board": {
-        "en": "water",
-        "zh": "水",
-        "pos": "名词",
-        "ipa": "/ˈwɔːtə/"
-      },
-      "speech": {
-        "lang": "zh",
-        "text": "我就在旁边，你想喝点水。"
-      }
-    },
-    {
       "id": "s39",
       "stage": "dialogue",
       "board": {
-        "en": "water",
-        "zh": "水",
-        "pos": "名词",
-        "ipa": "/ˈwɔːtə/"
+        "prompt": "轮到你回应",
+        "zh": "向我开口要一些水"
       },
       "practice": {
         "mode": "open",
@@ -684,27 +698,21 @@
         "rejectedExamples": [
           "Some coffee, please.",
           "I do not want water."
-        ]
-      }
-    },
-    {
-      "id": "s40",
-      "stage": "dialogue",
-      "board": {
-        "en": "Here you are.",
-        "zh": "给你。"
-      },
-      "speech": {
-        "lang": "zh",
-        "text": "水递过来了，接着回应我。"
+        ],
+        "promptClipId": "prompt_s39"
       }
     },
     {
       "id": "s41",
       "stage": "dialogue",
       "board": {
-        "en": "Here you are.",
-        "zh": "给你。"
+        "prompt": "轮到你回应",
+        "zh": "接过水，向对方道谢",
+        "context": {
+          "speaker": "Leo",
+          "en": "Here you are.",
+          "zh": "给你。"
+        }
       },
       "practice": {
         "mode": "open",
@@ -723,7 +731,15 @@
         "rejectedExamples": [
           "No.",
           "Some water, please."
-        ]
+        ],
+        "promptClipId": "prompt_s41",
+        "contextClipId": "serve_water",
+        "context": {
+          "speaker": "Leo",
+          "text": "Here you are.",
+          "zh": "给你。",
+          "echoHint": "这是我刚才说的话，试着向我道谢。"
+        }
       }
     },
     {
@@ -751,7 +767,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Some water, please."
+        "text": "Some water, please.",
+        "ttsText": "Some water please."
       },
       "highlight": {
         "phrase": "Some water, please.",

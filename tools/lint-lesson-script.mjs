@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {stepLessonContract} from './step-lesson-contract.mjs';
+import {validatedTtsText} from './step-prosody.mjs';
+import {openDialogueErrors} from './open-dialogue-contract.mjs';
 
 export const policy = Object.freeze({
   chineseWarning: 20, chineseError: 26, chineseAverageMax: 13.5,
@@ -62,11 +64,23 @@ export function lintLessonScript(input) {
     const ids = new Set();
     let chinese = 0, english = 0, totalHan = 0, maxHan = 0, focused = 0, spoken = 0, openTurns = 0;
     let run = 0, lastLang = '', longestRun = 0;
+    let previousStep = null;
     for (const step of steps) {
+      if (!legacy && previousStep?.speech?.lang === 'en' && step.speech?.lang === 'en') {
+        const previousHash = previousStep.audio?.sha256, hash = step.audio?.sha256;
+        if (previousHash && hash ? previousHash === hash : words(previousStep.speech.text).join(' ') === words(step.speech.text).join(' ')) {
+          add('error', 'ADJACENT_ENGLISH_REPLAY', lesson.id, step, 'Adjacent English demonstrations must not replay the same recording; insert a meaningful teaching cue.');
+        }
+      }
+      previousStep = step;
       if (!hasText(step.id) || ids.has(step.id)) add('error', 'STEP_ID', lesson.id, step, 'Step ID must be present and unique');
       ids.add(step.id);
       const speech = step.speech;
       if (speech) {
+        if (speech.ttsText !== undefined) {
+          try { validatedTtsText(speech); }
+          catch (error) { add('error', 'TTS_TEXT_POLICY', lesson.id, step, error.message); }
+        }
         const value = speech.text;
         if (!hasText(value)) add('error', 'EMPTY_SPEECH', lesson.id, step, 'Speech text is required');
         else {
@@ -94,12 +108,13 @@ export function lintLessonScript(input) {
         add('error', 'EMPTY_STEP', lesson.id, step, 'Step requires speech or practice');
       }
       const board = step.board;
-      if (!board || !hasText(board.en) || hanCount(board.en) || !words(board.en).length) {
+      if (step.practice?.mode !== 'open' && (!board || !hasText(board.en) || hanCount(board.en) || !words(board.en).length)) {
         add('error', 'BOARD_ENGLISH', lesson.id, step, 'Main board must contain readable English');
       }
       if (board && (board.picture || board.image || board.imageUrl)) add('error', 'BOARD_IMAGE', lesson.id, step, 'Teaching images are forbidden');
       if (!legacy && board) {
-        const unknown = Object.keys(board).filter(key => !['en', 'zh', 'ipa', 'pos'].includes(key));
+        const allowedBoard = step.practice?.mode === 'open' ? ['prompt','zh','context'] : ['en','zh','ipa','pos'];
+        const unknown = Object.keys(board).filter(key => !allowedBoard.includes(key));
         if (unknown.length) add('error', 'BOARD_FIELDS', lesson.id, step, 'Unexpected board fields', {fields: unknown});
         if (board.pos && !positions.has(board.pos)) add('error', 'WORD_CLASS', lesson.id, step, 'Use a standard word-class label');
       }
@@ -136,6 +151,7 @@ export function lintLessonScript(input) {
         if (!['repeat', 'open'].includes(step.practice.mode)) add('error', 'PRACTICE_MODE', lesson.id, step, 'Practice mode must be repeat or open');
         if (step.practice.mode === 'open') {
           openTurns++;
+          if (!legacy) for(const code of openDialogueErrors(step,input)) add('error',code,lesson.id,step,'Open dialogue requires a Chinese action prompt and cached spoken context/prompt.');
           if (!legacy && (!hasText(step.practice.taskIntent) || !Array.isArray(step.practice.modelAnswers) ||
               !step.practice.modelAnswers.length || step.practice.modelAnswers.some(answer => !hasText(answer) || hanCount(answer)))) {
             add('error', 'OPEN_TASK', lesson.id, step, 'Open turn needs an intent and English model answers');

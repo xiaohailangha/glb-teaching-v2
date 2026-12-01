@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {stepLessonContract} from './step-lesson-contract.mjs';
+import {validatedTtsText,prosodyQa,normalizedEnglishTokens,verifyAnchorPcmBounds} from './step-prosody.mjs';
+import {readStepAudioEvidence} from './step-audio-evidence.mjs';
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
+const {readWave}=await import(pathToFileURL(path.resolve(appRoot,'../server/services/tencent-speech.mjs')));
 const output = path.resolve(process.argv[2] || path.join(appRoot, 'work/step-trial-media-20261201'));
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -32,6 +35,7 @@ const sources = ['sample-lesson.json', 'sample-order-water.json', 'sample-ask-re
 const stats = [];
 const usedMedia = new Set();
 let focusEvents = 0, mouthEvents = 0, captionEvents = 0, clipsChecked = 0;
+const prosodyChecks=[];
 const monotonic = (values, duration) => {
   let previous = -1;
   for (const time of values) {
@@ -50,6 +54,10 @@ for (let i = 0; i < catalog.lessons.length; i++) {
   assert.equal(lesson.sourceSha256, hash(sourceBytes), 'Compiled lesson does not match current authored source');
   assert.equal(lesson.voice, 403008);
   assert.deepEqual(lesson.steps.map(step => step.id), source.steps.map(step => step.id));
+  for(let n=1;n<lesson.steps.length;n++){
+    const previous=lesson.steps[n-1],current=lesson.steps[n];
+    if(previous.speech?.lang==='en'&&current.speech?.lang==='en')assert.notEqual(previous.audio?.sha256,current.audio?.sha256,'Adjacent English steps repeat identical MP3: '+lesson.id+' '+previous.id+' '+current.id);
+  }
   let duration = 0;
   for (const step of [...lesson.steps, ...Object.values(lesson.replyClips), ...Object.values(lesson.replays)]) {
     if (step.practice?.mode === 'open') {
@@ -61,21 +69,37 @@ for (let i = 0; i < catalog.lessons.length; i++) {
     assert(asset && step.audio.sha256 === asset.sha256 && step.audio.bytes === asset.bytes, 'Broken external audio link');
     assert(step.audio.duration > .2 && step.audio.duration < 15);
     const key = path.basename(step.audio.url, '.mp3');
-    const originalProof = path.join(output, 'cache', key + '.proof.json');
-    if (fs.existsSync(originalProof)) {
-      const proof = read(originalProof);
-      assert.equal(proof.config.voice, 403008);
-      assert.equal(proof.config.text, step.speech.text);
-      assert.equal(proof.config.language, step.speech.lang);
-      assert(proof.proof.correlation >= .98);
-      assert(Math.abs(proof.proof.originalSamples - proof.proof.decodedSamples) <= 32);
-      assert.equal(proof.audio.duration, step.audio.duration);
-    } else {
-      const proof = wordProofs.evidence.find(item => item.audioSha256 === step.audio.sha256);
-      assert(proof && proof.correlation >= .98 && proof.mouthCues >= 2,
-        'A correction clip must retain its verified source/correlation proof');
-      assert.equal(tokens(proof.word), tokens(step.speech.text));
-      assert(proof.measuredWordPhones.length > 0 && /^[a-f0-9]{64}$/.test(proof.sourceWavSha256));
+    const evidence=readStepAudioEvidence(output,step),proof=evidence.proof;
+    assert.equal(proof.config.voice,403008);assert.equal(proof.config.speed,0,'Global English speed changes are forbidden');
+    assert.equal(proof.config.language,step.speech.lang);
+    assert.equal(proof.audio.sha256,step.audio.sha256,'Audio proof belongs to different MP3 bytes');
+    assert.equal(proof.audio.bytes,step.audio.bytes,'Audio proof byte count differs');
+    const ttsText=validatedTtsText(step.speech);
+    assert.deepEqual(normalizedEnglishTokens(proof.ttsText??proof.config.text),normalizedEnglishTokens(ttsText),'TTS proof changed word sequence');
+    if(proof.schema==='snow-speaks.step-audio-proof/2')assert.equal(proof.ttsText,ttsText,'TTS proof does not match whitelisted production text');
+    else assert.equal(proof.config.text,step.speech.text,'Legacy accepted audio must retain original text');
+    assert(proof.proof.correlation>=.98);
+    assert(Math.abs(proof.proof.originalSamples-proof.proof.decodedSamples)<=32);
+    assert.equal(proof.audio.duration,step.audio.duration);
+    if(step.speech.lang==='en'){
+      assert(!proof.contextualContentSlice,'Context-cut content words are forbidden: '+step.speech.text);
+      if(proof.schema==='snow-speaks.step-audio-proof/2'&&normalizedEnglishTokens(step.speech.text).length===1&&normalizedEnglishTokens(step.speech.text)[0]!=='a')assert(proof.anchor||proof.preservedAcceptedAudio,'New isolated content word needs teaching-context provenance');
+      const qa=prosodyQa(step.speech.text,evidence.alignment,{syllables:step.speech.syllables,weakArticle:proof.weakArticle===true});
+      assert(qa.passed,'Prosody QA Gate rejected '+lesson.id+' '+(step.id??'replay')+' '+step.speech.text+': '+JSON.stringify(qa.errors));
+      if(proof.anchor){
+        assert(proof.anchor.losslessPcmSlice===true,'Anchored word must use unchanged source PCM');
+        assert(proof.anchor.leadingMarginMs>=40-.01&&proof.anchor.leadingMarginMs<=60+.01&&proof.anchor.trailingMarginMs>=40-.01&&proof.anchor.trailingMarginMs<=60+.01,'Anchored word must retain natural 40–60ms margins');
+        assert(normalizedEnglishTokens(proof.anchor.text).length>1||/\p{Script=Han}/u.test(proof.anchor.text),'Naked isolated-word TTS is forbidden');
+        for(const name of ['sourceWavPath','localPcmPath'])assert(typeof proof.anchor[name]==='string'&&path.resolve(output,proof.anchor[name]).startsWith(output+path.sep),'Anchored PCM proof must remain inside candidate directory');
+        const sourceWav=fs.readFileSync(path.resolve(output,proof.anchor.sourceWavPath));
+        assert.equal(hash(sourceWav),proof.anchor.sourceWavSha256,'Anchored source WAV hash differs');
+        const sourcePcm=readWave(sourceWav).pcm,localPcm=readWave(fs.readFileSync(path.resolve(output,proof.anchor.localPcmPath))).pcm;
+        const {fromSample,toSample}=proof.anchor;
+        assert(Number.isSafeInteger(fromSample)&&Number.isSafeInteger(toSample)&&fromSample>=0&&toSample>fromSample&&toSample<=sourcePcm.length/2,'Anchored PCM slice bounds are invalid');
+        assert.deepEqual(localPcm,sourcePcm.subarray(fromSample*2,toSample*2),'Anchored word is not the untouched original PCM slice');
+        verifyAnchorPcmBounds(sourcePcm,proof.anchor);
+      }
+      prosodyChecks.push({lessonId:lesson.id,stepId:step.id??null,text:step.speech.text,audioSha256:step.audio.sha256,...qa});
     }
     monotonic(step.visemes.map(cue => cue.time), step.audio.duration);
     assert(step.visemes.length >= 2 && step.visemes.at(-1).id === 0);
@@ -117,5 +141,6 @@ const report = {passed:true,lessons:stats,uniqueMedia:usedMedia.size,publicFiles
   publicBytes:[...listed.values()].reduce((sum, entry)=>sum+entry.bytes,0),clipsChecked,
   captionEvents,mouthEvents,focusEvents,allHashesMatch:true,allSourceHashesCurrent:true,
   allTimesWithinLocalClip:true,allAudioDecodedAndCompared:true};
+report.prosody={passed:true,checks:prosodyChecks.length,policy:'SOE-phone-spans-and-word-gaps/1',measurements:prosodyChecks};
 fs.writeFileSync(path.join(output,'verification-report.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));

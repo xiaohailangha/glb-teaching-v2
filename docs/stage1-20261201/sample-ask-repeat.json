@@ -43,6 +43,48 @@
         "phrase": "You're welcome.",
         "occurrence": 0
       }
+    },
+    "prompt_s39": {
+      "id": "s38",
+      "stage": "dialogue",
+      "board": {
+        "en": "sorry",
+        "zh": "抱歉；没听清时请对方重说",
+        "pos": "形容词",
+        "ipa": "/ˈsɒri/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "刚才有点快，你想请我重说。"
+      }
+    },
+    "context_name": {
+      "id": "s37",
+      "stage": "dialogue",
+      "board": {
+        "en": "I'm Ben.",
+        "zh": "我叫本。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "I'm Ben."
+      },
+      "highlight": {
+        "phrase": "I'm Ben.",
+        "occurrence": 0
+      }
+    },
+    "prompt_s41": {
+      "id": "s40",
+      "stage": "dialogue",
+      "board": {
+        "en": "I'm Ben.",
+        "zh": "我叫本。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这次听清了，回应一下。"
+      }
     }
   },
   "steps": [
@@ -97,24 +139,6 @@
       }
     },
     {
-      "id": "s04",
-      "stage": "word",
-      "board": {
-        "en": "sorry",
-        "zh": "抱歉；没听清时请对方重说",
-        "pos": "形容词",
-        "ipa": "/ˈsɒri/"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Sorry?"
-      },
-      "highlight": {
-        "phrase": "sorry",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s05",
       "stage": "word",
       "board": {
@@ -126,6 +150,24 @@
       "speech": {
         "lang": "zh",
         "text": "声音轻轻往上，表示没听清。"
+      },
+      "highlight": {
+        "phrase": "sorry",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s04",
+      "stage": "word",
+      "board": {
+        "en": "sorry",
+        "zh": "抱歉；没听清时请对方重说",
+        "pos": "形容词",
+        "ipa": "/ˈsɒri/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Sorry?"
       },
       "highlight": {
         "phrase": "sorry",
@@ -265,22 +307,6 @@
       }
     },
     {
-      "id": "s14",
-      "stage": "chunk",
-      "board": {
-        "en": "Say again?",
-        "zh": "再说一次？"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Say again?"
-      },
-      "highlight": {
-        "phrase": "Say again?",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s15",
       "stage": "chunk",
       "board": {
@@ -293,6 +319,22 @@
       },
       "highlight": {
         "phrase": "say again",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s14",
+      "stage": "chunk",
+      "board": {
+        "en": "Say again?",
+        "zh": "再说一次？"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Say again?"
+      },
+      "highlight": {
+        "phrase": "Say again?",
         "occurrence": 0
       }
     },
@@ -333,7 +375,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Sorry, say that again?"
+        "text": "Sorry, say that again?",
+        "ttsText": "Sorry say that again?"
       },
       "highlight": {
         "phrase": "Sorry, say that again?",
@@ -365,7 +408,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Sorry, say that again?"
+        "text": "Sorry, say that again?",
+        "ttsText": "Sorry say that again?"
       },
       "highlight": {
         "phrase": "Sorry, say that again?",
@@ -397,7 +441,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Sorry, say that again?"
+        "text": "Sorry, say that again?",
+        "ttsText": "Sorry say that again?"
       },
       "highlight": {
         "phrase": "Sorry, say that again?",
@@ -509,22 +554,6 @@
       }
     },
     {
-      "id": "s30",
-      "stage": "sentence",
-      "board": {
-        "en": "Thank you.",
-        "zh": "谢谢你。"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Thank you."
-      },
-      "highlight": {
-        "phrase": "Thank you.",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s31",
       "stage": "sentence",
       "board": {
@@ -534,6 +563,22 @@
       "speech": {
         "lang": "zh",
         "text": "跟我轻轻带一遍。"
+      },
+      "highlight": {
+        "phrase": "Thank you.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s30",
+      "stage": "sentence",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Thank you."
       },
       "highlight": {
         "phrase": "Thank you.",
@@ -615,41 +660,16 @@
       }
     },
     {
-      "id": "s37",
-      "stage": "dialogue",
-      "board": {
-        "en": "I'm Ben.",
-        "zh": "我叫本。"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "I'm Ben."
-      },
-      "highlight": {
-        "phrase": "I'm Ben.",
-        "occurrence": 0
-      }
-    },
-    {
-      "id": "s38",
-      "stage": "dialogue",
-      "board": {
-        "en": "sorry",
-        "zh": "抱歉；没听清时请对方重说",
-        "pos": "形容词",
-        "ipa": "/ˈsɒri/"
-      },
-      "speech": {
-        "lang": "zh",
-        "text": "刚才有点快，你想请我重说。"
-      }
-    },
-    {
       "id": "s39",
       "stage": "dialogue",
       "board": {
-        "en": "I'm Ben.",
-        "zh": "我叫本。"
+        "prompt": "轮到你回应",
+        "zh": "没听清名字，请对方再说一遍",
+        "context": {
+          "speaker": "Leo",
+          "en": "I'm Ben.",
+          "zh": "我叫本。"
+        }
       },
       "practice": {
         "mode": "open",
@@ -671,27 +691,28 @@
         "rejectedExamples": [
           "My name is Ben.",
           "No, thank you."
-        ]
-      }
-    },
-    {
-      "id": "s40",
-      "stage": "dialogue",
-      "board": {
-        "en": "I'm Ben.",
-        "zh": "我叫本。"
-      },
-      "speech": {
-        "lang": "zh",
-        "text": "这次听清了，回应一下。"
+        ],
+        "promptClipId": "prompt_s39",
+        "contextClipId": "context_name",
+        "context": {
+          "speaker": "Leo",
+          "text": "I'm Ben.",
+          "zh": "我叫本。",
+          "echoHint": "这是我刚才报的名字，试着请我再说一遍。"
+        }
       }
     },
     {
       "id": "s41",
       "stage": "dialogue",
       "board": {
-        "en": "I'm Ben.",
-        "zh": "我叫本。"
+        "prompt": "轮到你回应",
+        "zh": "这次听清名字了，向对方道谢",
+        "context": {
+          "speaker": "Leo",
+          "en": "I'm Ben.",
+          "zh": "我叫本。"
+        }
       },
       "practice": {
         "mode": "open",
@@ -710,7 +731,15 @@
         "rejectedExamples": [
           "No.",
           "Say again?"
-        ]
+        ],
+        "promptClipId": "prompt_s41",
+        "contextClipId": "repeat_name",
+        "context": {
+          "speaker": "Leo",
+          "text": "I'm Ben.",
+          "zh": "我叫本。",
+          "echoHint": "这是我刚才报的名字，试着向我道谢。"
+        }
       }
     },
     {
@@ -738,7 +767,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Sorry, say that again?"
+        "text": "Sorry, say that again?",
+        "ttsText": "Sorry say that again?"
       },
       "highlight": {
         "phrase": "Sorry, say that again?",

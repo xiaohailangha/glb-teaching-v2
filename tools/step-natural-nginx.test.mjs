@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {rewriteTrialSnippet,splitTrialSnippet,trialExactRoutes,trialAddedRoutes} from './step-natural-nginx.mjs';
+// Checked-in representation of the active location ordering, including quoted
+// regex quantifier braces and nested MIME braces. No ignored work/ input needed.
+const original=String.raw`location ^~ /admin/ {
+  proxy_pass http://127.0.0.1:5297;
+}
+# BEGIN isolated Step trial
+  location = /api/auth/guided/live {
+    proxy_pass http://127.0.0.1:5296;
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
+  }
+  location = /api/guided/lesson-review {
+    proxy_pass http://127.0.0.1:5296;
+    proxy_read_timeout 10s;
+  }
+  location ~ "^/scene/step-trial/trial-vad/[0-9a-f]{16}/[A-Za-z0-9_.-]+\.(?:mjs|js)$" {
+    types { application/javascript mjs js; }
+    default_type application/javascript;
+  }
+  location ~ "^/scene/step-trial/trial-vad/[0-9a-f]{16}/[A-Za-z0-9_.-]+\.wasm$" {
+    types { application/wasm wasm; }
+    default_type application/wasm;
+  }
+  location ~ "^/scene/step-trial/trial-vad/[0-9a-f]{16}/[A-Za-z0-9_.-]+$" {
+    default_type application/octet-stream;
+  }
+  location = /api/guided/judge-open {
+    proxy_pass http://127.0.0.1:5296;
+    proxy_read_timeout 10s;
+  }
+  location = /api/guided/step-oral {
+    proxy_pass http://127.0.0.1:5296;
+    proxy_read_timeout 100s;
+  }
+  location = /api/auth/guided/judge-open {
+    proxy_pass http://127.0.0.1:5296;
+    proxy_read_timeout 10s;
+  }
+  location = /api/auth/guided/step-oral {
+    proxy_pass http://127.0.0.1:5296;
+    proxy_read_timeout 100s;
+  }
+# END isolated Step trial
+  location ^~ /api/auth/ {
+    proxy_pass http://127.0.0.1:5296;
+  }
+`;
+test('production location ordering changes only the trial marker and leaves VAD static routes intact',()=>{
+  const result=rewriteTrialSnippet(original);
+  assert.equal(splitTrialSnippet(result)[0],splitTrialSnippet(original)[0]);
+  assert.equal(splitTrialSnippet(result)[2],splitTrialSnippet(original)[2]);
+  const vad=t=>[...t.matchAll(/  location ~ "\^\/scene\/step-trial\/trial-vad\/[\s\S]*?^  \}/gm)].map(x=>x[0]);
+  assert.equal(vad(original).length,3);assert.deepEqual(vad(result),vad(original));
+  assert.equal((splitTrialSnippet(result)[1].match(/proxy_pass http:\/\/127\.0\.0\.1:5298;/g)||[]).length,9);
+  assert.ok(result.includes('location ^~ /api/auth/guided/address-audio/'));
+  assert.ok(result.includes('proxy_pass http://127.0.0.1:5297;'));
+  assert.ok(result.includes('location ^~ /api/auth/ {\n    proxy_pass http://127.0.0.1:5296;'));
+});
+test('rollback fails closed for every trial API rather than restoring the old text-only judge',()=>{
+  const result=rewriteTrialSnippet(original,{closed:true});
+  for(const route of trialExactRoutes)assert.ok(result.includes(`location = ${route} { return 503; }`));
+  for(const [modifier,route]of trialAddedRoutes)assert.ok(result.includes(`location ${modifier} ${route} { return 503; }`));
+  assert.equal(splitTrialSnippet(result)[0],splitTrialSnippet(original)[0]);
+  assert.equal(splitTrialSnippet(result)[2],splitTrialSnippet(original)[2]);
+});
+test('ambiguous or unexpected production layout is rejected',()=>{
+  assert.throws(()=>rewriteTrialSnippet(original.replace('proxy_pass http://127.0.0.1:5296;','proxy_pass http://127.0.0.1:9999;')));
+  assert.throws(()=>rewriteTrialSnippet(original+'\n# END isolated Step trial'));
+  assert.throws(()=>rewriteTrialSnippet(original.replace('location = /api/auth/guided/live','location /api/auth/guided/live')));
+});

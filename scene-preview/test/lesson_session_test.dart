@@ -241,6 +241,7 @@ class _Rig {
     Map<String, dynamic> feedback = const {},
     Map<String, dynamic> addresses = const {},
     Map<String, dynamic> extraReplays = const {},
+    Map<String, dynamic> extraReplies = const {},
     String nickname = '',
     LeoClassroomAddress? leoAddress,
     MockClient? client,
@@ -262,7 +263,7 @@ class _Rig {
         'steps': steps,
         'feedback': feedback,
         'addresses': addresses,
-        'replyClips': {'ok': _audio('reply-ok')},
+        'replyClips': {'ok': _audio('reply-ok'), ...extraReplies},
         'replays': {
           ...extraReplays,
           'pen': {
@@ -368,6 +369,56 @@ void _markSayWrong(_Rig rig) => rig.speaking.answer(
 );
 
 void main() {
+  test('open turn performs Leo context and Chinese hand-off before enabling answers, including direct re-entry', () async {
+    final turn = _practice('response', 'open');
+    turn['practice']['contextClipId'] = 'context';
+    turn['practice']['promptClipId'] = 'prompt';
+    turn['board'] = {'prompt': '轮到你回应', 'zh': '接过笔，向对方道谢'};
+    final rig = _Rig(
+      [turn],
+      extraReplies: {
+        'context': {
+          ..._audio('context-voice'),
+          'speech': {'lang': 'en', 'text': 'Here you are.'},
+        },
+        'prompt': {
+          ..._audio('prompt-voice'),
+          'speech': {'lang': 'zh', 'text': '笔拿到了，接着回应我。'},
+        },
+      },
+    );
+    addTearDown(rig.dispose);
+    unawaited(rig.session.start());
+    await _flush();
+    expect(rig.session.phase, LessonPhase.playing);
+    expect(rig.speaking.began, isEmpty);
+    expect(rig.player.plays.single.id, 'context-voice');
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'prompt-voice');
+    expect(rig.speaking.began, isEmpty);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.speaking.began.single, (step: 'response', early: false));
+    rig.session.navigateCourse(-1);
+    await _flush();
+    expect(rig.player.plays.last.id, 'context-voice');
+    expect(rig.session.boardState.board.value['prompt'], '轮到你回应');
+  });
+  test(
+    'open turn never opens early capture while preceding narration is playing',
+    () async {
+      final rig = _Rig([_audio('intro'), _practice('open', 'open')]);
+      addTearDown(rig.dispose);
+      unawaited(rig.session.start());
+      await _flush();
+      expect(rig.speaking.began, isEmpty);
+      rig.player.plays.single.finish();
+      await _flush();
+      expect(rig.speaking.began.single, (step: 'open', early: false));
+    },
+  );
   test('nickname and ordinary-turn state commit only when the current audio actually starts', () async {
     final leo = LeoClassroomAddress(trialMode: true);
     final rig = _Rig(

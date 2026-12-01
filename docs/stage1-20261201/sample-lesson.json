@@ -43,6 +43,32 @@
         "phrase": "You're welcome.",
         "occurrence": 0
       }
+    },
+    "prompt_s43": {
+      "id": "s42",
+      "stage": "dialogue",
+      "board": {
+        "en": "pen",
+        "zh": "笔",
+        "pos": "名词",
+        "ipa": "/pen/"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "现在你要写名字，向我借支笔。"
+      }
+    },
+    "prompt_s45": {
+      "id": "s44",
+      "stage": "dialogue",
+      "board": {
+        "en": "Here you are.",
+        "zh": "给你。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "笔拿到了，接着回应我。"
+      }
     }
   },
   "steps": [
@@ -97,24 +123,6 @@
       }
     },
     {
-      "id": "s04",
-      "stage": "word",
-      "board": {
-        "en": "pen",
-        "zh": "笔",
-        "pos": "名词",
-        "ipa": "/pen/"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Pen."
-      },
-      "highlight": {
-        "phrase": "pen",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s05",
       "stage": "word",
       "board": {
@@ -126,6 +134,24 @@
       "speech": {
         "lang": "zh",
         "text": "就是笔。你也来一遍。"
+      },
+      "highlight": {
+        "phrase": "pen",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s04",
+      "stage": "word",
+      "board": {
+        "en": "pen",
+        "zh": "笔",
+        "pos": "名词",
+        "ipa": "/pen/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Pen."
       },
       "highlight": {
         "phrase": "pen",
@@ -183,24 +209,6 @@
       }
     },
     {
-      "id": "s13",
-      "stage": "word",
-      "board": {
-        "en": "please",
-        "zh": "请",
-        "pos": "副词",
-        "ipa": "/pliːz/"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Please."
-      },
-      "highlight": {
-        "phrase": "please",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s14",
       "stage": "word",
       "board": {
@@ -212,6 +220,24 @@
       "speech": {
         "lang": "zh",
         "text": "结尾轻轻带出来。试试。"
+      },
+      "highlight": {
+        "phrase": "please",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s13",
+      "stage": "word",
+      "board": {
+        "en": "please",
+        "zh": "请",
+        "pos": "副词",
+        "ipa": "/pliːz/"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Please."
       },
       "highlight": {
         "phrase": "please",
@@ -317,7 +343,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Pen, please."
+        "text": "Pen, please.",
+        "ttsText": "Pen please."
       },
       "highlight": {
         "phrase": "Pen, please.",
@@ -349,7 +376,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "Pen, please."
+        "text": "Pen, please.",
+        "ttsText": "Pen please."
       },
       "highlight": {
         "phrase": "Pen, please.",
@@ -381,7 +409,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "A pen, please."
+        "text": "A pen, please.",
+        "ttsText": "A pen please."
       },
       "highlight": {
         "phrase": "A pen, please.",
@@ -413,7 +442,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "A pen, please."
+        "text": "A pen, please.",
+        "ttsText": "A pen please."
       },
       "highlight": {
         "phrase": "A pen, please.",
@@ -529,22 +559,6 @@
       }
     },
     {
-      "id": "s35",
-      "stage": "sentence",
-      "board": {
-        "en": "Thank you.",
-        "zh": "谢谢你。"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Thank you."
-      },
-      "highlight": {
-        "phrase": "Thank you.",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s36",
       "stage": "sentence",
       "board": {
@@ -554,6 +568,22 @@
       "speech": {
         "lang": "zh",
         "text": "两个词连起来，你也说说。"
+      },
+      "highlight": {
+        "phrase": "Thank you.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s35",
+      "stage": "sentence",
+      "board": {
+        "en": "Thank you.",
+        "zh": "谢谢你。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Thank you."
       },
       "highlight": {
         "phrase": "Thank you.",
@@ -637,27 +667,11 @@
       }
     },
     {
-      "id": "s42",
-      "stage": "dialogue",
-      "board": {
-        "en": "pen",
-        "zh": "笔",
-        "pos": "名词",
-        "ipa": "/pen/"
-      },
-      "speech": {
-        "lang": "zh",
-        "text": "现在你要写名字，向我借支笔。"
-      }
-    },
-    {
       "id": "s43",
       "stage": "dialogue",
       "board": {
-        "en": "pen",
-        "zh": "笔",
-        "pos": "名词",
-        "ipa": "/pen/"
+        "prompt": "轮到你回应",
+        "zh": "向我开口借一支笔"
       },
       "practice": {
         "mode": "open",
@@ -677,27 +691,21 @@
         "rejectedExamples": [
           "A pencil, please.",
           "No, thank you."
-        ]
-      }
-    },
-    {
-      "id": "s44",
-      "stage": "dialogue",
-      "board": {
-        "en": "Here you are.",
-        "zh": "给你。"
-      },
-      "speech": {
-        "lang": "zh",
-        "text": "笔拿到了，接着回应我。"
+        ],
+        "promptClipId": "prompt_s43"
       }
     },
     {
       "id": "s45",
       "stage": "dialogue",
       "board": {
-        "en": "Here you are.",
-        "zh": "给你。"
+        "prompt": "轮到你回应",
+        "zh": "接过笔，向对方道谢",
+        "context": {
+          "speaker": "Leo",
+          "en": "Here you are.",
+          "zh": "给你。"
+        }
       },
       "practice": {
         "mode": "open",
@@ -716,7 +724,15 @@
         "rejectedExamples": [
           "No.",
           "A pen, please."
-        ]
+        ],
+        "promptClipId": "prompt_s45",
+        "contextClipId": "hand_over_pen",
+        "context": {
+          "speaker": "Leo",
+          "text": "Here you are.",
+          "zh": "给你。",
+          "echoHint": "这是我刚才说的话，试着向我道谢。"
+        }
       }
     },
     {
@@ -744,7 +760,8 @@
       },
       "speech": {
         "lang": "en",
-        "text": "A pen, please."
+        "text": "A pen, please.",
+        "ttsText": "A pen please."
       },
       "highlight": {
         "phrase": "A pen, please.",

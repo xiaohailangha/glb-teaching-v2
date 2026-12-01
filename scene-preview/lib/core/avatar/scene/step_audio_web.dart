@@ -415,7 +415,7 @@ class StepAudioPlayer {
               .close()
               .toDart
               .timeout(const Duration(milliseconds: 1200))
-              .catchError((Object _) {}),
+              .catchError((Object _) => null),
         );
       });
     }

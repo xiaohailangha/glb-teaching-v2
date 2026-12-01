@@ -406,6 +406,24 @@ class LessonSession extends LessonController {
       }
       final practice = current['practice'];
       if (practice is Map<String, dynamic>) {
+        if (practice['mode'] == 'open') {
+          phase = LessonPhase.playing;
+          notifyListeners();
+          // An open turn performs the other person's line, then the Chinese
+          // hand-off, even when reached directly through an arrow.
+          for (final key in [
+            practice['contextClipId'],
+            practice['promptClipId'],
+          ]) {
+            if (key == null) continue;
+            final clip = (lesson['replyClips'] as Map?)?[key];
+            if (clip is! Map<String, dynamic>) {
+              throw StateError('对话引导声音未能准备好');
+            }
+            if (!await _playVoice(clip, purpose: 'dialogue-context')) return;
+            if (_closed || generation != _generation) return;
+          }
+        }
         phase = LessonPhase.waiting;
         notifyListeners();
         _player.useDuplexSession();
@@ -416,7 +434,8 @@ class LessonSession extends LessonController {
       notifyListeners();
       final next = _stepIndex + 1 < steps.length ? steps[_stepIndex + 1] : null;
       Future<void>? earlyReady;
-      if (next?['practice'] is Map<String, dynamic>) {
+      if (next?['practice'] is Map<String, dynamic> &&
+          next?['practice']['mode'] != 'open') {
         _earlyStep = next!['id'] as String;
         _player.useDuplexSession();
         earlyReady = speaking
