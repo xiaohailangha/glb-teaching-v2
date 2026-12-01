@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../core/avatar/scene/automatic_reader.dart';
 import '../../../core/avatar/scene/trial_reader.dart';
+import '../../../core/avatar/scene/trial_capture_contract.dart';
 import '../../auth/auth_api.dart';
 
 class SpeakingResult {
@@ -40,17 +42,42 @@ typedef SpeakingReaderFactory = AutomaticReader Function(
   bool Function() acceptsFrame,
 );
 
+typedef SpeakingTrialReaderFactory = AutomaticReader Function(
+  void Function(String, String) onState,
+  void Function(String) onTranscript,
+  Future<void> Function(TrialUtterance) onUtterance,
+  void Function() onSpeechStart,
+  bool Function() acceptsFrame,
+);
+
+class _SpeakingRequestException extends StateError {
+  _SpeakingRequestException(super.message, this.status, this.code);
+  final int status;
+  final String code;
+}
+
 class SpeakingSession {
   SpeakingSession({
     required this.api,
     required this.onResult,
     this.onInputError,
+    this.lessonVersion = '',
     SpeakingReaderFactory? readerFactory,
-  }) : _readerFactory = readerFactory;
+    SpeakingTrialReaderFactory? trialReaderFactory,
+  }) : _readerFactory = readerFactory,
+       _trialReaderFactory = trialReaderFactory;
   final AuthApi api;
   final void Function(SpeakingResult) onResult;
   final void Function(String)? onInputError;
   final SpeakingReaderFactory? _readerFactory;
+  final SpeakingTrialReaderFactory? _trialReaderFactory;
+  final String lessonVersion;
+  String? _trialSessionId;
+  String? get trialSessionId =>
+      _trialSessionId ??
+      (_reader is TrialReader
+          ? (_reader as TrialReader).serverSessionId
+          : null);
   final transcript = ValueNotifier<String>('');
   final modelAnswer = ValueNotifier<String>('');
   final feedback = ValueNotifier<String>('');
@@ -82,11 +109,18 @@ class SpeakingSession {
           onSpeechStart,
           acceptsFrame,
         ) ??
+        _trialReaderFactory?.call(
+          _state,
+          onTranscript,
+          _scoreReceipt,
+          onSpeechStart,
+          acceptsFrame,
+        ) ??
         TrialReader(
           (path) => api.origin.resolve(path),
           _state,
           onTranscript: onTranscript,
-          onGuidedUtterance: _score,
+          onTrialUtterance: _scoreReceipt,
           onSpeechStart: onSpeechStart,
           acceptsFrame: acceptsFrame,
         );
@@ -106,6 +140,30 @@ class SpeakingSession {
   bool _paused = false, _submitted = false, _pauseRetainedScore = false;
   Completer<void>? _pauseRelease;
   Future<void>? _release;
+
+  void _targetReader(
+    String target,
+    String lesson,
+    String step,
+    int generation, {
+    required bool recognizeOnly,
+  }) {
+    final reader = _reader;
+    if (reader is TrialReader) {
+      if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(lessonVersion))
+        throw StateError('课程版本未能确认，请重新选课');
+      reader.setTrialContext(
+        lessonVersion: lessonVersion,
+        answerGeneration: generation,
+        early: _early,
+      );
+    }
+    reader.target(
+      target,
+      '$lesson:$step:$generation',
+      recognizeOnly: recognizeOnly,
+    );
+  }
 
   bool _currentScore(int generation) =>
       !_closed &&
@@ -208,9 +266,11 @@ class SpeakingSession {
         practice['target'] as String? ??
         (practice['modelAnswers'] as List?)?.firstOrNull as String? ??
         '';
-    _reader.target(
+    _targetReader(
       target,
-      '$lesson:$step:$generation',
+      lesson,
+      step,
+      generation,
       recognizeOnly: practice['mode'] == 'open',
     );
     _reader.playing = false;
@@ -242,6 +302,8 @@ class SpeakingSession {
 
   void waitForAnswer() {
     _early = false;
+    final reader = _reader;
+    if (reader is TrialReader) reader.setTrialEarly(false);
     if (_closed || _paused || !active.value || !_reader.enabled || _busy)
       return;
     final answers = _practice?['modelAnswers'] as List?;
@@ -261,16 +323,34 @@ class SpeakingSession {
     String endpoint,
     Map<String, dynamic> data,
   ) async {
-    final response = await api.client
+    final body = jsonEncode(data);
+    Future<http.Response> post() => api.client
         .post(
           api.origin.resolve(endpoint),
           headers: {'Content-Type': 'application/json'},
-          body: jsonEncode(data),
+          body: body,
         )
         .timeout(const Duration(seconds: 12));
-    final result = jsonDecode(response.body) as Map<String, dynamic>;
+    http.Response response;
+    try {
+      response = await post();
+    } on http.ClientException {
+      if (data['protocol'] != 2) rethrow;
+      if (_closed || data['generation'] != _generation) rethrow;
+      // Only a transport failure retries. The immutable body keeps the same
+      // receipt and attempt so a lost response cannot charge assessment twice.
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (_closed || data['generation'] != _generation)
+        throw StateError('本次作答已取消');
+      response = await post();
+    }
+    final result = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     if (response.statusCode != 200)
-      throw StateError(result['error'] ?? '暂时未能确认，请再说一次');
+      throw _SpeakingRequestException(
+        result['error'] ?? '暂时未能确认，请再说一次',
+        response.statusCode,
+        result['code'] as String? ?? 'TRIAL_UNAVAILABLE',
+      );
     if (result['attemptId'] != data['attemptId'] ||
         result['sessionId'] != data['sessionId'] ||
         result['generation'] != data['generation']) {
@@ -279,8 +359,23 @@ class SpeakingSession {
     return result;
   }
 
-  Future<void> _score(Uint8List wav, Future<String> captured) async {
+  Future<void> _score(Uint8List wav, Future<String> captured) =>
+      _scoreAttempt(wav: wav, captured: captured);
+
+  Future<void> _scoreReceipt(TrialUtterance utterance) =>
+      _scoreAttempt(utterance: utterance);
+
+  Future<void> _scoreAttempt({
+    Uint8List? wav,
+    Future<String>? captured,
+    TrialUtterance? utterance,
+  }) async {
     if (_closed || !active.value || _busy) return;
+    if (utterance != null &&
+        (utterance.lessonId != _lesson ||
+            utterance.stepId != _step ||
+            utterance.answerGeneration != _generation))
+      return;
     final generation = _generation, practice = _practice!;
     // Credit barge-in at real VAD onset, even if the teacher finishes before
     // the learner's utterance ends or cloud assessment returns.
@@ -290,24 +385,40 @@ class SpeakingSession {
     _submitted = false;
     voiceDetected.value = false;
     try {
-      final heard = await captured.timeout(
-        _reader is TrialReader
-            ? const Duration(milliseconds: 3500)
-            : const Duration(seconds: 3),
-        onTimeout: () => !_closed && generation == _generation && active.value
-            ? transcript.value
-            : '',
-      );
+      final receipt = utterance == null
+          ? null
+          : await utterance.receipt.timeout(const Duration(seconds: 4));
+      if (receipt != null && receipt.lessonVersion != lessonVersion)
+        throw StateError('本次录音版本未能确认，请重新说一次');
+      if (!_currentScore(generation)) return;
+      if (receipt != null) _trialSessionId = receipt.sessionId;
+      final heard = receipt != null
+          ? transcript.value
+          : await captured!.timeout(
+              const Duration(seconds: 3),
+              onTimeout: () =>
+                  !_closed && generation == _generation && active.value
+                  ? transcript.value
+                  : '',
+            );
       if (!_currentScore(generation)) return;
       transcript.value = heard;
       _attempt++;
       final identity = {
         'lessonId': _lesson,
         'stepId': _step,
-        'sessionId': sessionId,
+        'sessionId': receipt?.sessionId ?? sessionId,
         'generation': generation,
         'attemptId': '$sessionId-$generation-$_attempt',
       };
+      if (receipt != null)
+        identity.addAll({
+          'protocol': 2,
+          'lessonVersion': lessonVersion,
+          'serverTurnId': receipt.serverTurnId,
+          'captureId': receipt.captureId,
+          'supported': _supported,
+        });
       final resultIdentity = (
         lesson: _lesson,
         step: _step,
@@ -315,22 +426,35 @@ class SpeakingSession {
       );
       SpeakingResult result;
       if (practice['mode'] == 'open') {
-        if (heard.trim().isEmpty) {
+        if (receipt == null && heard.trim().isEmpty) {
           result = const SpeakingResult(passed: false, hint: '这次没听清，再说一次。');
         } else {
           _submitted = true;
           final response = await _request('/api/auth/guided/judge-open', {
             ...identity,
-            'studentTranscript': heard,
+            if (receipt == null) 'studentTranscript': heard,
           });
+          final finalTranscript =
+              response['asrTranscript'] as String? ??
+              (receipt == null ? heard : '');
+          final pass =
+              response['passed'] == true &&
+              (receipt == null || response['confirmed'] == true);
+          final replyKey = response['replyKey'] as String?;
+          if (receipt != null &&
+              replyKey != null &&
+              !(practice['replyKeys'] as List? ?? []).contains(replyKey))
+            throw StateError('本次回应未能确认，请再说一次');
+          if (!_currentScore(generation)) return;
+          transcript.value = finalTranscript;
           result = SpeakingResult(
-            passed: response['passed'] == true,
+            passed: pass,
             confirmed: response['confirmed'] == true,
             supported: _supported,
             hint: response['hint'] as String? ?? '',
-            replyKey: response['replyKey'] as String?,
-            transcript: heard,
-            early: response['passed'] == true && wasEarly,
+            replyKey: replyKey,
+            transcript: finalTranscript,
+            early: pass && wasEarly,
             lessonId: resultIdentity.lesson,
             stepId: resultIdentity.step,
             attemptId: resultIdentity.attempt,
@@ -341,16 +465,20 @@ class SpeakingSession {
         _submitted = true;
         final response = await _request('/api/auth/guided/step-oral', {
           ...identity,
-          'audio': base64Encode(wav),
-          'asrTranscript': heard,
-          if (_reader case TrialReader(lastCaptureId: final String captureId))
-            'captureId': captureId,
+          if (receipt == null) ...{
+            'audio': base64Encode(wav!),
+            'asrTranscript': heard,
+          },
         });
         if (!_currentScore(generation)) return;
-        final finalTranscript = response['asrTranscript'] as String? ?? heard;
+        final finalTranscript =
+            response['asrTranscript'] as String? ??
+            (receipt == null ? heard : '');
         transcript.value = finalTranscript;
         final judgement = response['judgement'] as Map;
-        final pass = judgement['passed'] == true;
+        final pass =
+            judgement['passed'] == true &&
+            (receipt == null || judgement['confirmed'] == true);
         final red = (judgement['redWords'] as List? ?? const [])
             .whereType<String>()
             .toSet();
@@ -413,10 +541,14 @@ class SpeakingSession {
           onResult(result);
         }
       }
-    } catch (_) {
+    } catch (error) {
       await _waitWhilePaused(generation);
       if (_currentScore(generation) && !_early) {
-        feedback.value = '这次暂时没确认，再说一次。';
+        feedback.value =
+            error is _SpeakingRequestException &&
+                [401, 409, 410, 429].contains(error.status)
+            ? error.message.toString()
+            : '这次暂时没确认，再说一次。';
         onResult(
           SpeakingResult(
             passed: false,
@@ -497,9 +629,11 @@ class SpeakingSession {
         practice['target'] as String? ??
         (practice['modelAnswers'] as List?)?.firstOrNull as String? ??
         '';
-    _reader.target(
+    _targetReader(
       target,
-      '$_lesson:$_step:$_generation',
+      _lesson,
+      _step,
+      _generation,
       recognizeOnly: practice['mode'] == 'open',
     );
     _heard = false;
@@ -562,9 +696,11 @@ class SpeakingSession {
               practice['target'] as String? ??
               (practice['modelAnswers'] as List?)?.firstOrNull as String? ??
               '';
-          _reader.target(
+          _targetReader(
             target,
-            '$_lesson:$_step:$_generation',
+            _lesson,
+            _step,
+            _generation,
             recognizeOnly: practice['mode'] == 'open',
           );
           _heard = false;

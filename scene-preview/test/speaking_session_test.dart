@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:snow_speaks/core/avatar/scene/automatic_reader.dart';
+import 'package:snow_speaks/core/avatar/scene/trial_capture_contract.dart';
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 
@@ -15,6 +16,25 @@ const open = <String, dynamic>{
   'replyKeys': ['hand_over_pen'],
 };
 const repeat = <String, dynamic>{'mode': 'repeat', 'target': 'pen'};
+const trialVersion =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const trialServerSession = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+TrialCaptureReceipt receipt({
+  String? captureId,
+  String? session,
+  String? version,
+}) => TrialCaptureReceipt.fromJson({
+  'protocol': 2,
+  'captureId': captureId ?? 'cccccccccccccccccccccccccccccccccccccccccccccccc',
+  'sessionId': session ?? trialServerSession,
+  'serverTurnId': 'dddddddddddddddddddddddddddddddddddddddddddddddd',
+  'lessonVersion': version ?? trialVersion,
+  'bytes': 16000,
+  'pcmSha256':
+      'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+  'asrStatus': 'partial',
+});
 
 http.Response reply(http.Request request, Map<String, dynamic> body) {
   final input = jsonDecode(request.body) as Map;
@@ -133,7 +153,237 @@ class Harness {
   }
 }
 
+class ReceiptHarness {
+  ReceiptHarness(Future<http.Response> Function(http.Request) respond) {
+    api = AuthApi(
+      origin: Uri.parse('https://example.test'),
+      client: MockClient(respond),
+    );
+    session = SpeakingSession(
+      api: api,
+      lessonVersion: trialVersion,
+      onResult: results.add,
+      trialReaderFactory: (state, transcript, utterance, start, accepts) {
+        onUtterance = utterance;
+        return reader = FakeReader(
+          (path) => api.origin.resolve(path),
+          state,
+          (_, _) {},
+          onTranscript: transcript,
+          onSpeechStart: start,
+          acceptsFrame: accepts,
+          onGuidedUtterance: (_, _) async =>
+              throw StateError('V2 must not create WAV'),
+        );
+      },
+    );
+  }
+  late final AuthApi api;
+  late final SpeakingSession session;
+  late final FakeReader reader;
+  late final Future<void> Function(TrialUtterance) onUtterance;
+  final results = <SpeakingResult>[];
+  Future<void> begin({bool fixed = true, String step = 'turn'}) =>
+      session.begin('sample-borrow-a-pen', step, fixed ? repeat : open);
+  TrialUtterance utterance({
+    Future<TrialCaptureReceipt>? capture,
+    String display = 'forged client text',
+    int? generation,
+  }) => TrialUtterance(
+    receipt: capture ?? Future.value(receipt()),
+    transcript: Future.value(display),
+    lessonId: 'sample-borrow-a-pen',
+    stepId: reader.key.split(':')[1],
+    answerGeneration: generation ?? int.parse(reader.key.split(':').last),
+    target: reader.text,
+    timings: {'endpoint': 123},
+  );
+  Future<void> speak(TrialUtterance value) {
+    reader.onSpeechStart?.call();
+    return onUtterance(value);
+  }
+
+  void dispose() {
+    session.dispose();
+    api.dispose();
+  }
+}
+
 void main() {
+  for (final fixed in [true, false]) {
+    testWidgets(
+      'V2 ${fixed ? 'fixed' : 'open'} judgement uploads only immutable receipt metadata',
+      (tester) async {
+        final requests = <Map<String, dynamic>>[];
+        final h = ReceiptHarness((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          requests.add(body);
+          expect(
+            request.url.path,
+            fixed
+                ? '/api/auth/guided/step-oral'
+                : '/api/auth/guided/judge-open',
+          );
+          return reply(
+            request,
+            fixed
+                ? {
+                    'asrTranscript': 'pen',
+                    'asrStatus': 'final',
+                    'redPositions': [],
+                    'judgement': {
+                      'passed': true,
+                      'confirmed': true,
+                      'redWords': [],
+                      'hint': '',
+                      'source': 'soe',
+                    },
+                  }
+                : {
+                    'passed': true,
+                    'confirmed': true,
+                    'replyKey': 'hand_over_pen',
+                    'hint': '',
+                    'asrTranscript': 'A pen, please.',
+                    'asrStatus': 'final',
+                  },
+          );
+        });
+        try {
+          await h.begin(fixed: fixed);
+          h.reader.onTranscript?.call('the client display is not evidence');
+          await h.speak(h.utterance());
+          final data = requests.single;
+          expect(data.keys.toSet(), {
+            'protocol',
+            'lessonId',
+            'lessonVersion',
+            'stepId',
+            'sessionId',
+            'serverTurnId',
+            'captureId',
+            'generation',
+            'attemptId',
+            'supported',
+          });
+          expect(data['protocol'], 2);
+          expect(data['sessionId'], trialServerSession);
+          expect(data['lessonVersion'], trialVersion);
+          expect(data['captureId'], receipt().captureId);
+          expect(h.results.single.passed, isTrue);
+          expect(h.results.single.transcript, fixed ? 'pen' : 'A pen, please.');
+          expect(h.session.trialSessionId, trialServerSession);
+        } finally {
+          h.dispose();
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'V2 fixed empty client ASR reaches backend acoustic rescue without a second audio upload',
+    (tester) async {
+      var calls = 0;
+      final h = ReceiptHarness((request) async {
+        calls++;
+        final body = jsonDecode(request.body) as Map;
+        expect(body.containsKey('audio'), isFalse);
+        expect(body.containsKey('asrTranscript'), isFalse);
+        return reply(request, {
+          'asrTranscript': '',
+          'asrStatus': 'final',
+          'judgement': {
+            'passed': true,
+            'confirmed': true,
+            'source': 'acoustic-rescue',
+            'redWords': [],
+            'hint': '',
+          },
+        });
+      });
+      try {
+        await h.begin();
+        await h.speak(h.utterance(display: ''));
+        expect(calls, 1);
+        expect(h.results.single.passed, isTrue);
+        expect(h.results.single.transcript, isEmpty);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'V2 delayed old receipt cannot bind a new question or replace its server session',
+    (tester) async {
+      final requests = <Map>[];
+      final h = ReceiptHarness((request) async {
+        requests.add(jsonDecode(request.body) as Map);
+        return reply(request, {
+          'asrTranscript': 'pen',
+          'judgement': {
+            'passed': true,
+            'confirmed': true,
+            'source': 'soe',
+            'redWords': [],
+            'hint': '',
+          },
+        });
+      });
+      final old = Completer<TrialCaptureReceipt>();
+      try {
+        await h.begin(step: 'old');
+        final scoring = h.speak(h.utterance(capture: old.future));
+        await tester.pump();
+        await h.begin(step: 'new');
+        old.complete(
+          receipt(session: 'ffffffffffffffffffffffffffffffffffffffffffffffff'),
+        );
+        await scoring;
+        expect(requests, isEmpty);
+        expect(h.session.trialSessionId, isNull);
+        await h.speak(h.utterance());
+        expect(requests.single['stepId'], 'new');
+        expect(requests.single['sessionId'], trialServerSession);
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'V2 transport retry reuses the exact attempt and receipt instead of recording or charging twice',
+    (tester) async {
+      final bodies = <String>[];
+      final h = ReceiptHarness((request) async {
+        bodies.add(request.body);
+        if (bodies.length == 1)
+          throw http.ClientException('isolated lost response');
+        return reply(request, {
+          'asrTranscript': 'pen',
+          'judgement': {
+            'passed': true,
+            'confirmed': true,
+            'source': 'soe',
+            'redWords': [],
+            'hint': '',
+          },
+        });
+      });
+      try {
+        await h.begin();
+        final scoring = h.speak(h.utterance());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        await scoring;
+        expect(bodies, hasLength(2));
+        expect(bodies.first, bodies.last);
+        expect(h.results, hasLength(1));
+      } finally {
+        h.dispose();
+      }
+    },
+  );
   for (final throwsRequest in [false, true]) {
     testWidgets(
       'early ${throwsRequest ? 'request error' : 'red-word failure'} after teacher tail is delivered for the current answer',

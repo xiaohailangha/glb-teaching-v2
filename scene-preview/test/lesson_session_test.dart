@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
@@ -10,6 +12,10 @@ import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 import 'package:snow_speaks/features/lesson/application/step_player.dart';
+
+const _trialVersion =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const _trialServerSession = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
 class _Play {
   _Play(this.id, this.from, this.step);
@@ -108,6 +114,8 @@ class _Speaking extends Fake implements SpeakingSession {
   final suspended = <int>[], resumed = <int>[], resumeAttempts = <int>[];
   Completer<void>? resumeBarrier;
   String? resumeFailure;
+  @override
+  String? get trialSessionId => _trialServerSession;
   bool disposed = false;
   @override
   final wordFeedback = ValueNotifier<List<Map<String, dynamic>>>(const []);
@@ -242,6 +250,7 @@ class _Rig {
       root: Uri.parse('https://example.test/assets/'),
       lesson: {
         'id': 'trial-pen',
+        'packageVersion': _trialVersion,
         'title': '向身边的人借一支笔',
         'steps': steps,
         'feedback': feedback,
@@ -351,6 +360,82 @@ void _markSayWrong(_Rig rig) => rig.speaking.answer(
 );
 
 void main() {
+  test('lesson version is derived from verified published bytes rather than a self-declared JSON field', () async {
+    final bytes = utf8.encode(
+      jsonEncode({
+        'schema': 'snow-speaks.step-lesson/1',
+        'id': 'trial-hash',
+        'packageVersion': 'untrusted-self-declared-version',
+        'steps': [
+          {
+            'id': 'demo',
+            'board': {'en': 'pen'},
+          },
+        ],
+      }),
+    );
+    final hash = sha256.convert(bytes).toString();
+    final api = AuthApi(
+      origin: Uri.parse('https://example.test'),
+      client: MockClient((_) async => http.Response.bytes(bytes, 200)),
+    );
+    addTearDown(api.dispose);
+    final lesson = await LessonSession.load(
+      api,
+      Uri.parse('https://example.test/lesson.json'),
+      hash: hash,
+    );
+    expect(lesson['packageVersion'], hash);
+    await expectLater(
+      LessonSession.load(
+        api,
+        Uri.parse('https://example.test/lesson.json'),
+        hash:
+            'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+      ),
+      throwsStateError,
+    );
+  });
+
+  for (final sample in [
+    (
+      text: '这次你练习了 2 pens，并完成了课堂中的实际表达。下次把 2 pens 放回借笔的情境里，先听清老师再自然地说出来。',
+      source: 'llm',
+      accepted: true,
+    ),
+    (
+      text: '这次你的得分是 90 分，已经完成了本课的英语表达。下次先听清老师的话，再把借笔的英语完整地说出来，继续练习这句熟悉的话。',
+      source: 'llm',
+      accepted: false,
+    ),
+    (text: '本课还没有已确认的作答记录。可以再选这节课练习。', source: 'deterministic', accepted: true),
+  ]) {
+    test(
+      'review display ${sample.accepted ? 'accepts' : 'rejects'} ${sample.source} teaching-number or score case',
+      () async {
+        final rig = _Rig(
+          [_practice('turn')],
+          client: MockClient(
+            (_) async => http.Response.bytes(
+              utf8.encode(
+                jsonEncode({'review': sample.text, 'source': sample.source}),
+              ),
+              200,
+            ),
+          ),
+        );
+        addTearDown(rig.dispose);
+        await rig.session.start();
+        rig.session.navigateCourse(1);
+        await _flush();
+        expect(
+          rig.session.lessonReview.value,
+          sample.accepted ? sample.text : isEmpty,
+        );
+      },
+    );
+  }
+
   test('demo end commits one practice boundary when verdict arrives on the same board notification', () async {
     final rig = _Rig([_audio('demo'), _practice('turn'), _audio('after')]);
     addTearDown(rig.dispose);
@@ -525,45 +610,78 @@ void main() {
     expect(broken.session.failure, contains('完整示范'));
     expect(broken.speaking.resumeAttempts, isEmpty);
   });
-  test('unconfirmed retry preserves first-correct credit and does not add a review error', () async {
+  test('unconfirmed retry cannot fabricate or upload first-pass or error claims into review', () async {
     Map? submitted;
-    final rig = _Rig([_practice('turn')], feedback: {
-      'unclear': [_audio('uncertain')], 'correct': [_audio('good')],
-    }, client: MockClient((request) async {
-      submitted = jsonDecode(request.body) as Map;
-      return http.Response('{}', 200);
-    }));
+    final rig = _Rig(
+      [_practice('turn')],
+      feedback: {
+        'unclear': [_audio('uncertain')],
+        'correct': [_audio('good')],
+      },
+      client: MockClient((request) async {
+        submitted = jsonDecode(request.body) as Map;
+        return http.Response('{}', 200);
+      }),
+    );
     addTearDown(rig.dispose);
     await rig.session.start();
-    rig.speaking.answer(const SpeakingResult(passed: false, confirmed: false,
-      transcript: 'A pen, please.', hint: '这次暂时没确认，再说一次。'));
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: false,
+        confirmed: false,
+        transcript: 'A pen, please.',
+        hint: '这次暂时没确认，再说一次。',
+      ),
+    );
     await _flush();
     rig.player.plays.last.finish();
     await _flush();
-    rig.speaking.answer(const SpeakingResult(passed: true, confirmed: true,
-      transcript: 'A pen, please.'));
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: true,
+        confirmed: true,
+        transcript: 'A pen, please.',
+      ),
+    );
     await _flush();
     rig.player.plays.last.finish();
     await _flush();
     expect(rig.session.phase, LessonPhase.complete);
-    expect(submitted?['summary']['firstPass'], ['A pen, please.']);
-    expect(submitted?['summary']['retryWords'], isEmpty);
+    expect(submitted, {
+      'protocol': 2,
+      'lessonId': 'trial-pen',
+      'lessonVersion': _trialVersion,
+      'sessionId': _trialServerSession,
+    });
   });
   test('failed optional single-word clip falls back to the explicit complete demonstration', () async {
     final turn = _practice('turn');
     turn['practice']['target'] = 'Pen.';
     turn['practice']['demoClipId'] = 'complete-pen';
-    final rig = _Rig([turn, {
-      ..._audio('complete-pen'),
-      'audio': {'sha256': 'complete-pen-audio'},
-    }]);
+    final rig = _Rig([
+      turn,
+      {
+        ..._audio('complete-pen'),
+        'audio': {'sha256': 'complete-pen-audio'},
+      },
+    ]);
     addTearDown(rig.dispose);
     rig.player.failingIds.add('replay-pen');
     await rig.session.start();
-    rig.speaking.answer(const SpeakingResult(passed: false, confirmed: true,
-      words: [{'word': 'pen', 'position': 0, 'status': 'wrong'}]));
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: false,
+        confirmed: true,
+        words: [
+          {'word': 'pen', 'position': 0, 'status': 'wrong'},
+        ],
+      ),
+    );
     await _flush();
-    expect(rig.player.plays.map((clip) => clip.id), ['replay-pen', 'complete-pen']);
+    expect(rig.player.plays.map((clip) => clip.id), [
+      'replay-pen',
+      'complete-pen',
+    ]);
     expect(rig.speaking.resumed, isEmpty);
     rig.player.plays.last.finish();
     await _flush();
@@ -867,7 +985,7 @@ void main() {
     expect(rig.session.passed, isEmpty);
   });
 
-  test('summary enters immediately and review uses actual utterances without blocking vocabulary navigation', () async {
+  test('summary enters immediately and review references the server session without uploading client performance claims', () async {
     final pending = Completer<http.Response>(),
         requests = <Map<String, dynamic>>[];
     final rig = _Rig(
@@ -895,12 +1013,12 @@ void main() {
     await _flush();
     expect(rig.session.phase, LessonPhase.complete);
     expect(rig.session.lessonReview.value, isEmpty);
-    final summary = requests.single['summary'] as Map;
-    expect(summary['firstPass'], ['A pen, please.']);
-    expect(summary['openAnswers'], [
-      {'stepId': 'turn', 'text': 'Can I have a pen, please?', 'passed': true},
-    ]);
-    expect(summary['earlyAnswers'], 0);
+    expect(requests.single, {
+      'protocol': 2,
+      'lessonId': 'trial-pen',
+      'lessonVersion': _trialVersion,
+      'sessionId': _trialServerSession,
+    });
     rig.session.navigateCourse(1);
     const review =
         '这次你第一次就说对了 A pen, please.，借笔时也敢主动开口了。回头再顺一遍这句话，下次需要笔时就用它试试。';
@@ -926,8 +1044,8 @@ void main() {
   for (final completesBeforeDeadline in [true, false]) {
     testWidgets(
       completesBeforeDeadline
-          ? 'review accepts a response at 4499ms without delaying summary'
-          : 'review quietly ignores a response after the exact 4500ms deadline',
+          ? 'review accepts a response at 6999ms leaving server processing and return budget'
+          : 'review quietly ignores a response after the exact 7000ms overall deadline',
       (tester) async {
         final pending = Completer<http.Response>();
         final rig = _Rig(
@@ -951,7 +1069,7 @@ void main() {
         await tester.pump();
         expect(rig.session.phase, LessonPhase.complete);
         expect(rig.session.lessonReview.value, isEmpty);
-        await tester.pump(const Duration(milliseconds: 4499));
+        await tester.pump(const Duration(milliseconds: 6999));
         expect(rig.session.lessonReview.value, isEmpty);
         if (!completesBeforeDeadline) {
           await tester.pump(const Duration(milliseconds: 1));

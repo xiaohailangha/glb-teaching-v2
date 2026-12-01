@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:math' as math;
 
 import 'package:record/record.dart';
 
@@ -8,6 +9,7 @@ import 'neural_utterance_gate.dart';
 import 'speech_client.dart' show pcmToWav;
 import 'trial_capture_contract.dart';
 import 'trial_capture_platform.dart';
+export 'trial_capture_contract.dart' show TrialUtterance, TrialCaptureReceipt;
 
 /// The independent trial uses neural endpointing and one classroom WebSocket.
 /// The formal AutomaticReader/LiveTranscript HTTP implementation is untouched.
@@ -17,6 +19,7 @@ class TrialReader extends AutomaticReader {
     void Function(String, String) onState, {
     void Function(String)? onTranscript,
     Future<void> Function(Uint8List, Future<String>)? onGuidedUtterance,
+    this.onTrialUtterance,
     void Function()? onSpeechStart,
     bool Function()? acceptsFrame,
     AudioRecorder? audioRecorder,
@@ -52,6 +55,26 @@ class TrialReader extends AutomaticReader {
   )?
   _transportFactory;
   final neuralGate = NeuralUtteranceGate();
+  final Future<void> Function(TrialUtterance)? onTrialUtterance;
+  String _lessonVersion = '',
+      _turnVersion = '',
+      _turnLesson = '',
+      _turnStep = '';
+  String? _serverSessionId, _serverTurnId;
+  int _answerGeneration = 0, _turnAnswerGeneration = 0;
+  bool _earlyAnswer = false;
+  String? get serverSessionId => _serverSessionId;
+  void setTrialContext({
+    required String lessonVersion,
+    required int answerGeneration,
+    bool early = false,
+  }) {
+    _lessonVersion = lessonVersion;
+    _answerGeneration = answerGeneration;
+    _earlyAnswer = early;
+  }
+
+  void setTrialEarly(bool early) => _earlyAnswer = early;
   final _history = NeuralPcmHistory();
   int _submittedSamples = 0, _lastFrameSamples = 0;
   int _historyFloorSample = 0,
@@ -66,6 +89,7 @@ class TrialReader extends AutomaticReader {
   final _healthClock = Stopwatch()..start();
   int _lastRawArrivalMs = 0, _lastInferenceArrivalMs = 0;
   int _automaticRecoveries = 0;
+  final _reconnectRandom = math.Random();
   Future<void>? _healthRecovery;
   final _network = BytesBuilder(copy: false);
   Future<void>? _startup, _stopping;
@@ -75,13 +99,23 @@ class TrialReader extends AutomaticReader {
   Future<void>? _foregroundRecovery;
   Completer<String>? _finalTranscript;
   Completer<void>? _captureReceipt;
+  Completer<TrialCaptureReceipt>? _sealedReceipt;
   String? lastCaptureId;
   final String _connectionId;
   int _captureEpoch = 0, _sampleGeneration = 0, _turn = 0, _cleanup = 0;
   bool _closed = false, _muted = true, _teacherPlaying = false;
   bool _turnOpen = false, _ready = false, _finishing = false;
   bool _fixed = true;
-  bool get ready => enabled && _transport?.connected == true;
+  bool get _freshInput {
+    final device = recorder, now = _healthClock.elapsedMilliseconds;
+    return (device is! TrialCaptureHealth ||
+            (device as TrialCaptureHealth).captureHealthy) &&
+        now - _lastRawArrivalMs <= 2000 &&
+        (_submittedSamples <= _lastFrameSamples + 1024 ||
+            now - _lastInferenceArrivalMs <= 2000);
+  }
+
+  bool get ready => enabled && _transport?.connected == true && _freshInput;
   String _partial = '', _turnId = '', _lesson = '', _step = '';
 
   @override
@@ -148,6 +182,11 @@ class TrialReader extends AutomaticReader {
     final receipt = _captureReceipt;
     if (receipt != null && !receipt.isCompleted) receipt.complete();
     _captureReceipt = null;
+    final sealed = _sealedReceipt;
+    _sealedReceipt = null;
+    if (sealed != null && !sealed.isCompleted)
+      sealed.completeError(StateError('本次收音已取消'));
+    _serverTurnId = null;
     lastCaptureId = null;
     _turnOpen = _ready = _finishing = false;
     _network.clear();
@@ -192,6 +231,8 @@ class TrialReader extends AutomaticReader {
   /// Repair the socket independently of the resident microphone and VAD.
   Future<void> ensureReady() {
     if (_closed) return Future.error(StateError('收音已结束'));
+    if (enabled && _microphone != null && !_freshInput)
+      return resumeFromBackground();
     return enabled && _microphone != null ? _ensureConnection() : start();
   }
 
@@ -206,11 +247,17 @@ class TrialReader extends AutomaticReader {
   Future<void> _resumeFresh(Duration timeout) async {
     _automaticRecoveries = 0;
     for (var attempt = 0; attempt < 2; attempt++) {
-      await ensureReady();
+      if (enabled && _microphone != null) {
+        await _ensureConnection();
+      } else {
+        await start();
+      }
       final device = recorder;
       if (device is TrialCaptureHealth) {
         try {
-          await (device as TrialCaptureHealth).resumeCaptureDevice().timeout(timeout);
+          await (device as TrialCaptureHealth).resumeCaptureDevice().timeout(
+            timeout,
+          );
         } catch (_) {
           /* The fresh-frame deadline also verifies resume. */
         }
@@ -222,7 +269,8 @@ class TrialReader extends AutomaticReader {
             _submittedSamples > boundary &&
             _lastFrameSamples > boundary &&
             _transport?.connected == true &&
-            (device is! TrialCaptureHealth || (device as TrialCaptureHealth).captureHealthy))
+            (device is! TrialCaptureHealth ||
+                (device as TrialCaptureHealth).captureHealthy))
           return;
         await Future<void>.delayed(const Duration(milliseconds: 40));
       }
@@ -259,7 +307,10 @@ class TrialReader extends AutomaticReader {
       if (_closed || epoch != _captureEpoch) throw StateError('本次收音已取消');
       if (attempt > 0)
         await Future<void>.delayed(
-          Duration(milliseconds: attempt == 1 ? 250 : 750),
+          Duration(
+            milliseconds:
+                (attempt == 1 ? 250 : 750) + _reconnectRandom.nextInt(151),
+          ),
         );
       if (_closed || epoch != _captureEpoch) throw StateError('本次收音已取消');
       try {
@@ -354,6 +405,11 @@ class TrialReader extends AutomaticReader {
 
   void _networkFault(String message) {
     if (_closed) return;
+    if (message == trialConnectionReplacedMessage ||
+        message == trialLoginExpiredMessage) {
+      _fault(message);
+      return;
+    }
     _retireTurn(reason: 'connection-lost');
     _transport?.invalidate();
     // During initial startup, the current connect loop owns its retries.
@@ -365,7 +421,9 @@ class TrialReader extends AutomaticReader {
     if (_closed || !enabled || _muted || _healthRecovery != null) return;
     final now = _healthClock.elapsedMilliseconds;
     final device = recorder;
-    final deviceBad = device is TrialCaptureHealth && !(device as TrialCaptureHealth).captureHealthy;
+    final deviceBad =
+        device is TrialCaptureHealth &&
+        !(device as TrialCaptureHealth).captureHealthy;
     final pcmStalled = now - _lastRawArrivalMs > 2000;
     final workerStalled =
         _submittedSamples > _lastFrameSamples + 1024 &&
@@ -446,6 +504,15 @@ class TrialReader extends AutomaticReader {
       _ready = false;
       _finalTranscript = Completer<String>();
       _captureReceipt = Completer<void>();
+      _turnVersion = _lessonVersion;
+      _turnLesson = _lesson;
+      _turnStep = _step;
+      _turnAnswerGeneration = _answerGeneration;
+      if (onTrialUtterance != null) {
+        _sealedReceipt = Completer<TrialCaptureReceipt>();
+        // Cancellation before endpoint is expected and may have no consumer.
+        _sealedReceipt!.future.ignore();
+      }
       _network.add(neuralGate.buffered); // Includes the entire 500 ms lead-in.
       final turn = _turn, id = _turnId;
       _turnReadyTimer = Timer(const Duration(seconds: 3), () {
@@ -461,6 +528,14 @@ class TrialReader extends AutomaticReader {
           'turnId': _turnId,
           'lessonId': _lesson,
           'stepId': _step,
+          if (onTrialUtterance != null) ...{
+            'protocol': 2,
+            'lessonVersion': _turnVersion,
+            'mode': _fixed ? 'repeat' : 'open',
+            'answerGeneration': _turnAnswerGeneration,
+            'early': _earlyAnswer,
+            if (_serverSessionId != null) 'sessionId': _serverSessionId,
+          },
         });
       } catch (_) {
         _networkFault('实时收音暂时未连接，请重试');
@@ -506,6 +581,40 @@ class TrialReader extends AutomaticReader {
   void _event(Map<String, dynamic> event) {
     if (_closed || event['generation'] != _turn || event['turnId'] != _turnId)
       return;
+    if (onTrialUtterance != null && (_turnOpen || _finishing)) {
+      try {
+        if (event['type'] == 'ready') {
+          final session = event['sessionId'],
+              serverTurn = event['serverTurnId'];
+          if (session is! String ||
+              serverTurn is! String ||
+              !RegExp(r'^[a-f0-9]{48}$').hasMatch(session) ||
+              !RegExp(r'^[a-f0-9]{48}$').hasMatch(serverTurn) ||
+              _serverSessionId != null && session != _serverSessionId) {
+            throw StateError('收音会话未能确认');
+          }
+          _serverSessionId = session;
+          _serverTurnId = serverTurn;
+        }
+        if ((event['type'] == 'capture' || event['type'] == 'ended') &&
+            event['receipt'] is Map) {
+          final receipt = TrialCaptureReceipt.fromJson(
+            Map<String, dynamic>.from(event['receipt'] as Map),
+          );
+          if (receipt.sessionId != _serverSessionId ||
+              receipt.serverTurnId != _serverTurnId ||
+              receipt.lessonVersion != _turnVersion) {
+            throw StateError('收音凭据与本题不一致');
+          }
+          final sealed = _sealedReceipt;
+          if (sealed != null && !sealed.isCompleted) sealed.complete(receipt);
+        }
+      } catch (_) {
+        _retireTurn(reason: 'receipt-mismatch');
+        onState('unclear', '本次声音未能确认，请重新说一次');
+        return;
+      }
+    }
     if ((_turnOpen || _finishing) && event['captureId'] is String) {
       lastCaptureId = event['captureId'] as String;
       final receipt = _captureReceipt;
@@ -546,7 +655,13 @@ class TrialReader extends AutomaticReader {
 
   Future<void> _finish() async {
     final token = ++_cleanup;
-    final pcm = neuralGate.buffered;
+    // The protocol2 path uploads PCM only through WebSocket. Avoid even making
+    // the full PCM/WAV copy that the legacy injected callback requires.
+    final pcm = onTrialUtterance == null ? neuralGate.buffered : null;
+    final recordedBytes = neuralGate.bufferedBytes;
+    final receiptFuture = _sealedReceipt?.future;
+    final turnLesson = _turnLesson, turnStep = _turnStep, target = text;
+    final answerGeneration = _turnAnswerGeneration;
     final partial = _partial;
     final fast = _fixed && NeuralUtteranceGate.completeTarget(text, partial);
     _finishing = true;
@@ -559,7 +674,7 @@ class TrialReader extends AutomaticReader {
       'preRollMs': 500,
       'retainedHistoryMs': NeuralUtteranceGate.preRollBytes ~/ 32,
       'endpointWaitMs': neuralGate.quietMilliseconds.round(),
-      'recordedMs': pcm.length ~/ 32,
+      'recordedMs': recordedBytes ~/ 32,
       'cloudSentenceEnd': neuralGate.cloudEnded ? 1 : 0,
       'exactTargetEnd': fast ? 1 : 0,
     };
@@ -569,9 +684,14 @@ class TrialReader extends AutomaticReader {
         'generation': _turn,
         'turnId': _turnId,
       });
-      await _captureReceipt!.future.timeout(const Duration(seconds: 2));
+      final sealed = onTrialUtterance == null
+          ? null
+          : await receiptFuture!.timeout(const Duration(seconds: 2));
+      if (onTrialUtterance == null)
+        await _captureReceipt!.future.timeout(const Duration(seconds: 2));
       if (_closed || token != _cleanup) return;
-      if (lastCaptureId == null) throw StateError('实时声音未能确认');
+      if (onTrialUtterance == null && lastCaptureId == null)
+        throw StateError('实时声音未能确认');
       // Fixed repeats already have an authenticated PCM receipt. Let server
       // SOE and final ASR run together; its reply supplies authoritative text.
       final captured = _fixed
@@ -580,7 +700,21 @@ class TrialReader extends AutomaticReader {
               const Duration(milliseconds: 3200),
               onTimeout: () => partial,
             );
-      await onGuidedUtterance?.call(pcmToWav(pcm), captured);
+      if (onTrialUtterance != null) {
+        await onTrialUtterance!(
+          TrialUtterance(
+            receipt: Future.value(sealed!),
+            transcript: captured,
+            lessonId: turnLesson,
+            stepId: turnStep,
+            answerGeneration: answerGeneration,
+            target: target,
+            timings: lastCaptureTimings.cast<String, int>(),
+          ),
+        );
+      } else {
+        await onGuidedUtterance?.call(pcmToWav(pcm!), captured);
+      }
     } catch (_) {
       if (!_closed && token == _cleanup) onState('unclear', '这次暂时没确认，再说一次');
     } finally {

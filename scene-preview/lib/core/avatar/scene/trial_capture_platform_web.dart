@@ -303,6 +303,7 @@ class _WebSocketSpeech implements TrialSpeechTransport {
   Future<void>? _connection;
   Completer<void>? _pendingReady;
   bool _closed = false;
+  String? _terminalMessage;
   @override
   bool get connected => !_closed && _socket?.readyState == web.WebSocket.OPEN;
   @override
@@ -318,6 +319,8 @@ class _WebSocketSpeech implements TrialSpeechTransport {
   @override
   Future<void> connect() {
     if (_closed) return Future.error(StateError('实时收音已结束'));
+    if (_terminalMessage != null)
+      return Future.error(StateError(_terminalMessage!));
     if (connected) return Future<void>.value();
     return _connection ??= _open().whenComplete(() => _connection = null);
   }
@@ -357,8 +360,14 @@ class _WebSocketSpeech implements TrialSpeechTransport {
     socket.onerror = ((web.Event _) {
       lost('实时收音暂时未连接，请重试');
     }).toJS;
-    socket.onclose = ((web.CloseEvent _) {
-      lost('实时收音连接中断，请重试');
+    socket.onclose = ((web.CloseEvent close) {
+      if (!current()) return;
+      if (close.code == 4001 || close.code == 4401) {
+        _terminalMessage = close.code == 4001
+            ? trialConnectionReplacedMessage
+            : trialLoginExpiredMessage;
+      }
+      lost(_terminalMessage ?? '实时收音连接中断，请重试');
     }).toJS;
     try {
       await ready.future.timeout(const Duration(seconds: 4));

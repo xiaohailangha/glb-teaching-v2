@@ -6,6 +6,8 @@ import 'package:record/record.dart';
 import 'package:snow_speaks/core/avatar/scene/trial_capture_contract.dart';
 import 'package:snow_speaks/core/avatar/scene/trial_reader.dart';
 
+String hex(String value, [int count = 48]) => List.filled(count, value).join();
+
 class Recorder implements AudioRecorder {
   int starts = 0, stops = 0, disposals = 0;
   final stream = StreamController<Uint8List>.broadcast();
@@ -86,6 +88,7 @@ class Transport implements TrialSpeechTransport {
   bool connected = false;
   int failedConnects = 0;
   bool readyOnStart = true;
+  bool sendSealedReceipt = true;
   @override
   void invalidate() {
     connected = false;
@@ -114,13 +117,33 @@ class Transport implements TrialSpeechTransport {
     writes.add({'connection': connects, ...message});
     controls.add(message);
     if (message['type'] == 'start' && readyOnStart)
-      event({'type': 'ready', ...identity});
+      event({
+        'type': 'ready',
+        ...identity,
+        if (message['protocol'] == 2) ...{
+          'sessionId': hex('a'),
+          'serverTurnId': hex('b'),
+          'captureId': hex('c'),
+        },
+      });
     if (message['type'] == 'end')
       event({
         'type': 'ended',
         ...identity,
         'text': '',
         'captureId': 'verified-test-capture',
+        if (sendSealedReceipt &&
+            controls.lastWhere((m) => m['type'] == 'start')['protocol'] == 2)
+          'receipt': {
+            'protocol': 2,
+            'sessionId': hex('a'),
+            'serverTurnId': hex('b'),
+            'captureId': hex('c'),
+            'lessonVersion': hex('d', 64),
+            'bytes': 9600,
+            'pcmSha256': hex('e', 64),
+            'asrStatus': 'final',
+          },
       });
   }
 
@@ -140,7 +163,7 @@ class Transport implements TrialSpeechTransport {
 }
 
 class Harness {
-  Harness() {
+  Harness({bool typed = false}) {
     reader = TrialReader(
       (p) => Uri.parse('https://example.test$p'),
       (a, b) => states.add(a),
@@ -150,6 +173,17 @@ class Harness {
       onGuidedUtterance: (wav, text) async {
         utterances.add({'wav': wav, 'text': await text});
       },
+      onTrialUtterance: typed
+          ? (utterance) async {
+              utterances.add({
+                'receipt': await utterance.receipt,
+                'text': await utterance.transcript,
+                'lesson': utterance.lessonId,
+                'step': utterance.stepId,
+                'generation': utterance.answerGeneration,
+              });
+            }
+          : null,
       vadFactory: (frame, error) => vad = Vad(frame, () {
         now = now.add(const Duration(milliseconds: 32));
         return now;
@@ -167,6 +201,7 @@ class Harness {
   int starts = 0;
   final states = <String>[], transcripts = <String>[], utterances = <Map>[];
   Future<void> start() async {
+    reader.setTrialContext(lessonVersion: hex('d', 64), answerGeneration: 5);
     reader.target('A pen, please.', 'lesson:step:1');
     reader.playing = false;
     reader.resumeCapture();
@@ -592,6 +627,58 @@ void main() {
     expect(h.reader.enabled, isTrue);
     h.voice(2);
     expect(h.starts, 1);
+    await h.reader.dispose();
+  });
+  test(
+    'protocol2 callback carries immutable sealed evidence without a WAV upload',
+    () async {
+      final h = Harness(typed: true);
+      await h.start();
+      h.voice(3);
+      h.transport.asr('A pen, please.', 2);
+      h.quiet(5);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.utterances, hasLength(1));
+      final result = h.utterances.single;
+      expect(result.containsKey('wav'), isFalse);
+      expect(result['receipt'], isA<TrialCaptureReceipt>());
+      expect((result['receipt'] as TrialCaptureReceipt).sessionId, hex('a'));
+      expect(result['generation'], 5);
+      expect(result['step'], 'step');
+      expect(
+        h.transport.controls.firstWhere(
+          (m) => m['type'] == 'start',
+        )['protocol'],
+        2,
+      );
+      expect(h.reader.serverSessionId, hex('a'));
+      await h.reader.dispose();
+    },
+  );
+  test('ready IDs alone are never a sealed receipt and cancel cannot leak to another question', () async {
+    final h = Harness(typed: true);
+    await h.start();
+    h.transport.sendSealedReceipt = false;
+    h.voice(3);
+    h.transport.asr('A pen, please.', 2);
+    h.quiet(5);
+    await Future<void>.delayed(Duration.zero);
+    expect(h.utterances, isEmpty);
+    h.reader.target('Thank you.', 'lesson:next:6');
+    h.reader.resumeCapture();
+    await Future<void>.delayed(Duration.zero);
+    expect(h.utterances, isEmpty);
+    await h.reader.dispose();
+  });
+  test('a replaced account lease stops old-tab automatic reconnect', () async {
+    final h = Harness();
+    await h.start();
+    h.transport.invalidate();
+    h.transport.error(trialConnectionReplacedMessage);
+    await Future<void>.delayed(Duration.zero);
+    expect(h.reader.enabled, isFalse);
+    expect(h.transport.connects, 1);
+    expect(h.states, contains('error'));
     await h.reader.dispose();
   });
 }

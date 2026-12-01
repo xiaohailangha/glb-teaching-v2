@@ -66,7 +66,12 @@ class LessonSession extends LessonController {
 
     speaking =
         speakingFactory?.call(_answer, inputError) ??
-        SpeakingSession(api: api, onResult: _answer, onInputError: inputError);
+        SpeakingSession(
+          api: api,
+          onResult: _answer,
+          onInputError: inputError,
+          lessonVersion: lesson['packageVersion'] as String? ?? '',
+        );
     speaking.wordFeedback.addListener(_marks);
     speaking.voiceDetected.addListener(_voice);
     _player.onPlaybackChanged = speaking.setTeacherPlaying;
@@ -84,13 +89,8 @@ class LessonSession extends LessonController {
     Map<String, dynamic>.from(lesson['addresses'] as Map? ?? {}),
   );
   final lessonReview = ValueNotifier<String>('');
-  final _attempts = <String, int>{},
-      _firstPass = <String>{},
-      _retryWords = <String>{};
   final _retryPending = <String>{};
-  final _openAnswers = <Map<String, dynamic>>[];
-  final _reviewSession = DateTime.now().microsecondsSinceEpoch.toString();
-  int _earlyAnswers = 0, _consecutive = 0;
+  int _consecutive = 0;
   bool _opened = false, _reviewRequested = false;
   bool _classroomPrepared = false;
   Future<void>? _capturePreparation;
@@ -210,8 +210,8 @@ class LessonSession extends LessonController {
     final response = await api.client
         .get(url)
         .timeout(const Duration(seconds: 25));
-    if (response.statusCode != 200 ||
-        hash != null && sha256.convert(response.bodyBytes).toString() != hash) {
+    final packageVersion = sha256.convert(response.bodyBytes).toString();
+    if (response.statusCode != 200 || hash != null && packageVersion != hash) {
       throw StateError('课程校验未完成，请重试');
     }
     final result =
@@ -230,7 +230,9 @@ class LessonSession extends LessonController {
         throw StateError('课程步骤不完整');
       }
     }
-    return result;
+    // This metadata is derived from the verified original bytes. It is never
+    // trusted from a self-declared version field inside the lesson JSON.
+    return {...result, 'packageVersion': packageVersion};
   }
 
   Future<void> start({Future<void>? afterRelease}) async {
@@ -423,7 +425,8 @@ class LessonSession extends LessonController {
       if (!result.passed) return;
       // A verified interruption retires the old demonstration immediately.
       final interrupted = _activeClip?.interrupted;
-      if (interrupted != null && !interrupted.isCompleted) interrupted.complete();
+      if (interrupted != null && !interrupted.isCompleted)
+        interrupted.complete();
       _player.stop();
       _stepIndex++;
       _earlyStep = null;
@@ -433,27 +436,8 @@ class LessonSession extends LessonController {
     }
     if (phase != LessonPhase.waiting) return;
     final id = currentStep['id'] as String;
-    final practice = currentStep['practice'] as Map? ?? {};
-    final target =
-        practice['target'] as String? ??
-        (practice['modelAnswers'] as List?)?.firstOrNull as String? ??
-        '';
-    final attempts = _attempts[id] ?? 0;
-    if (result.passed || result.confirmed) _attempts[id] = attempts + 1;
-    if ((result.passed || result.confirmed) &&
-        practice['mode'] == 'open' &&
-        result.transcript.trim().isNotEmpty) {
-      _openAnswers.add({
-        'stepId': id,
-        'text': result.transcript.trim(),
-        'passed': result.passed,
-      });
-    }
-    if (result.passed && attempts == 0 && target.isNotEmpty)
-      _firstPass.add(target);
     if (!result.passed && result.confirmed) {
       _retryPending.add(id);
-      if (target.isNotEmpty) _retryWords.add(target);
     }
     if (!result.passed && !result.deferred) {
       if (result.confirmed) _consecutive = 0;
@@ -463,7 +447,6 @@ class LessonSession extends LessonController {
     final recovered = result.passed && _retryPending.remove(id);
     if (result.passed) {
       _consecutive++;
-      if (early) _earlyAnswers++;
       passed.add(id);
       if (result.supported)
         _supported.add(id);
@@ -696,35 +679,34 @@ class LessonSession extends LessonController {
     if (_reviewRequested || _closed) return;
     _reviewRequested = true;
     try {
+      final sessionId = speaking.trialSessionId;
+      final version = lesson['packageVersion'];
+      if (sessionId == null ||
+          version is! String ||
+          !RegExp(r'^[a-f0-9]{64}$').hasMatch(version))
+        return;
       final response = await api.client
           .post(
             api.origin.resolve('/api/auth/guided/lesson-review'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
+              'protocol': 2,
               'lessonId': courseId,
-              'sessionId': _reviewSession,
-              'summary': {
-                'firstPass': _firstPass.toList(),
-                'retryWords': _retryWords.toList(),
-                'reviewWords': [
-                  for (final step in steps)
-                    if (deferred.contains(step['id']))
-                      step['practice']?['target'] ??
-                          (step['practice']?['modelAnswers'] as List?)
-                              ?.firstOrNull,
-                ],
-                'openAnswers': _openAnswers,
-                'earlyAnswers': _earlyAnswers,
-              },
+              'lessonVersion': version,
+              'sessionId': sessionId,
             }),
           )
-          .timeout(const Duration(milliseconds: 4500));
+          .timeout(const Duration(seconds: 7));
       if (_closed || response.statusCode != 200) return;
-      final review = (jsonDecode(response.body) as Map)['review'];
+      final payload = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
+      final review = payload['review'];
       if (review is String &&
-          review.runes.length >= 45 &&
+          review.runes.length >=
+              (payload['source'] == 'deterministic' ? 1 : 45) &&
           review.runes.length <= 80 &&
-          !RegExp(r'\d|分数|得分|评分|音素|音标|语法|置信|模型').hasMatch(review)) {
+          !RegExp(
+            r'分数|得分|评分|音素|音标|语法|置信|模型|百分之|[%％]|\d+(?:\.\d+)?\s*分(?!钟)|[零〇一二两三四五六七八九十百千万点]+分(?!钟)',
+          ).hasMatch(review)) {
         lessonReview.value = review;
       }
     } catch (_) {
