@@ -1,0 +1,14 @@
+{
+  "schema":"snow-speaks.frontend-interaction-fixture/1",
+  "lessonId":"sample-borrow-a-pen",
+  "startStepId":"s45",
+  "openEcho":true,
+  "muteFixtureUntilArmed":true,
+  "nicknamePack":"empty",
+  "coverNatural":true,
+  "coverRapid":true,
+  "durationMs":300,
+  "provenance":{"microphone":"Explicit cached teacher Pen WAV synthetic microphone fixture. Not a human or iPhone recording.","asr":"Browser-local protocol fixture returns Here you are. independently of microphone waveform.","grading":"Browser-local context_echo rejection fixture; not a real model judgement. No learner writes or paid cloud calls."},
+  "turns":{"s45":[{"transcript":"Here you are.","passed":false,"confirmed":true,"source":"context_echo","showModelAnswer":true,"hint":"这是我刚才说的话，试着向我道谢。"}]},
+  "expectedGradeOutcomes":[{"stepId":"s45","passed":false,"confirmed":true}]
+}

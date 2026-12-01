@@ -1,5 +1,6 @@
 // Isolated real-browser regression. ASR/grading are explicit fixtures; no real learner/cloud writes.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const {greenTextPixels}=require('./step-trial-browser-pixels.cjs');
 process.env.PLAYWRIGHT_BROWSERS_PATH=path.join(__dirname,'playwright-browsers-v3');
 const {chromium,webkit}=require('D:/CodexData/CodexActive/2026-11-21/snow-speaks-continue-20261121/work/node_modules/playwright');
 const useWebkit=process.argv.includes('--webkit'),local=process.argv.includes('--local');
@@ -109,7 +110,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
     }
     const identity={attemptId:data.attemptId,sessionId:data.sessionId,generation:data.generation,asrTranscript:fixture.transcript??''};
     if(name.endsWith('step-oral'))return stub({...identity,asrTranscript:fixture.transcript??'',judgement:{passed:held?false:fixture.passed,confirmed:held?false:fixture.confirmed??true,redWords:held?[]:fixture.redWords??[],hint:held?'这次暂时没确认，再说一次。':fixture.hint??'',source:'fixture',route:'fixture'},redPositions:held?[]:fixture.redPositions??[]});
-    return stub({...identity,passed:held?false:fixture.passed,confirmed:held?false:fixture.confirmed??true,hint:held?'这次暂时没确认，再说一次。':fixture.hint??'',replyKey:fixture.replyKey});
+    return stub({...identity,passed:held?false:fixture.passed,confirmed:held?false:fixture.confirmed??true,hint:held?'这次暂时没确认，再说一次。':fixture.hint??'',replyKey:fixture.replyKey,source:fixture.source??'fixture',showModelAnswer:!held&&fixture.showModelAnswer===true});
    }
    if(name.startsWith('/api/')&&!['/api/assets/scene-manifest','/api/assets/model-manifest'].includes(name)&&!name.startsWith('/api/speech/audio/')){report.unexpected.push({url:request.url(),method:request.method()});return stub({error:'Browser isolation blocked grading/ASR/learning writes'},503);}
    if(/\.(mp3|wav)(?:$|\?)/.test(name)){
@@ -129,9 +130,10 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
  });
  const page=await context.newPage();
  page.on('request',request=>{const url=new URL(request.url());if(origin==='https://www.pillrill.com'&&(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(url.hostname)||url.hostname.startsWith('[')))report.ipNetworkRequests.push({url:request.url(),method:request.method()});});
- await page.addInitScript(({fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,clockSkewMs,captureInitFault})=>{
+ await page.addInitScript(({fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain,clockSkewMs,captureInitFault})=>{
   const s=window.v4Smoke={timeOrigin:performance.timeOrigin,contexts:[],decodes:[],sources:[],microphones:[],worklets:[],workers:[],gains:[],oscillators:[],frameTimes:[],webSockets:[],htmlAudioPlays:0,pointerUps:[],loopDelays:[],longTasks:[]};
-  s.microphoneGates=[];const fixtureTracks=[];
+  s.microphoneGates=[];const fixtureTracks=[],fixtureGains=[];let fixtureGainEnabled=!gateMicrophoneUntilPrompt;
+  window.v4SetMicrophoneFixtureEnabled=enabled=>{fixtureGainEnabled=enabled;for(const gain of fixtureGains)gain.gain.value=enabled?1:0;for(const track of fixtureTracks){if(!gateUsingAudioGain)track.enabled=enabled;s.microphoneGates.push({trackId:track.id,enabled,gateKind:gateUsingAudioGain?'synthetic audio gain; native track stays enabled':'track',at:performance.now(),wallMs:Date.now(),reason:'explicit synthetic fixture gate; not a production microphone control'});}};
   if(gateMicrophoneUntilPrompt)window.v4ArmMicrophoneFixture=expectedHash=>{const activeSources=s.sources.filter(source=>source.endedAt===null&&source.stoppedAt===null).map(source=>({id:source.id,sha:s.decodes[source.bufferId]?.sha,startAt:source.startAt}));if(!activeSources.some(source=>source.sha===expectedHash))throw Error('Synthetic microphone cannot arm after its teacher prompt ended');for(const track of fixtureTracks){track.enabled=true;s.microphoneGates.push({trackId:track.id,enabled:true,at:performance.now(),wallMs:Date.now(),activeSources,reason:'public UI reached the recorded teacher prompt'});}};
   document.addEventListener('pointerup',event=>s.pointerUps.push({id:s.pointerUps.length,at:performance.now(),x:event.clientX,y:event.clientY,trusted:event.isTrusted}),true);
   let previousLoop=performance.now();setInterval(()=>{const now=performance.now(),delay=now-previousLoop-50;if(delay>16)s.loopDelays.push({at:now,delay});previousLoop=now;},50);
@@ -160,12 +162,12 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
      node.start=function(...params){const decoded=buffers.get(node.buffer);item={id:s.sources.length,contextId:entry.id,bufferId:decoded?.id??null,startAt:performance.now(),pointerId:s.pointerUps.at(-1)?.id??null,audioTime:ctx.currentTime,offset:params[1]||0,endedAt:null,stoppedAt:null};s.sources.push(item);node.addEventListener('ended',()=>item.endedAt=performance.now());return start(...params);};
      node.stop=function(...params){if(item)item.stoppedAt=performance.now();return stop(...params);};return node;
     };
-    const createInput=ctx.createMediaStreamSource.bind(ctx);ctx.createMediaStreamSource=function(stream){entry.recording=true;entry.streamId=stream.id;return createInput(stream);};
+    const createInput=ctx.createMediaStreamSource.bind(ctx);ctx.createMediaStreamSource=function(stream){entry.recording=true;entry.streamId=stream.id;const source=createInput(stream);if(gateUsingAudioGain){const gain=ctx.createGain();gain.gain.value=fixtureGainEnabled?1:0;fixtureGains.push(gain);source.connect(gain);source.connect=(...args)=>gain.connect(...args);const disconnect=source.disconnect.bind(source);source.disconnect=(...args)=>{gain.disconnect();return disconnect(...args);};}return source;};
     const close=ctx.close.bind(ctx);ctx.close=function(){entry.closeCalledAt=performance.now();return close().then(value=>{entry.closedAt=performance.now();return value;});};return ctx;
    }});
   }
   const getUserMedia=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-  navigator.mediaDevices.getUserMedia=async constraints=>{const effective=fixtureNoProcessing?{...constraints,audio:{...(constraints.audio||{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}}:fixtureNoiseOff?{...constraints,audio:{...(constraints.audio||{}),noiseSuppression:false}}:constraints;const entry={at:performance.now(),constraints,effectiveConstraints:effective,fixtureProcessingOverride:fixtureNoProcessing?'all-off':fixtureNoiseOff?'noise-only-off':'none',streamId:null,stoppedAt:null};s.microphones.push(entry);try{const stream=await getUserMedia(effective);entry.streamId=stream.id;entry.resolvedAt=performance.now();entry.trackSettings=stream.getAudioTracks().map(track=>track.getSettings());for(const track of stream.getAudioTracks()){if(gateMicrophoneUntilPrompt){track.enabled=false;fixtureTracks.push(track);s.microphoneGates.push({trackId:track.id,enabled:false,at:performance.now(),wallMs:Date.now(),reason:'synthetic learner stays quiet before public teacher prompt'});}const stop=track.stop.bind(track);track.stop=function(){entry.stoppedAt=performance.now();return stop();};}return stream;}catch(error){entry.error=String(error);throw error;}};
+  navigator.mediaDevices.getUserMedia=async constraints=>{const effective=fixtureNoProcessing?{...constraints,audio:{...(constraints.audio||{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}}:fixtureNoiseOff?{...constraints,audio:{...(constraints.audio||{}),noiseSuppression:false}}:constraints;const entry={at:performance.now(),constraints,effectiveConstraints:effective,fixtureProcessingOverride:fixtureNoProcessing?'all-off':fixtureNoiseOff?'noise-only-off':'none',streamId:null,stoppedAt:null};s.microphones.push(entry);try{const stream=await getUserMedia(effective);entry.streamId=stream.id;entry.resolvedAt=performance.now();entry.trackSettings=stream.getAudioTracks().map(track=>track.getSettings());for(const track of stream.getAudioTracks()){if(gateMicrophoneUntilPrompt){if(!gateUsingAudioGain)track.enabled=false;fixtureTracks.push(track);s.microphoneGates.push({trackId:track.id,enabled:false,at:performance.now(),wallMs:Date.now(),reason:'synthetic learner stays quiet before public teacher prompt'});}const stop=track.stop.bind(track);track.stop=function(){entry.stoppedAt=performance.now();return stop();};}return stream;}catch(error){entry.error=String(error);throw error;}};
   const Worklet=window.AudioWorkletNode;if(Worklet)window.AudioWorkletNode=new Proxy(Worklet,{construct(target,args){const node=Reflect.construct(target,args),entry={at:performance.now(),frames:0,bytes:0};s.worklets.push(entry);node.port.addEventListener('message',event=>{entry.frames++;entry.bytes+=event.data?.byteLength||0;});node.port.start();return node;}});
   const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){s.htmlAudioPlays++;return play.call(this);};
   const WebSocketNative=window.WebSocket,socketRecords=new WeakMap();window.WebSocket=class extends WebSocketNative{
@@ -197,7 +199,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
       return post(data,...rest);
     };const terminate=worker.terminate.bind(worker);worker.terminate=function(){record.terminatedAt=performance.now();return terminate();};return worker;
   }});
- },{fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,clockSkewMs:interactive?.clockSkewMs??0,captureInitFault});
+ },{fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain:interactive?.openEcho===true,clockSkewMs:interactive?.clockSkewMs??0,captureInitFault});
  page.on('pageerror',error=>report.pageerrors.push(error.message));page.on('console',msg=>{if(msg.type()==='error')report.consoleErrors.push(msg.text());});
  page.on('response',response=>{if(response.status()>=400)report.failedHttp.push({url:response.url(),status:response.status()});});
  const snapshot=()=>page.evaluate(()=>{const s=window.v4Smoke;return {...s,sources:s.sources.map(source=>({...source,sha:s.decodes[source.bufferId]?.sha}))};});
@@ -213,7 +215,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
   if(lastPlayback!==null){assert.equal(first.contextId,lastPlayback,'Playback context was recreated across courses');const oldStreams=before.microphones.filter(m=>!m.stoppedAt&&m.streamId).map(m=>m.streamId);await page.waitForFunction(ids=>ids.every(id=>window.v4Smoke.microphones.some(m=>m.streamId===id&&m.stoppedAt!==null)),oldStreams,{timeout:10000});(report.leaveChecks??=[]).push({sharedPlaybackContextId:first.contextId,oldTracksStopped:true,oldBufferRelease:'covered by StepPlayer/StepAudio unit tests; not inferred from GC'});}
   const expected=allHashes(lesson),decoded=state.decodes.slice(before.decodes.length).filter(item=>item.contextId===first.contextId);const available=state.decodes.filter(item=>item.contextId===first.contextId&&item.resolvedAt<=earliest.startAt);assert(expected.every(hash=>available.some(item=>item.sha===hash)),'First voice began before required lesson/feedback/replay clips decoded or reused');assert(decoded.filter(item=>expected.includes(item.sha)).every(item=>item.resolvedAt<=earliest.startAt));assert.equal(new Set(decoded.map(item=>item.sha)).size,decoded.length,'A course clip decoded twice');
   assert.equal(state.microphones.length-before.microphones.length,1,'Class microphone must prepare once before first voice');assert.equal(report.classSockets.length-socketBefore,1,'One class WebSocket per course');
-  const record={id:lesson.id,playContextId:first.contextId,firstSourceId:earliest.id,firstStartAt:earliest.startAt,decodedBuffers:decoded.length,preloadedKnownClips:expected.length,decodesReady:state.decodes.length,audioGetsReady:report.audioGets.length,micBefore:before.microphones.length,socketBefore,naturalClips:[],nicknameOpeningObserved:earliest.sha!==first.sha};lastPlayback=first.contextId;frozen=true;return {record,first};};
+  const record={id:lesson.id,playContextId:first.contextId,firstSourceId:earliest.id,firstStartAt:earliest.startAt,firstStartWallMs:state.timeOrigin+earliest.startAt,decodedBuffers:decoded.length,preloadedKnownClips:expected.length,decodesReady:state.decodes.length,audioGetsReady:report.audioGets.length,micBefore:before.microphones.length,socketBefore,naturalClips:[],nicknameOpeningObserved:earliest.sha!==first.sha};lastPlayback=first.contextId;frozen=true;return {record,first};};
  try{
   await page.goto(origin+prefix,{waitUntil:'domcontentloaded'});await page.locator('flutter-view').waitFor({state:'attached',timeout:60000});const placeholder=page.locator('flt-semantics-placeholder');if(await placeholder.count())await placeholder.evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true})));
   report.capabilities=await page.evaluate(()=>({webgl2:!!document.createElement('canvas').getContext('webgl2'),audioContext:!!window.AudioContext,audioWorklet:!!window.AudioWorkletNode}));
@@ -265,9 +267,28 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
   if(interactive){
    const lesson=lessons.find(lesson=>lesson.id===interactive.lessonId);assert(lesson);assert(option('--mic-wav'),'An interaction test needs an explicitly named microphone WAV fixture');
    const {record}=await select(lesson);const targetIndex=lesson.steps.findIndex(step=>step.id===interactive.startStepId);assert(targetIndex>=0);
-   for(let i=0;i<targetIndex;i++){await click(button('跳过当前小段'));await page.waitForTimeout(90);}
+   let targetEntrySourceId=(await snapshot()).sources.length;
+   for(let i=0;i<targetIndex;i++){if(i===targetIndex-1)targetEntrySourceId=(await snapshot()).sources.length;await click(button('跳过当前小段'));await page.waitForTimeout(90);}
    scenarioArmed=true;
-   if(gateMicrophoneUntilPrompt){const hash=lesson.steps[targetIndex].audio?.sha256;assert(hash,'Gated microphone fixture must enter a teacher audio step');await waitSource(hash,record.firstSourceId);await page.evaluate(hash=>window.v4ArmMicrophoneFixture(hash),hash);}
+   if(gateMicrophoneUntilPrompt&&!interactive.openEcho){const hash=lesson.steps[targetIndex].audio?.sha256;assert(hash,'Gated microphone fixture must enter a teacher audio step');await waitSource(hash,record.firstSourceId);await page.evaluate(hash=>window.v4ArmMicrophoneFixture(hash),hash);}
+   if(interactive.openEcho){
+    const current=lesson.steps[targetIndex],practice=current.practice;assert.equal(practice.mode,'open');
+    const contextClip=lesson.replyClips[practice.contextClipId],promptClip=lesson.replyClips[practice.promptClipId];assert(contextClip&&promptClip);
+    const contextVoice=await waitSource(contextClip.audio.sha256,targetEntrySourceId,true),promptVoice=await waitSource(promptClip.audio.sha256,contextVoice.id+1,true);
+    assert(contextVoice.endedAt&&!contextVoice.stoppedAt&&promptVoice.endedAt&&!promptVoice.stoppedAt,'Dialogue context and Chinese prompt must play completely');assert(promptVoice.audioTime>=contextVoice.audioTime+contextClip.audio.duration-1/48000,'Chinese handoff interrupted context voice on the actual AudioContext sample clock');
+    const promptLabel=current.board.prompt,contextLabel=`${current.board.context.speaker}: “${current.board.context.en}”（${current.board.context.zh}）`;
+    await page.getByText(promptLabel,{exact:true}).last().waitFor({state:'attached'});await page.getByText(contextLabel,{exact:true}).last().waitFor({state:'attached'});await shot('open-before-answer');
+    const promptBox=await page.getByText(promptLabel,{exact:true}).last().boundingBox(),contextBox=await page.getByText(contextLabel,{exact:true}).last().boundingBox();assert(promptBox&&contextBox);assert(promptBox.height>contextBox.height*1.2,'Chinese prompt is not visually more prominent than context');
+    assert.equal(report.gradeRequests.filter(x=>!x.held).length,0,'Synthetic learner spoke before complete open-turn context');
+    await page.evaluate(()=>window.v4SetMicrophoneFixtureEnabled(true));
+    const echoFixture=interactive.turns[current.id][0];await page.getByText(echoFixture.hint,{exact:true}).waitFor({state:'attached',timeout:25000});
+    await page.evaluate(()=>window.v4SetMicrophoneFixtureEnabled(false));
+    const answer=page.locator('[flt-semantics-identifier="guided-model-answer"]');await answer.waitFor({state:'attached',timeout:5000});assert.equal((await answer.innerText()).trim(),practice.modelAnswers[0]);await page.waitForTimeout(400);
+    const samples=[];for(let i=0;i<6;i++){const box=await answer.boundingBox();assert(box);const name='open-echo-green-'+i+'.png',png=await page.screenshot({path:path.join(output,name)});report.screenshots.push(name);const pixels=greenTextPixels(png,box);assert(pixels.count>=8,'Model answer has no rendered green text');samples.push({at:Date.now(),...pixels});if(i<5)await page.waitForTimeout(650);}
+    const brightness=samples.map(s=>s.meanRGB.reduce((sum,c)=>sum+c,0));assert(Math.max(...brightness)-Math.min(...brightness)>2,'Persistent green answer did not visibly breathe');
+    const echoRequest=report.gradeRequests.find(x=>!x.held&&x.input.stepId===current.id&&x.fixture.source==='context_echo');assert(echoRequest&&echoRequest.fixture.showModelAnswer===true,'Context-echo response was not delivered');assert.equal(echoRequest.fixture.passed,false);assert.equal(echoRequest.earlyAtStart,false);assert(echoRequest.clientStart.sentAt>=promptVoice.endedAt,'Open capture began before context and Chinese prompt completed');
+    report.openEcho={verified:true,fixtureDriven:true,realSafariPhone:false,primaryPrompt:promptLabel,weakContext:contextLabel,promptBox,contextBox,contextVoice,promptVoice,orderedComplete:true,echoSource:echoRequest.fixture.source,echoTranscriptFixture:echoFixture.transcript,targetedHint:echoFixture.hint,showModelAnswerReturned:true,modelAnswer:practice.modelAnswers[0],persistentGreenSamples:samples,breathingBrightnessRange:Math.max(...brightness)-Math.min(...brightness),waitedAcrossFullBreathingCycleMs:samples.at(-1).at-samples[0].at};
+   }
    if(interactive.untilSummary){await page.getByText('本次实际表现',{exact:true}).waitFor({state:'attached',timeout:interactive.durationMs??180000});await page.waitForTimeout(3500);}else await page.waitForTimeout(interactive.durationMs??25000);const state=await hotCheck(record);
    report.interaction={fixture:option('--scenario'),micWave:option('--mic-wav'),gradingCalls:report.gradeRequests.length,sources:state.sources.slice(record.firstSourceId),workerSpeechProbabilities:state.workers.map(w=>({max:w.maxProbability,frames:w.frames})),mocked:true};
    assert(report.gradeRequests.length>0,'Real neural VAD / fixture microphone did not reach a grading request');
@@ -293,7 +314,13 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    report.overlayResume={verified:true,microphoneStartsBefore:beforeOverlay.microphones.length,microphoneStartsAfter:afterOverlay.microphones.length};assert.equal(beforeOverlay.microphones.length,afterOverlay.microphones.length,'Short settings overlay restarted native capture');
    report.sessions.push(record);await shot('interaction-evidence');
   }
-  const selectedLessons=interactive||rapidProbe||stressOnly||faultMode?[]:lessonOption?lessons.filter(item=>lessonOption.split(',').includes(item.id)):keyOnly?lessons.slice(0,1):remainingOnly?lessons.slice(1):lessons;
+  if(interactive?.coverRapid){
+   await page.evaluate(()=>window.v4SetMicrophoneFixtureEnabled(false));const lesson=lessons[0],{record}=await select(lesson);await click(button('跳过当前小段'));await page.waitForTimeout(350);
+   const right=await button('跳过当前小段').boundingBox(),left=await button('返回上一小段').boundingBox();assert(right&&left);const start=await page.evaluate(()=>performance.now());
+   for(let i=0;i<40;i++){const box=i%2===0?right:left;await page.mouse.click(box.x+box.width/2,box.y+box.height/2);await page.waitForTimeout(80);}await page.waitForTimeout(300);
+   const state=await hotCheck(record),pointers=state.pointerUps.filter(p=>p.at>=start),sources=state.sources.filter(s=>s.startAt>=start),latencies=pointers.map(p=>{const source=sources.find(s=>s.pointerId===p.id&&s.startAt>=p.at);return {trusted:p.trusted,delayMs:source?source.startAt-p.at:null};});assert.equal(pointers.length,40);assert(latencies.at(-1).delayMs!==null);report.rapidProbe={requestedClicks:40,responded:latencies.filter(p=>p.delayMs!==null).length,latencies,record};report.sessions.push(record);await shot('rapid-after-open-echo');
+  }
+  const selectedLessons=interactive?.coverNatural?lessons:interactive||rapidProbe||stressOnly||faultMode?[]:lessonOption?lessons.filter(item=>lessonOption.split(',').includes(item.id)):keyOnly?lessons.slice(0,1):remainingOnly?lessons.slice(1):lessons;
   for(let li=0;li<selectedLessons.length;li++){
    const lesson=selectedLessons[li],{record,first}=await select(lesson);console.log(JSON.stringify({stage:'all-decoded-before-play',id:lesson.id,buffers:record.decodedBuffers,knownClips:record.preloadedKnownClips,contextId:record.playContextId}));
    if(li===0)await frames('narration original quality',60,700);
@@ -306,7 +333,9 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    await page.getByText('本次实际表现',{exact:true}).waitFor({state:'attached',timeout:10000});
    const closing=[...(lesson.feedback?.closing??[]),...(addressPack.clips.closing??[])].map(clip=>clip.audio.sha256),lastNatural=record.naturalClips.at(-1).id;
    await page.waitForFunction(({closing,last})=>window.v4Smoke.sources.some(source=>source.id>last&&closing.includes(window.v4Smoke.decodes[source.bufferId]?.sha)&&source.endedAt&&!source.stoppedAt),{closing,last:lastNatural},{timeout:15000});record.closingPlayed=true;
-   await page.getByText(reviewFor(lesson.id),{exact:true}).waitFor({state:'attached',timeout:5000});record.reviewUiOnlyMock=true;
+   const hadCapture=report.classSockets.slice(record.socketBefore).some(socket=>socket.controls.some(control=>control.type==='start'));
+   if(hadCapture){await page.getByText(reviewFor(lesson.id),{exact:true}).waitFor({state:'attached',timeout:5000});record.reviewUiOnlyMock=true;}
+   else{assert(!report.reviewRequests.some(request=>request.input.lessonId===lesson.id&&request.at>=record.firstStartWallMs),'A silent course invented a server session for review');record.optionalReviewOmittedWithoutSealedSession=true;}
    await hotCheck(record);await shot(lesson.id+'-summary');if(li===0)await frames('summary keeps original animation budget',60);
    const before=(await snapshot()).microphones.length;assert.equal(before-record.micBefore,1,'Microphone stream was reopened between rounds');record.microphoneCalls=before-record.micBefore;assert.equal(report.classSockets.length-record.socketBefore,1);record.classWebSockets=1;
    const state=await hotCheck(record);record.sources=state.sources.filter(item=>item.id>=record.firstSourceId);record.buffersReused=true;report.sessions.push(record);console.log(JSON.stringify({stage:'course-complete-offline-audio',id:lesson.id,naturalClips:record.naturalClips.length,microphoneCalls:record.microphoneCalls}));
@@ -365,5 +394,5 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
     return value;
   }));
   fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(outputReport,null,2)+'\n');await context.close();await browser.close();}
- console.log(JSON.stringify({passed:report.passed,output,engine:report.engine,contexts:report.telemetry.contexts.length,decodes:report.telemetry.decodes.length,rapidArrows:report.stress?.rapidArrowClicks??0}));
+ console.log(JSON.stringify({passed:report.passed,output,engine:report.engine,contexts:report.telemetry.contexts.length,decodes:report.telemetry.decodes.length,rapidArrows:report.stress?.rapidArrowClicks??report.rapidProbe?.requestedClicks??0}));
 })().catch(error=>{console.error(error);process.exitCode=1;});
