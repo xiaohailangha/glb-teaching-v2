@@ -266,8 +266,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory={INSTALL}/current
-ExecStart={NODE} --no-warnings {INSTALL}/current/step-trial-server.mjs
+# Node resolves import.meta.url through symlinks. Use the immutable entry path
+# so the CLI direct-execution guard matches process.argv[1].
+WorkingDirectory={destination}
+ExecStart={NODE} --no-warnings {destination}/step-trial-server.mjs
 EnvironmentFile=/etc/snow-speaks/step-trial-judge.env
 Environment=NODE_ENV=production AUTH_SECURE_COOKIE=1 SNOW_STEP_PILOT_ENABLED=1 SNOW_STEP_TRIAL_PORT=5298
 Environment=SNOW_DATA_DIR=/var/lib/snow-speaks-app SNOW_CACHE_DIR={cache} SNOW_STEP_LESSONS_DIR={INSTALL}/current/registry

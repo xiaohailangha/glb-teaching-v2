@@ -76,7 +76,7 @@ await fs.writeFile(path.join(folder,'nginx.closed.conf'),closed);
 const summary={prepared:true,revision:release.revision,mainSha256:release.mainSha256,backendContentSha256:backend.contentSha256,mediaManifestSha256:sha(mediaBytes),webFiles:inventory.length,formalFiles:baseline.formalTree.files,trialPort:5298,applied:false};
 if(!options.apply){console.log(JSON.stringify(summary));process.exit(0);}
 const id=release.revision+'-'+backend.contentSha256.slice(0,12),destination='/root/snow-step-natural-'+id;
-await remote(`set -eu\nmkdir -m 700 '${destination}'`,'snow-step-natural-stage-directory');
+await remote(`set -eu\ntest ! -L '${destination}'\ninstall -d -m 700 '${destination}'`,'snow-step-natural-stage-directory');
 // The upload helper grants one short-lived key and removes it in finally;
 // concurrent invocations would race, so this is deliberately one serial batch.
 await upload([[webArchive,destination+'/web.tar.gz'],[backend.archive,destination+'/backend.tar.gz'],
