@@ -25,13 +25,22 @@ enum LessonPhase {
 }
 
 class _LessonClip {
-  _LessonClip(this.clip, this.purpose, this.stepId, this.generation, this.from);
+  _LessonClip(
+    this.clip,
+    this.purpose,
+    this.stepId,
+    this.generation,
+    this.from,
+    this.onStarted,
+  );
   final Map<String, dynamic> clip;
   final String purpose, stepId;
   final int generation;
+  final void Function()? onStarted;
   double from;
   Completer<void>? interrupted;
   bool resumeClip = false;
+  bool started = false;
 }
 
 /// Trial-only step coordination. Never persists formal progress or review data.
@@ -75,6 +84,7 @@ class LessonSession extends LessonController {
     speaking.wordFeedback.addListener(_marks);
     speaking.voiceDetected.addListener(_voice);
     _player.onPlaybackChanged = speaking.setTeacherPlaying;
+    _player.onClipStarted = _clipStarted;
   }
   final LessonController avatar;
   final AuthApi api;
@@ -88,6 +98,10 @@ class LessonSession extends LessonController {
   late final TrialFeedbackDeck _addresses = TrialFeedbackDeck(
     Map<String, dynamic>.from(lesson['addresses'] as Map? ?? {}),
   );
+  final _voiceChoices =
+      Map<Map<String, dynamic>, TrialFeedbackChoice>.identity();
+  final _namedMoments = Map<Map<String, dynamic>, LeoMoment>.identity();
+  ({String step, int generation, String kind})? _pendingReaction;
   final lessonReview = ValueNotifier<String>('');
   final _retryPending = <String>{};
   int _consecutive = 0;
@@ -245,6 +259,7 @@ class LessonSession extends LessonController {
     Map<String, dynamic> clip, {
     double from = 0,
     String purpose = 'lesson',
+    void Function()? onStarted,
   }) async {
     final run = _LessonClip(
       clip,
@@ -252,6 +267,7 @@ class LessonSession extends LessonController {
       currentStep['id'] as String,
       _generation,
       from,
+      onStarted,
     );
     _activeClip = run;
     try {
@@ -285,6 +301,38 @@ class LessonSession extends LessonController {
     }
   }
 
+  void _clipStarted(Map<String, dynamic> clip) {
+    final run = _activeClip;
+    if (_closed ||
+        _pauseReasons.isNotEmpty ||
+        run == null ||
+        run.started ||
+        run.generation != _generation ||
+        run.stepId != currentStep['id'] ||
+        !identical(run.clip, clip))
+      return;
+    run.started = true;
+    if (run.onStarted == null) {
+      _leoAddress.markPlain();
+    } else {
+      run.onStarted!();
+    }
+    final reaction = _pendingReaction;
+    if (reaction != null &&
+        reaction.generation == _generation &&
+        reaction.step == currentStep['id']) {
+      _pendingReaction = null;
+      avatar.trialReact(reaction.kind);
+    }
+  }
+
+  Map<String, dynamic>? _nextFeedback(String category) {
+    final choice = _feedback.reserve(category);
+    if (choice == null) return null;
+    _voiceChoices[choice.clip] = choice;
+    return choice.clip;
+  }
+
   void _marks() {
     wordFeedback = speaking.wordFeedback.value;
   }
@@ -299,6 +347,10 @@ class LessonSession extends LessonController {
 
   Future<void> _go(int nextIndex, {double from = 0}) async {
     final generation = ++_generation;
+    _pendingReaction = null;
+    _voiceChoices.clear();
+    _namedMoments.clear();
+    avatar.trialReact('neutral');
     final interrupted = _activeClip?.interrupted;
     if (interrupted != null && !interrupted.isCompleted) interrupted.complete();
     final paused = _pauseRelease;
@@ -362,7 +414,6 @@ class LessonSession extends LessonController {
       }
       phase = LessonPhase.playing;
       notifyListeners();
-      _leoAddress.markPlain();
       final next = _stepIndex + 1 < steps.length ? steps[_stepIndex + 1] : null;
       Future<void>? earlyReady;
       if (next?['practice'] is Map<String, dynamic>) {
@@ -455,13 +506,6 @@ class LessonSession extends LessonController {
       deferred.remove(id);
       skipped.remove(id);
       avatar.guidedCelebration.value = DateTime.now().microsecondsSinceEpoch;
-      avatar.trialReact(
-        recovered
-            ? 'recovered'
-            : early
-            ? 'early'
-            : 'correct',
-      );
     } else {
       _consecutive = 0;
       deferred.add(id);
@@ -469,6 +513,16 @@ class LessonSession extends LessonController {
     speaking.cancel();
     final reply = (lesson['replyClips'] as Map?)?[result.replyKey];
     final generation = ++_generation;
+    if (result.passed)
+      _pendingReaction = (
+        step: id,
+        generation: generation,
+        kind: recovered
+            ? 'recovered'
+            : early
+            ? 'early'
+            : 'correct',
+      );
     phase = LessonPhase.feedback;
     notifyListeners();
     unawaited(() async {
@@ -497,7 +551,7 @@ class LessonSession extends LessonController {
           : null;
       final encouragement =
           personal ??
-          _feedback.next(
+          _nextFeedback(
             !result.passed
                 ? 'deferred'
                 : early
@@ -540,15 +594,15 @@ class LessonSession extends LessonController {
       return target.isNotEmpty && cursor == target.length;
     });
     final guide = result.words.isEmpty && !result.confirmed && fullTargetHeard
-        ? _feedback.next('uncertain') ?? _feedback.next('unclear')
+        ? _nextFeedback('uncertain') ?? _nextFeedback('unclear')
         : clip != null
-        ? _feedback.next('wordFocus') ?? _feedback.next('wordCorrection')
+        ? _nextFeedback('wordFocus') ?? _nextFeedback('wordCorrection')
         : practice['mode'] == 'open' &&
               result.confirmed &&
               result.transcript.trim().isNotEmpty
         ? _feedback.openHint(practice['feedbackKey'] as String?) ??
-              _feedback.next('unclear')
-        : _feedback.next('unclear');
+              _nextFeedback('unclear')
+        : _nextFeedback('unclear');
     if (clip == null && guide == null && word.isEmpty) return;
     final board = Map<String, dynamic>.from(boardState.board.value);
     final position = mark?['position'] as int? ?? 0;
@@ -582,8 +636,12 @@ class LessonSession extends LessonController {
             .clamp(0, 100);
     final captureToken = speaking.suspendForModel();
     final generation = ++_generation;
+    _pendingReaction = (
+      step: currentStep['id'] as String,
+      generation: generation,
+      kind: 'retry',
+    );
     phase = LessonPhase.feedback;
-    avatar.trialReact('retry');
     notifyListeners();
     unawaited(() async {
       try {
@@ -648,10 +706,11 @@ class LessonSession extends LessonController {
 
   Map<String, dynamic>? _personal(LeoMoment moment, String category) {
     if (!_leoAddress.canAddress(nickname, courseId, moment)) return null;
-    final clip = _addresses.next(category);
-    if (clip == null || !_player.hasClip(clip)) return null;
-    _leoAddress.markAddressed(nickname, courseId, moment);
-    return clip;
+    final choice = _addresses.reserve(category);
+    if (choice == null || !_player.hasClip(choice.clip)) return null;
+    _voiceChoices[choice.clip] = choice;
+    _namedMoments[choice.clip] = moment;
+    return choice.clip;
   }
 
   Future<bool> _playVoice(
@@ -659,16 +718,25 @@ class LessonSession extends LessonController {
     bool personalized = false,
     String purpose = 'feedback',
   }) {
-    if (!personalized) _leoAddress.markPlain();
-    return _playClip({
-      ...clip,
-      'board': Map<String, dynamic>.from(boardState.board.value),
-    }, purpose: purpose);
+    final choice = _voiceChoices.remove(clip);
+    final moment = _namedMoments.remove(clip);
+    return _playClip(
+      {...clip, 'board': Map<String, dynamic>.from(boardState.board.value)},
+      purpose: purpose,
+      onStarted: () {
+        choice?.commit();
+        if (personalized && moment != null) {
+          _leoAddress.markAddressed(nickname, courseId, moment);
+        } else {
+          _leoAddress.markPlain();
+        }
+      },
+    );
   }
 
   Future<void> _closing(int generation) async {
     final personalized = _personal(LeoMoment.closing, 'closing');
-    final clip = personalized ?? _feedback.next('closing');
+    final clip = personalized ?? _nextFeedback('closing');
     if (clip == null || _closed || generation != _generation) return;
     try {
       await _playVoice(clip, personalized: personalized != null);
@@ -884,6 +952,9 @@ class LessonSession extends LessonController {
   void dispose() {
     if (_closed) return;
     _closed = true;
+    _pendingReaction = null;
+    _voiceChoices.clear();
+    _namedMoments.clear();
     avatar.setRenderIdle(true);
     _generation++;
     final interrupted = _activeClip?.interrupted;

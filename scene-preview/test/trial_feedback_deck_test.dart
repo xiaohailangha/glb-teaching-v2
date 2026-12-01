@@ -4,6 +4,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:snow_speaks/features/lesson/application/trial_feedback_deck.dart';
 
 void main() {
+  test('an unheard reserved voice stays available and only actual start consumes it', () {
+    final deck = TrialFeedbackDeck({
+      'correct': [
+        {'id': 'one'},
+        {'id': 'two'},
+      ],
+    }, random: Random(3));
+    final canceled = deck.reserve('correct')!;
+    final heard = deck.reserve('correct')!;
+    expect(heard.clip['id'], canceled.clip['id']);
+    expect(heard.commit(), isTrue);
+    expect(heard.commit(), isFalse);
+    expect(canceled.commit(), isFalse);
+    final next = deck.reserve('correct')!;
+    expect(next.clip['id'], isNot(heard.clip['id']));
+    expect(next.commit(), isTrue);
+    expect(deck.next('correct')!['id'], isNot(next.clip['id']));
+  });
   for (final category in ['correct', 'early']) {
     test(
       'uses all eleven $category voices per bag without adjacent repeats at refill',

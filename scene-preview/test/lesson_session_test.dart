@@ -12,6 +12,7 @@ import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 import 'package:snow_speaks/features/lesson/application/step_player.dart';
+import 'package:snow_speaks/features/lesson/application/leo_classroom_address.dart';
 
 const _trialVersion =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -32,6 +33,7 @@ class _Player extends Fake implements StepPlayer {
   final plays = <_Play>[];
   final cached = <Map<String, dynamic>>[];
   final failingIds = <String>{};
+  bool autoStart = true;
   int stopped = 0, preparations = 0;
   int tones = 0;
   bool disposed = false;
@@ -42,6 +44,8 @@ class _Player extends Fake implements StepPlayer {
   bool hasClip(Map<String, dynamic> clip) => prepared;
   @override
   void Function(bool)? onPlaybackChanged;
+  @override
+  void Function(Map<String, dynamic>)? onClipStarted;
   @override
   void feedbackTone({bool early = false}) {
     tones++;
@@ -72,6 +76,8 @@ class _Player extends Fake implements StepPlayer {
     plays.add(value);
     if (failingIds.contains(value.id))
       value.completed.completeError(StateError('Isolated unavailable audio'));
+    else if (autoStart)
+      onClipStarted?.call(step);
     return value.completed.future;
   }
 
@@ -236,6 +242,7 @@ class _Rig {
     Map<String, dynamic> addresses = const {},
     Map<String, dynamic> extraReplays = const {},
     String nickname = '',
+    LeoClassroomAddress? leoAddress,
     MockClient? client,
   }) {
     api = AuthApi(
@@ -282,6 +289,7 @@ class _Rig {
         ],
       },
       nickname: nickname,
+      leoAddress: leoAddress,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
           speaking = _Speaking(answer, inputError),
@@ -360,6 +368,95 @@ void _markSayWrong(_Rig rig) => rig.speaking.answer(
 );
 
 void main() {
+  test('nickname and ordinary-turn state commit only when the current audio actually starts', () async {
+    final leo = LeoClassroomAddress(trialMode: true);
+    final rig = _Rig(
+      [_audio('demo'), _practice('turn')],
+      addresses: {
+        'opening': [_audio('named-opening')],
+      },
+      nickname: '莉莉',
+      leoAddress: leo,
+    );
+    addTearDown(rig.dispose);
+    rig.player.autoStart = false;
+    unawaited(rig.session.start());
+    await _flush();
+    final opening = rig.player.plays.single;
+    expect(opening.id, 'named-opening');
+    expect(leo.canAddress('莉莉', 'trial-pen', LeoMoment.closing), isTrue);
+    rig.session.pauseForOverlay(reason: 'settings');
+    rig.player.onClipStarted!(opening.step);
+    expect(leo.canAddress('莉莉', 'trial-pen', LeoMoment.closing), isTrue);
+    rig.session.resumeFromOverlay(reason: 'settings');
+    await _flush();
+    final resumed = rig.player.plays.last;
+    rig.player.onClipStarted!(resumed.step);
+    expect(leo.canAddress('莉莉', 'trial-pen', LeoMoment.closing), isFalse);
+    resumed.finish();
+    await _flush();
+    final demo = rig.player.plays.last;
+    expect(demo.id, 'demo');
+    // A scheduled but unheard ordinary turn does not unlock another nickname.
+    expect(leo.canAddress('莉莉', 'trial-pen', LeoMoment.closing), isFalse);
+    rig.player.onClipStarted!(demo.step);
+    expect(leo.canAddress('莉莉', 'trial-pen', LeoMoment.closing), isTrue);
+  });
+
+  test(
+    'navigation ignores a late nickname start from the retired clip',
+    () async {
+      final leo = LeoClassroomAddress(trialMode: true);
+      final rig = _Rig(
+        [_audio('demo'), _practice('turn')],
+        addresses: {
+          'opening': [_audio('named-opening')],
+        },
+        nickname: '莉莉',
+        leoAddress: leo,
+      );
+      addTearDown(rig.dispose);
+      rig.player.autoStart = false;
+      unawaited(rig.session.start());
+      await _flush();
+      final retired = rig.player.plays.single;
+      rig.session.navigateCourse(1);
+      await _flush();
+      rig.player.onClipStarted!(retired.step);
+      expect(rig.session.stepIndex, 1);
+      expect(rig.session.phase, LessonPhase.waiting);
+      expect(leo.canAddress('莉莉', 'trial-pen', LeoMoment.closing), isTrue);
+    },
+  );
+
+  test('reaction belongs to the actual current feedback start and stale starts cannot animate a new step', () async {
+    final rig = _sayCorrectionRig();
+    addTearDown(rig.dispose);
+    final commands = <Map<String, Object?>>[];
+    rig.avatar.attach(commands.add);
+    rig.avatar.ready = true;
+    rig.player.autoStart = false;
+    await rig.session.start();
+    _markSayWrong(rig);
+    await _flush();
+    final guide = rig.player.plays.single;
+    Iterable<Map<String, Object?>> retries() => commands.where(
+      (value) => value['type'] == 'trial-react' && value['kind'] == 'retry',
+    );
+    expect(retries(), isEmpty);
+    rig.player.onClipStarted!(guide.step);
+    rig.player.onClipStarted!(guide.step);
+    expect(retries(), hasLength(1));
+    rig.session.navigateCourse(1);
+    await _flush();
+    rig.player.onClipStarted!(guide.step);
+    expect(retries(), hasLength(1));
+    expect(
+      commands.lastWhere((value) => value['type'] == 'trial-react')['kind'],
+      'neutral',
+    );
+  });
+
   test('lesson version is derived from verified published bytes rather than a self-declared JSON field', () async {
     final bytes = utf8.encode(
       jsonEncode({

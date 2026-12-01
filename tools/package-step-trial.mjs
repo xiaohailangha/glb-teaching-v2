@@ -5,13 +5,14 @@ import {gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {packageSceneWeb} from './package-scene-web.mjs';
 import {trialVadAssets} from './trial-vad-assets.mjs';
+import {stepLessonContract} from './step-lesson-contract.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const build=path.resolve(root,'work/step-trial-web-20261201');
-const media=path.resolve(root,'work/step-trial-media-20261201');
+const build=path.resolve(process.argv[3]||path.join(root,'work/step-trial-web-20261201'));
+const media=path.resolve(process.argv[4]||path.join(root,'work/step-trial-media-20261201'));
 const revision=process.argv[2]||'step-trial-20261201-v1';
-if(!/^step-trial-20261201-v[1-6]$/.test(revision))throw Error('Unexpected trial revision');
-const neuralUpgrade=/^step-trial-20261201-v[456]$/.test(revision);
+if(!/^step-trial-20261201-v[1-9]\d*$/.test(revision))throw Error('Unexpected trial revision');
+const neuralUpgrade=Number(revision.split('-v').at(-1))>=4;
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 if(!fs.readFileSync(path.join(build,'index.html'),'utf8').includes('<base href="/scene/step-trial/">'))throw Error('Unexpected build');
 
@@ -56,6 +57,10 @@ for(const file of trialFiles){
  if(!/^(index\.json|lessons\/[a-z-]+\.json|media\/[a-f0-9]{64}\.mp3)$/.test(file.path))throw Error('Unexpected trial asset');
  const bytes=fs.readFileSync(path.join(media,file.path));
  if(bytes.length!==file.bytes||sha(bytes)!==file.sha256)throw Error('Media integrity failure');
+ if(file.path.startsWith('lessons/')){
+  const contract=stepLessonContract(JSON.parse(bytes));
+  if(!contract.passed)throw Error('Complete demonstration or lesson contract missing: '+JSON.stringify(contract.errors));
+ }
  const target=path.join(build,'assets/step-trial',file.path);
  fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);
 }

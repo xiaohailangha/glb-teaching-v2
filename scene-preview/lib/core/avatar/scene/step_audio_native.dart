@@ -117,6 +117,7 @@ class StepAudioPlayer {
   void feedbackTone({bool early = false}) {}
   void cancelEffects() {}
   void releasePreparedMedia(String hash) {}
+  void retainSharedMedia(String hash) {}
   void useDuplexSession() => _player.useDuplexSession();
   void restoreAudioSession() => _player.restoreAudioSession();
   Future<void> dispose() => _releasing ??= _dispose();

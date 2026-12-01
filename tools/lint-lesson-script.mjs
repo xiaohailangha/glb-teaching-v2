@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {stepLessonContract} from './step-lesson-contract.mjs';
 
 export const policy = Object.freeze({
   chineseWarning: 20, chineseError: 26, chineseAverageMax: 13.5,
@@ -24,7 +25,7 @@ function containsPhrase(board, phrase, occurrence = 0) {
 }
 
 function normalize(input) {
-  if (input.schema === 'snow-speaks.lesson-script/1' && Array.isArray(input.steps)) {
+  if (['snow-speaks.lesson-script/1', 'snow-speaks.step-lesson/1'].includes(input.schema) && Array.isArray(input.steps)) {
     return [{id: input.id, title: input.title, legacy: false, steps: input.steps}];
   }
   if (Array.isArray(input.lessons)) {
@@ -48,6 +49,11 @@ export function lintLessonScript(input) {
     issues.push({severity, code, lesson, step: step?.id ?? null,
       ...(Number.isFinite(step?.sourceStart) ? {sourceStart: step.sourceStart} : {}), message, ...extra});
   const lessons = normalize(input);
+  if (input.schema === 'snow-speaks.step-lesson/1') {
+    for (const error of stepLessonContract(input).errors) {
+      add('error', error.code, input.id, {id: error.stepId}, 'Released lesson contract is incomplete');
+    }
+  }
   if (!lessons.length) throw new Error('At least one lesson is required');
   const metrics = lessons.map(lesson => {
     const {steps, legacy} = lesson;

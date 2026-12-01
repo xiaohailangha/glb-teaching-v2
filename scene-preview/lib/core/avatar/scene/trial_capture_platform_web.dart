@@ -57,7 +57,7 @@ class _TrialWebRecorder implements AudioRecorder, TrialCaptureHealth {
     final epoch = ++_epoch;
     final output = _pcm = StreamController<Uint8List>.broadcast();
     try {
-      final stream = await web.window.navigator.mediaDevices
+      final streamFuture = web.window.navigator.mediaDevices
           .getUserMedia(
             web.MediaStreamConstraints(
               audio: {
@@ -69,7 +69,20 @@ class _TrialWebRecorder implements AudioRecorder, TrialCaptureHealth {
               }.jsify()!,
             ),
           )
-          .toDart;
+          .toDart
+          .then((stream) {
+            if (_closed || epoch != _epoch) {
+              for (final track in stream.getTracks().toDart) {
+                track.stop();
+              }
+              throw StateError('本次收音已取消');
+            }
+            // A permission result arriving after our deadline must still have
+            // a resource owner and be stopped by the stale-epoch branch.
+            _stream = stream;
+            return stream;
+          });
+      final stream = await streamFuture.timeout(const Duration(seconds: 12));
       // A cancelled permission dialog may resolve long after navigation.
       if (_closed || epoch != _epoch) {
         for (final track in stream.getTracks().toDart) track.stop();
@@ -304,12 +317,17 @@ class _WebSocketSpeech implements TrialSpeechTransport {
   Completer<void>? _pendingReady;
   bool _closed = false;
   String? _terminalMessage;
+  bool _applicationReady = false;
   @override
-  bool get connected => !_closed && _socket?.readyState == web.WebSocket.OPEN;
+  bool get connected =>
+      !_closed &&
+      _applicationReady &&
+      _socket?.readyState == web.WebSocket.OPEN;
   @override
   void invalidate() {
     final previous = _socket;
     _socket = null;
+    _applicationReady = false;
     final ready = _pendingReady;
     if (ready != null && !ready.isCompleted)
       ready.completeError(StateError('实时收音连接已重置'));
@@ -327,11 +345,13 @@ class _WebSocketSpeech implements TrialSpeechTransport {
 
   Future<void> _open() async {
     final ready = _pendingReady = Completer<void>();
+    _applicationReady = false;
     final socket = _socket = web.WebSocket(endpoint.toString());
     bool current() => !_closed && identical(socket, _socket);
     void lost(String message) {
       if (!current()) return;
       _socket = null;
+      _applicationReady = false;
       if (!ready.isCompleted) ready.completeError(StateError(message));
       socket.close();
       error(message);
@@ -343,16 +363,27 @@ class _WebSocketSpeech implements TrialSpeechTransport {
         socket.close();
         return;
       }
-      if (!ready.isCompleted) ready.complete();
+      // OPEN is a transport handshake, not evidence that the authenticated
+      // classroom protocol has admitted this socket.
     }).toJS;
     socket.onmessage = ((web.MessageEvent message) {
       if (!current()) return;
       try {
-        event(
-          Map<String, dynamic>.from(
-            jsonDecode((message.data as JSString).toDart) as Map,
-          ),
+        final payload = Map<String, dynamic>.from(
+          jsonDecode((message.data as JSString).toDart) as Map,
         );
+        if (payload['type'] == 'connected') {
+          if (payload['sampleRate'] != 16000 ||
+              payload['channels'] != 1 ||
+              payload['format'] != 'pcm16le' ||
+              (payload['protocols'] as List?)?.contains(2) != true) {
+            lost('练习连接已更新，请刷新页面后重试');
+            return;
+          }
+          _applicationReady = true;
+          if (!ready.isCompleted) ready.complete();
+        }
+        event(payload);
       } catch (_) {
         lost('实时收音消息未能确认，请重试');
       }
@@ -374,6 +405,7 @@ class _WebSocketSpeech implements TrialSpeechTransport {
     } catch (_) {
       if (identical(socket, _socket)) {
         _socket = null;
+        _applicationReady = false;
       }
       socket.close();
       rethrow;
@@ -384,8 +416,7 @@ class _WebSocketSpeech implements TrialSpeechTransport {
 
   void _send(JSAny data) {
     final socket = _socket;
-    if (_closed || socket == null || socket.readyState != web.WebSocket.OPEN)
-      throw StateError('实时收音尚未连接');
+    if (!connected || socket == null) throw StateError('实时收音尚未连接');
     if (socket.bufferedAmount > 256 * 1024) throw StateError('网络暂时繁忙，请重试');
     socket.send(data);
   }

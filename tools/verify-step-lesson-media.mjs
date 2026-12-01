@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {stepLessonContract} from './step-lesson-contract.mjs';
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
 const output = path.resolve(process.argv[2] || path.join(appRoot, 'work/step-trial-media-20261201'));
@@ -20,6 +22,11 @@ for (const entry of manifest.files) {
   listed.set(entry.path, entry);
 }
 const catalog = read(path.join(output, 'index.json'));
+const wordProofs = read(path.join(output, 'word-correction-report.json'));
+assert(wordProofs.passed && wordProofs.oldAcceptedAudioUntouched);
+const feedbackProof = JSON.parse(execFileSync(process.execPath,
+  [path.join(appRoot, 'tools/verify-step-trial-feedback.mjs'), output], {cwd: appRoot, encoding: 'utf8'}));
+assert(feedbackProof.passed);
 assert.equal(catalog.lessons.length, 3);
 const sources = ['sample-lesson.json', 'sample-order-water.json', 'sample-ask-repeat.json'];
 const stats = [];
@@ -36,6 +43,8 @@ for (let i = 0; i < catalog.lessons.length; i++) {
   const entry = catalog.lessons[i];
   assert.equal(listed.get(entry.url)?.sha256, entry.sha256);
   const lesson = read(path.join(output, entry.url));
+  const contract = stepLessonContract(lesson);
+  assert(contract.passed, 'Released lesson contract failed: ' + JSON.stringify(contract.errors));
   const sourceBytes = fs.readFileSync(path.join(appRoot, 'docs/stage1-20261201', sources[i]));
   const source = JSON.parse(sourceBytes);
   assert.equal(lesson.sourceSha256, hash(sourceBytes), 'Compiled lesson does not match current authored source');
@@ -52,13 +61,22 @@ for (let i = 0; i < catalog.lessons.length; i++) {
     assert(asset && step.audio.sha256 === asset.sha256 && step.audio.bytes === asset.bytes, 'Broken external audio link');
     assert(step.audio.duration > .2 && step.audio.duration < 15);
     const key = path.basename(step.audio.url, '.mp3');
-    const proof = read(path.join(output, 'cache', key + '.proof.json'));
-    assert.equal(proof.config.voice, 403008);
-    assert.equal(proof.config.text, step.speech.text);
-    assert.equal(proof.config.language, step.speech.lang);
-    assert(proof.proof.correlation >= .98);
-    assert(Math.abs(proof.proof.originalSamples - proof.proof.decodedSamples) <= 32);
-    assert.equal(proof.audio.duration, step.audio.duration);
+    const originalProof = path.join(output, 'cache', key + '.proof.json');
+    if (fs.existsSync(originalProof)) {
+      const proof = read(originalProof);
+      assert.equal(proof.config.voice, 403008);
+      assert.equal(proof.config.text, step.speech.text);
+      assert.equal(proof.config.language, step.speech.lang);
+      assert(proof.proof.correlation >= .98);
+      assert(Math.abs(proof.proof.originalSamples - proof.proof.decodedSamples) <= 32);
+      assert.equal(proof.audio.duration, step.audio.duration);
+    } else {
+      const proof = wordProofs.evidence.find(item => item.audioSha256 === step.audio.sha256);
+      assert(proof && proof.correlation >= .98 && proof.mouthCues >= 2,
+        'A correction clip must retain its verified source/correlation proof');
+      assert.equal(tokens(proof.word), tokens(step.speech.text));
+      assert(proof.measuredWordPhones.length > 0 && /^[a-f0-9]{64}$/.test(proof.sourceWavSha256));
+    }
     monotonic(step.visemes.map(cue => cue.time), step.audio.duration);
     assert(step.visemes.length >= 2 && step.visemes.at(-1).id === 0);
     assert(step.visemes.every(cue => Number.isInteger(cue.id) && cue.id >= 0 && cue.id <= 21));
@@ -77,6 +95,16 @@ for (let i = 0; i < catalog.lessons.length; i++) {
     captionEvents += step.captionTimeline.length;
     focusEvents += step.focusTimeline.length;
   }
+  // Cached feedback is validated by its own source/word/alignment verifier,
+  // not misclassified as a newly authored lesson sentence.
+  function feedbackMedia(value) {
+    if (Array.isArray(value)) value.forEach(feedbackMedia);
+    else if (value && typeof value === 'object') {
+      if (value.audio?.url) usedMedia.add(value.audio.url);
+      Object.values(value).forEach(feedbackMedia);
+    }
+  }
+  feedbackMedia(lesson.feedback);
   for (const step of lesson.steps) duration += step.audio?.duration || 0;
   stats.push({id:lesson.id,steps:lesson.steps.length,speech:lesson.steps.filter(step=>step.speech).length,
     repeat:lesson.steps.filter(step=>step.practice?.mode==='repeat').length,

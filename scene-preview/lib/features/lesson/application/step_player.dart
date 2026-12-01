@@ -98,6 +98,18 @@ class StepPlayer {
           ..remove('addresses')
           ..remove('addressBytes');
         collect(required);
+        final commonHashes = <String>{};
+        void common(dynamic value) {
+          if (value is Map) {
+            final hash = value['audio']?['sha256'];
+            if (hash is String) commonHashes.add(hash);
+            value.values.forEach(common);
+          } else if (value is List) {
+            value.forEach(common);
+          }
+        }
+
+        common(lesson['feedback']);
         _wantedHashes
           ..clear()
           ..addAll(audios.keys);
@@ -154,6 +166,7 @@ class StepPlayer {
               );
               if (_closed) throw StateError('课程声音已释放');
               final hash = reference['sha256'] as String;
+              commonHashes.add(hash);
               final bytes = base64Decode(reference['inlineAudio'] as String);
               _cache.putIfAbsent(hash, () => Future.value(bytes));
               await _audio.prepareMedia(bytes, hash);
@@ -171,6 +184,9 @@ class StepPlayer {
           );
           if (_closed) throw StateError('课程声音已释放');
           _prepared = true;
+          for (final hash in commonHashes) {
+            if (_ready.contains(hash)) _audio.retainSharedMedia(hash);
+          }
         } catch (_) {
           ++_preparationEpoch;
           for (final hash in _ready) {

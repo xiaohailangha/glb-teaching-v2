@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart' show ProcessingState;
 import 'package:web/web.dart' as web;
 
 import 'step_playback_contract.dart';
+import 'step_shared_media_pool.dart';
 
 extension type _StepNavigator(JSObject _) implements JSObject {
   external _StepAudioSession? get audioSession;
@@ -24,6 +25,7 @@ class StepAudioPlayer {
   static web.AudioContext? _sharedContext;
   static int _owners = 0;
   static Timer? _idleContextClose;
+  static final _sharedMedia = StepSharedMediaPool<web.AudioBuffer>();
   static final _decodeLanes = List<Future<void>>.generate(
     2,
     (_) => Future<void>.value(),
@@ -33,6 +35,7 @@ class StepAudioPlayer {
     _idleContextClose?.cancel();
     _idleContextClose = null;
     if (_sharedContext == null || _sharedContext!.state == 'closed') {
+      _sharedMedia.clear();
       _sharedContext = web.AudioContext();
     }
     _owners++;
@@ -63,6 +66,12 @@ class StepAudioPlayer {
 
   Future<void> prepareMedia(Uint8List bytes, String hash) =>
       _decoding.putIfAbsent(hash, () async {
+        final shared = _sharedMedia.get(hash);
+        if (shared != null) {
+          if (_closed) throw StateError('课程声音已释放');
+          _buffers[hash] = shared;
+          return;
+        }
         final lane = _nextDecodeLane++ % _decodeLanes.length;
         final ready = _decodeLanes[lane];
         final finished = Completer<void>();
@@ -92,6 +101,17 @@ class StepAudioPlayer {
   void releasePreparedMedia(String hash) {
     _buffers.remove(hash);
     _decoding.remove(hash);
+  }
+
+  void retainSharedMedia(String hash) {
+    final buffer = _buffers[hash];
+    if (buffer != null && !_closed) {
+      _sharedMedia.put(
+        hash,
+        buffer,
+        buffer.length * buffer.numberOfChannels * 4,
+      );
+    }
   }
 
   Future<void> setVerifiedMedia(Uint8List bytes, String hash) async {
@@ -389,6 +409,7 @@ class StepAudioPlayer {
       _idleContextClose = Timer(const Duration(milliseconds: 500), () {
         if (_owners != 0 || !identical(_context, _sharedContext)) return;
         _sharedContext = null;
+        _sharedMedia.clear();
         unawaited(
           _context
               .close()
