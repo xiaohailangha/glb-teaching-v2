@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -163,6 +164,41 @@ def http(path, port=None, method='GET', body=None, headers=None):
         return error.code, error.read(), dict(error.headers)
 
 
+class FormalContinuity:
+    """Read-only public probes across the actual trial-only cutover."""
+    def __init__(self):
+        self.stop_event = threading.Event()
+        self.samples = []
+        self.worker = threading.Thread(target=self.loop, daemon=True)
+
+    def probe(self):
+        for route in ['/scene/', '/api/auth/status']:
+            try:
+                request = urllib.request.Request('https://www.pillrill.com' + route,
+                                                headers={'Cache-Control': 'no-cache'})
+                with urllib.request.urlopen(request, timeout=4) as response:
+                    self.samples.append(dict(route=route, status=response.status))
+            except (OSError, urllib.error.HTTPError):
+                self.samples.append(dict(route=route, status=0))
+
+    def loop(self):
+        while not self.stop_event.wait(0.5):
+            self.probe()
+
+    def start(self):
+        self.probe()
+        require(len(self.samples) == 2 and all(x['status'] == 200 for x in self.samples), 'Formal public baseline unavailable')
+        self.worker.start()
+
+    def stop(self):
+        self.stop_event.set()
+        if self.worker.is_alive():
+            self.worker.join(timeout=10)
+        return dict(intervalMs=500, probes=len(self.samples),
+                    routes=['/scene/', '/api/auth/status'],
+                    failed=sum(x['status'] != 200 for x in self.samples))
+
+
 def main(upload):
     require(upload.parent == pathlib.Path('/root') and upload.name.startswith('snow-step-natural-'), 'Unsafe upload directory')
     manifest = json.loads((upload / 'manifest.json').read_text())
@@ -253,6 +289,7 @@ WantedBy=multi-user.target
     (rollback / 'unit.conf').write_text(unit)
     atomic_text(UNIT, unit)
     routed, swapped = False, False
+    continuity = FormalContinuity()
     try:
         run(['systemctl', 'daemon-reload'])
         run(['systemctl', 'start', SERVICE])
@@ -273,6 +310,7 @@ WantedBy=multi-user.target
         require(status == 401, 'Read-only shared login store is unavailable')
         require(http('/api/auth/learning/progress', 5298)[0] == 404, 'Trial process exposes formal learning route')
         require(processes() == base['processes'], 'Formal/admin process changed before cutover')
+        continuity.start()
         atomic_text(snippet, manifest['nginxCandidate'])
         try:
             run(['nginx', '-t'])
@@ -313,12 +351,15 @@ WantedBy=multi-user.target
         for entry in lessons:
             require(hashlib.sha256(http('/scene/step-trial/assets/step-trial/' + entry['path'])[1]).hexdigest() == entry['sha256'], 'Public lesson registry differs')
         protect(base, snippet, manifest['nginxCandidate'])
+        continuity_report = continuity.stop()
+        require(continuity_report['failed'] == 0 and continuity_report['probes'] >= 2, 'Formal public availability interrupted')
         run(['systemctl', 'enable', SERVICE])
         health = json.loads(http('/internal/step-trial-health', 5298)[1])
         require(health['productionLearningWrites'] == 0, 'Trial recorded a formal learning write')
         report = dict(published=True, release=release, backendContentSha256=backend['contentSha256'], trialPort=5298,
                       formalFilesProtected=base['formalTree']['files'], formalTree=base['formalTree'], formalBackendAndConfigHashesProtected=len(base['backendFiles']) - 1,
                       formalAndAdminProcesses=base['processes'], formalApiRestarts=0, formalAdminRestarts=0,
+                      formalPublicContinuity=continuity_report,
                       modelContractUnchanged=True, modelCorsUnchanged=True, tlsUnchanged=True,
                       intentionalNginxChanges=[str(snippet)], nonTrialNginxBytesUnchanged=True,
                       nicknameCacheIndependent=True, loginDatabaseReadOnly=True, productionLearningWrites=0,
@@ -327,6 +368,7 @@ WantedBy=multi-user.target
         (rollback / 'published.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps(report))
     except BaseException as original:
+        continuity.stop()
         if routed:
             atomic_text(snippet, manifest['nginxClosed'])
             run(['nginx', '-t'])
