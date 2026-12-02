@@ -61,6 +61,27 @@ test('formal pilot repeat and dialogue routes point to full demos, valid cached 
 });
 
 
+test('pilot conversation handoffs preserve meaningful playback without duplicate steps',()=>{
+  const [first,second]=lessons;
+  const firstDialogue=first.steps.findIndex(step=>step.id==='s47');
+  assert.deepEqual(first.steps.slice(firstDialogue,firstDialogue+3).map(step=>step.id),['s47','s49','s50']);
+  assert.equal(first.steps[firstDialogue+1].speech.text,'再换一位。留意她有没有报名字。');
+
+  const repeatRequest=second.steps.findIndex(step=>step.id==='s33');
+  const [request,report]=second.steps.slice(repeatRequest,repeatRequest+2);
+  assert.equal(report.id,'s37');
+  assert.deepEqual(request.practice.replyKeys,[report.practice.leadInReplyClipId]);
+  assert.equal(second.replyClips[report.practice.leadInReplyClipId].speech.text,"My name's Pat.");
+  assert.ok(second.steps.every(step=>step.speech?.text!=="My name's Pat."));
+
+  const invalid=structuredClone(second);
+  invalid.steps[repeatRequest+1].practice.leadInReplyClipId='context_s37';
+  assert.ok(stepLessonContract(invalid).errors.some(error=>error.code==='OPEN_LEAD_IN_REPLY'));
+  delete invalid.replyClips.reply_s33;
+  invalid.steps[repeatRequest+1].practice.leadInReplyClipId='reply_s33';
+  assert.ok(stepLessonContract(invalid).errors.some(error=>error.code==='OPEN_LEAD_IN_REPLY'));
+});
+
 test('formal pilot marks prior learning and never repeats a taught term in the new-focus list',()=>{
   const taught=new Set();
   const preceding=new Set();

@@ -119,12 +119,11 @@
     },
     {
       "steps": [
-        "s34",
-        "s35",
+        "s33",
         "s37"
       ],
       "scenario": "听清帕特后，向第三人转告对方的名字。",
-      "review": "登记员邀答与语境不出现帕特。上一轮答对即播放清晰介绍，随后的单独听名步骤覆盖未通过后继续的情况。验收按 s35 到 s37 连续进行，直接跳至 s37 的学员可先返回 s35 听取姓名。"
+      "review": "s33 答对听完访客报名后直接接登记员问话。跳过 s33、四次未通过或未听完访客回应而切到 s37 时，先完整播放同一条访客报名，再接登记员问话。姓名只从访客语音获得，登记员板书和邀答不显示姓名。"
     }
   ],
   "correctionSyllables": {
@@ -881,34 +880,6 @@
       }
     },
     {
-      "id": "s34",
-      "stage": "dialogue",
-      "board": {
-        "en": "My name's …",
-        "zh": "听对方重新报名字"
-      },
-      "speech": {
-        "lang": "zh",
-        "text": "再听一遍，留意最后那个名字。"
-      }
-    },
-    {
-      "id": "s35",
-      "stage": "dialogue",
-      "board": {
-        "en": "My name's …",
-        "zh": "听对方重新报名字"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "My name's Pat."
-      },
-      "highlight": {
-        "phrase": "my name's",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s37",
       "stage": "dialogue",
       "board": {
@@ -944,6 +915,7 @@
         "feedbackKey": "hint_s37",
         "promptClipId": "prompt_s37",
         "contextClipId": "context_s37",
+        "leadInReplyClipId": "reply_s33",
         "demoClipId": "model_s37",
         "context": {
           "speaker": "Clerk",

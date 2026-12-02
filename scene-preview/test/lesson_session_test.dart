@@ -368,6 +368,27 @@ void _markSayWrong(_Rig rig) => rig.speaking.answer(
   ),
 );
 
+_Rig _dialogueHandoffRig() {
+  final repeatRequest = _practice('s33', 'open');
+  repeatRequest['practice']['replyKeys'] = ['guest-reply'];
+  final reportName = _practice('s37', 'open');
+  reportName['practice']['leadInReplyClipId'] = 'guest-reply';
+  reportName['practice']['contextClipId'] = 'clerk';
+  reportName['practice']['promptClipId'] = 'report-prompt';
+  return _Rig(
+    [repeatRequest, reportName],
+    feedback: {
+      'correct': [_audio('correct-feedback')],
+      'deferred': [_audio('deferred-feedback')],
+    },
+    extraReplies: {
+      'guest-reply': _audio('guest-says-pat'),
+      'clerk': _audio('clerk-asks-name'),
+      'report-prompt': _audio('invite-name-report'),
+    },
+  );
+}
+
 void main() {
   test('open turn performs Leo context and Chinese hand-off before enabling answers, including direct re-entry', () async {
     final turn = _practice('response', 'open');
@@ -406,6 +427,84 @@ void main() {
     expect(rig.player.plays.last.id, 'context-voice');
     expect(rig.session.boardState.board.value['prompt'], '轮到你回应');
   });
+
+  test('a completed guest reply leads straight into the clerk question', () async {
+    final rig = _dialogueHandoffRig();
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(
+      const SpeakingResult(passed: true, replyKey: 'guest-reply'),
+    );
+    await _flush();
+    expect(rig.player.plays.single.id, 'guest-says-pat');
+    expect(rig.speaking.active.value, isFalse);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'clerk-asks-name');
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'invite-name-report');
+    expect(rig.speaking.began.map((turn) => turn.step), ['s33']);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.map((play) => play.id), [
+      'guest-says-pat',
+      'clerk-asks-name',
+      'invite-name-report',
+    ]);
+    expect(rig.speaking.began.last.step, 's37');
+    expect(rig.session.phase, LessonPhase.waiting);
+  });
+
+  for (final route in ['skipped', 'deferred', 'interrupted']) {
+    test('the clerk turn plays the missing guest reply when $route', () async {
+      final rig = _dialogueHandoffRig();
+      addTearDown(rig.dispose);
+      await rig.session.start();
+      _Play? interrupted;
+      if (route == 'deferred') {
+        rig.speaking.answer(
+          const SpeakingResult(passed: false, confirmed: true, deferred: true),
+        );
+        await _flush();
+        expect(rig.player.plays.single.id, 'deferred-feedback');
+        expect(rig.session.deferred, {'s33'});
+        rig.player.plays.last.finish();
+      } else {
+        if (route == 'interrupted') {
+          rig.speaking.answer(
+            const SpeakingResult(passed: true, replyKey: 'guest-reply'),
+          );
+          await _flush();
+          interrupted = rig.player.plays.single;
+          expect(interrupted.id, 'guest-says-pat');
+        }
+        rig.session.navigateCourse(1);
+      }
+      await _flush();
+      expect(rig.session.currentStep['id'], 's37');
+      final leadIn = rig.player.plays.last;
+      expect(leadIn.id, 'guest-says-pat');
+      expect(leadIn.from, 0);
+      expect(leadIn, isNot(same(interrupted)));
+      interrupted?.finish();
+      await _flush();
+      expect(rig.player.plays.last, same(leadIn));
+      expect(rig.speaking.active.value, isFalse);
+      leadIn.finish();
+      await _flush();
+      expect(rig.player.plays.last.id, 'clerk-asks-name');
+      rig.player.plays.last.finish();
+      await _flush();
+      expect(rig.player.plays.last.id, 'invite-name-report');
+      expect(rig.speaking.began.map((turn) => turn.step), ['s33']);
+      rig.player.plays.last.finish();
+      await _flush();
+      expect(rig.speaking.began.last.step, 's37');
+      expect(rig.session.phase, LessonPhase.waiting);
+    });
+  }
+
   test(
     'open turn never opens early capture while preceding narration is playing',
     () async {

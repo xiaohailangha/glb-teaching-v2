@@ -23,5 +23,14 @@ export function openDialogueErrors(step,lesson){
   const cue=/^You: "… ([a-z]+) …"$/.exec(board.en??'')?.[1];
   if(!cue||!task.modelAnswers?.every(answer=>key(answer).split(' ').includes(cue)))errors.push('OPEN_INITIATION_SLOT');
  }
+ if(Object.hasOwn(task,'leadInReplyClipId')){
+  const id=task.leadInReplyClipId;
+  const index=lesson.steps?.indexOf(step)??-1;
+  const previous=index>0?lesson.steps[index-1].practice:null;
+  const leadIn=clips[id];
+  if(!text(id)||!task.context||id===task.contextClipId||id===task.promptClipId||
+   previous?.mode!=='open'||!Array.isArray(previous.replyKeys)||!previous.replyKeys.includes(id)||
+   leadIn?.speech?.lang!=='en'||!text(leadIn.speech.text))errors.push('OPEN_LEAD_IN_REPLY');
+ }
  return errors;
 }

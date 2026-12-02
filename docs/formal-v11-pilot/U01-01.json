@@ -930,26 +930,10 @@
       }
     },
     {
-      "id": "s48",
-      "stage": "dialogue",
-      "board": {
-        "en": "Hi!",
-        "zh": "另一位同伴"
-      },
-      "speech": {
-        "lang": "en",
-        "text": "Hi!"
-      },
-      "highlight": {
-        "phrase": "Hi",
-        "occurrence": 0
-      }
-    },
-    {
       "id": "s49",
       "stage": "dialogue",
       "board": {
-        "en": "Hi!",
+        "en": "Next partner",
         "zh": "另一位同伴"
       },
       "speech": {
@@ -957,7 +941,7 @@
         "text": "再换一位。留意她有没有报名字。"
       },
       "highlight": {
-        "phrase": "Hi",
+        "phrase": "Next partner",
         "occurrence": 0
       }
     },

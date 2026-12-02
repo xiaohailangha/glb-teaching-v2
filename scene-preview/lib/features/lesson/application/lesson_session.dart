@@ -344,7 +344,11 @@ class LessonSession extends LessonController {
     }
   }
 
-  Future<void> _go(int nextIndex, {double from = 0}) async {
+  Future<void> _go(
+    int nextIndex, {
+    double from = 0,
+    String? completedReplyKey,
+  }) async {
     final generation = ++_generation;
     _pendingReaction = null;
     _voiceChoices.clear();
@@ -407,9 +411,10 @@ class LessonSession extends LessonController {
         if (practice['mode'] == 'open') {
           phase = LessonPhase.playing;
           notifyListeners();
-          // An open turn performs the other person's line, then the Chinese
-          // hand-off, even when reached directly through an arrow.
+          // Restore unheard dialogue before the partner's line and invitation.
+          final leadIn = practice['leadInReplyClipId'];
           for (final key in [
+            if (leadIn != completedReplyKey) leadIn,
             practice['contextClipId'],
             practice['promptClipId'],
           ]) {
@@ -487,9 +492,10 @@ class LessonSession extends LessonController {
     notifyListeners();
     unawaited(() async {
       if (result.passed) _player.feedbackTone();
+      String? completedReplyKey;
       if (reply is Map<String, dynamic>) {
         try {
-          await _playVoice(reply);
+          if (await _playVoice(reply)) completedReplyKey = result.replyKey;
         } catch (_) {
           if (!_closed && generation == _generation) {
             failure = '回应声音未能加载，请重试本段';
@@ -500,6 +506,15 @@ class LessonSession extends LessonController {
         }
       }
       if (_closed || generation != _generation) return;
+      final nextIndex = _stepIndex + 1;
+      if (result.passed &&
+          completedReplyKey != null &&
+          nextIndex < steps.length &&
+          steps[nextIndex]['practice']?['leadInReplyClipId'] ==
+              completedReplyKey) {
+        await _go(nextIndex, completedReplyKey: completedReplyKey);
+        return;
+      }
       final personal = !result.passed
           ? null
           : recovered
@@ -516,7 +531,9 @@ class LessonSession extends LessonController {
       } else if (reply is! Map) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
-      if (!_closed && generation == _generation) await _go(_stepIndex + 1);
+      if (!_closed && generation == _generation) {
+        await _go(nextIndex, completedReplyKey: completedReplyKey);
+      }
     }());
   }
 
