@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {formalPilotIds, formalPilotRevision, readTrialAsset, readTrialMedia} from './step-trial-public-assets.mjs';
+import {formalPilotIds, formalPilotReleaseRoot, formalPilotRevision, readTrialAsset, readTrialMedia} from './step-trial-public-assets.mjs';
 import {verifyStepLessonMedia} from './verify-step-lesson-media.mjs';
 
 const app = fileURLToPath(new URL('../', import.meta.url));
@@ -52,11 +52,11 @@ export function stageFormalPilotTrial(archiveRoot, output) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  assert(process.argv.length === 3, 'Usage: node tools/stage-formal-pilot-trial.mjs <fresh App work media directory>');
-  const work = fs.realpathSync(path.join(app, 'work'));
+  assert(process.argv.length === 3, 'Usage: node tools/stage-formal-pilot-trial.mjs <approved external trial-release media directory>');
   const output = path.resolve(process.argv[2]);
+  assert.equal(output, path.resolve(formalPilotReleaseRoot, 'media'), 'Keep formal pilot media in the external trial release root');
   const parent = fs.realpathSync(path.dirname(output));
-  assert(parent === work || parent.startsWith(work + path.sep), 'Stage only inside the App work directory');
+  assert.equal(parent, formalPilotReleaseRoot, 'The external trial release root cannot be redirected');
   const report = stageFormalPilotTrial(path.resolve(app, '../media/lessons'), path.join(parent, path.basename(output)));
   console.log(JSON.stringify(report, null, 2));
 }

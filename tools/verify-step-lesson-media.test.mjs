@@ -77,6 +77,7 @@ test('a formal archive selects an arbitrary exact course ID from the provided ca
   const archive = path.join(root, 'candidate');
   makeArchive(archive, catalogEntry.id, {
     'source/lesson-script.json': source,
+    'source/review.md': '# Approved review\n',
     'source/catalog-entry.json': catalogEntry,
     'source/lint-report.json': lintLessonScript(source),
   });

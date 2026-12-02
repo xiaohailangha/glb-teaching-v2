@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {stepLessonContract} from './step-lesson-contract.mjs';
 import {validatedTtsText} from './step-prosody.mjs';
 import {openDialogueErrors} from './open-dialogue-contract.mjs';
@@ -201,17 +201,27 @@ export function lintLessonScript(input) {
 }
 
 function main(args) {
-  let file, output, json = false;
+  let file, courseId, output, json = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--json') json = true;
     else if (args[i] === '--report') {
       output = args[++i];
       if (!output || output.startsWith('--')) throw new Error('--report requires a filename');
+    } else if (args[i] === '--course-id') {
+      if (courseId) throw new Error('Only one --course-id is allowed');
+      courseId = args[++i];
+      if (!/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/.test(courseId??'')) throw new Error('Invalid formal course ID');
     } else if (args[i].startsWith('--') || file) throw new Error('Unknown argument ' + args[i]);
     else file = args[i];
   }
-  if (!file) throw new Error('Usage: node tools/lint-lesson-script.mjs <script.json> [--json] [--report output.json]');
+  if(courseId){
+    if(file)throw new Error('Use --course-id or an explicit script path');
+    const media=fileURLToPath(new URL('../../media/lessons/',import.meta.url));
+    file=path.join(media,courseId,'source','lesson-script.json');
+  }
+  if (!file) throw new Error('Usage: node tools/lint-lesson-script.mjs <script.json> | --course-id <ID> [--json] [--report output.json]');
   const input = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8').replace(/^\uFEFF/, ''));
+  if(courseId&&input.id!==courseId)throw new Error('Canonical script does not match the requested course ID');
   const report = {...lintLessonScript(input), source: path.resolve(file)};
   if (output) fs.writeFileSync(path.resolve(output), JSON.stringify(report, null, 2) + '\n');
   if (json) console.log(JSON.stringify(report, null, 2));

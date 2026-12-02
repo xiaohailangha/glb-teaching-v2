@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
 export const formalPilotRevision = 'step-trial-20261201-v12';
+export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;

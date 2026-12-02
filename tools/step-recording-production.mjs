@@ -22,6 +22,27 @@ const acceptedTrial=path.resolve(app,'../media/step-v11');
 const formalId=/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/;
 const trialId=/^sample-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const audioUrl=/^media\/[a-f0-9]{64}\.mp3$/;
+const draftFiles=['lesson-script.json','lint-report.json','review.md'];
+
+function readFormalDraft(destination,expectedBytes,lint){
+  if(!fs.existsSync(destination))return null;
+  assert(!fs.existsSync(path.join(destination,'archive-manifest.json')),'Refusing to replace a frozen course archive: '+destination);
+  assert(fs.lstatSync(destination).isDirectory(),'Course draft must be a real directory: '+destination);
+  assert.deepEqual(fs.readdirSync(destination),['source'],'Expected a source-only course draft: '+destination);
+  const source=path.join(destination,'source');
+  assert(fs.lstatSync(source).isDirectory(),'Course draft source must be a real directory');
+  assert.deepEqual(fs.readdirSync(source).sort(),draftFiles,'Course draft requires the reviewed JSON, Markdown and lint report');
+  const files=new Map(draftFiles.map(name=>{
+    const file=path.join(source,name);
+    assert(fs.lstatSync(file).isFile(),'Draft source must be a regular file: '+name);
+    return [name,fs.readFileSync(file)];
+  }));
+  assert(expectedBytes.equals(files.get('lesson-script.json')),'Selected course script differs from its canonical draft');
+  const {source:sourcePath,...report}=JSON.parse(files.get('lint-report.json').toString('utf8').replace(/^\uFEFF/,''));
+  assert.deepEqual(report,lint,'Reviewed lint report differs from the machine gate');
+  assert(files.get('review.md').toString('utf8').trim(),'Course review Markdown is empty');
+  return files;
+}
 
 export function recordingPlan(speech,{anchorPrefix,neutralExclamationBoundary=false}={}){
   const ttsText=validatedTtsText(speech),words=normalizedEnglishTokens(ttsText);
@@ -201,7 +222,10 @@ export function preflightProduction(args,{catalogFile=defaultCatalog,lessonsRoot
     }else if(arg.startsWith('--'))throw Error('Unknown option '+arg);
     else files.push(path.resolve(arg));
   }
-  assert(files.length,'Usage: build-step-lesson-media.mjs <scripts...> [--course-id <ID>] [--check] [--reuse-from <approved>] [--produce]');
+  const courseId=flags['--course-id'];
+  if(courseId)assert(formalId.test(courseId),'Invalid formal course ID');
+  if(!files.length&&courseId)files.push(path.join(lessonsRoot,courseId,'source','lesson-script.json'));
+  assert(files.length,'Usage: build-step-lesson-media.mjs --course-id <ID> [--check|--produce] or provide explicit scripts');
   assert(!(flags['--check']&&flags['--produce']),'--check cannot be combined with --produce');
   const catalog=read(catalogFile);
   assert.equal(catalog.schema,'snow-speaks.formal-library-catalog/1','The published formal course catalog is required');
@@ -413,9 +437,12 @@ export async function productionMain(args,{resolveFocus,transcode,trimDigitalSil
     fs.mkdirSync(lock);
     let output;
     try{
-      assert(!fs.existsSync(destination),'Refusing to replace a frozen course archive: '+destination);
+      const draft=readFormalDraft(destination,lesson.bytes,lesson.lint);
+      assert(draft,'Place the reviewed course draft in its canonical source directory: '+destination);
       output=fs.mkdtempSync(path.join(lessonsRoot,'.'+courseId+'-candidate-'));
       const report=await compileCandidate([lesson],{...dependencies,output,baseline});
+      fs.writeFileSync(path.join(output,'source','review.md'),draft.get('review.md'),{flag:'wx'});
+      fs.writeFileSync(path.join(output,'source','lint-report.json'),draft.get('lint-report.json'));
       writeArchiveManifest(output,courseId);
       const verification=await verify(output,{catalogFile,expectedCourseId:courseId,allowUnsealed:true});
       assert(verification.passed===true,'Formal candidate did not pass verification: '+courseId);
@@ -423,8 +450,12 @@ export async function productionMain(args,{resolveFocus,transcode,trimDigitalSil
       writeArchiveManifest(output,courseId);
       const finalVerification=await verify(output,{catalogFile,expectedCourseId:courseId});
       assert(finalVerification.passed===true,'Final archive did not pass verification: '+courseId);
-      assert(!fs.existsSync(destination),'A frozen course archive was created during the build: '+destination);
-      fs.renameSync(output,destination);
+      assert.deepEqual(readFormalDraft(destination,lesson.bytes,lesson.lint),draft,'Course draft changed during the build');
+      const backup=fs.mkdtempSync(path.join(lessonsRoot,'.'+courseId+'-draft-backup-'));
+      const snapshot=path.join(backup,'draft');
+      fs.renameSync(destination,snapshot);
+      try{fs.renameSync(output,destination);}
+      catch(error){fs.renameSync(snapshot,destination);throw error;}
       results.push({id:courseId,output:destination,...report});
     }catch(error){
       throw new Error(error.message+(output?' (unpublished candidate: '+output+')':''),{cause:error});

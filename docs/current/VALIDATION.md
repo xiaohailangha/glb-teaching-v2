@@ -10,7 +10,7 @@ node tools/verify-local-baselines.mjs 只读检查受保护媒体/人物、723�
 
 ## V11 正式课工具
 
-- 在 App 仓库用 `node tools/build-step-lesson-media.mjs docs/formal-v11-pilot/U01-01.json --check` 做离线课稿预检。可在同一次预检列出多课，工具按正式目录核对课程 ID、标题、交际目标，并校验课稿和完整播放、作答合同。该命令只读。
+- 在 App 仓库用 `node tools/build-step-lesson-media.mjs --course-id U01-01 --check` 做离线课稿预检。默认读取独立资产库的 `media/lessons/<courseId>/source/lesson-script.json`。也可明确列出多份资产库课稿作批量预检。工具核对课程 ID、标题、交际目标及播放与作答合同。该命令只读。
 - 获得单课语音合成与装包授权后，生产使用匹配课稿的 `--course-id` 及显式 `--produce`。两者限制付费生产每次处理一课。候选完成校验后移入 `media/lessons/<courseId>/`，已封存目录拒绝覆盖。
 - 用 `node tools/verify-step-lesson-media.mjs --course-id U01-01` 只读核验已归档课包。逐文件核对 `archive-manifest.json`；`asset-manifest.json` 仅登记运行索引、编译课包及被引用的发布媒体。原始课稿、PCM/SOE/切片证据和报告留在归档。
-- 冻结 V11 样板继续通过路径 `../media/step-v11` 单独校验。前三课现在处于[课稿审定](../formal-v11-pilot/README.md)阶段，生产暂停。
+- 冻结 V11 样板继续通过路径 `../media/step-v11` 单独校验。前三课的课稿、审稿稿和 lint 位于各自独立归档的 `source/`。其余课程保持生产暂停。

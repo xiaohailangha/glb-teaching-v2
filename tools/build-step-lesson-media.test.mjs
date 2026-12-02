@@ -138,15 +138,22 @@ test('formal candidate is fully verified before promotion with sourced and lean 
   const entry = {id: 'TEST-001', title: '测试课', goal: '完成示例对话。'};
   write(catalogFile, {schema: 'snow-speaks.formal-library-catalog/1', courses: [entry]});
   fs.mkdirSync(lessonsRoot);
-  const source = path.join(root, 'script.json');
-  write(source, exampleScript(entry));
+  const draft = path.join(lessonsRoot, entry.id, 'source');
+  fs.mkdirSync(draft,{recursive:true});
+  const source = path.join(draft, 'lesson-script.json');
+  const script=exampleScript(entry);
+  write(source,script);
+  fs.writeFileSync(path.join(draft,'review.md'),'# Approved review\n');
+  const {lintLessonScript}=await import('./lint-lesson-script.mjs');
+  write(path.join(draft,'lint-report.json'),{...lintLessonScript(script),source:'source/lesson-script.json'});
   const providers = fixtureProviders();
   const options = {resolveFocus, transcode, trimDigitalSilence, settings: {catalogFile, lessonsRoot},
     record: (speech, options) => produceStepRecording(speech, {...options, ...providers})};
-  const args = [source, '--produce', '--course-id', entry.id];
+  const args = ['--produce','--course-id',entry.id];
   const result = await productionMain(args, options);
   const output = result.lessons[0].output;
-  assert.deepEqual(fs.readdirSync(lessonsRoot), [entry.id]);
+  const backup=fs.readdirSync(lessonsRoot).find(name=>name.startsWith('.'+entry.id+'-draft-backup-'));
+  assert(backup);
   assert.equal(output, path.join(lessonsRoot, entry.id));
   assert(providers.calls.includes('先听这个短语：Two again.'));
   assert(!providers.calls.includes('Thank you.'), 'Previously accepted bytes should be reused');
@@ -157,6 +164,8 @@ test('formal candidate is fully verified before promotion with sourced and lean 
   assert(runFiles.every(file => archiveFiles.includes(file)));
   assert(runFiles.every(file => /^(index\.json|lessons\/|media\/)/.test(file)));
   assert(archiveFiles.includes('source/lesson-script.json'));
+  assert(archiveFiles.includes('source/review.md'));
+  assert.equal(fs.readFileSync(path.join(output,'source/review.md'),'utf8'),'# Approved review\n');
   assert(archiveFiles.includes('source/lint-report.json'));
   assert(archiveFiles.includes('source/compiled-lint-report.json'));
   assert(archiveFiles.includes('verification-report.json'));

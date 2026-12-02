@@ -120,6 +120,7 @@ export function openFormalArchive(root, {expectedCourseId, catalogFile = formalC
   }
   const sourceBytes = readFile('source/lesson-script.json');
   const source = json(sourceBytes);
+  assert(readFile('source/review.md').toString('utf8').trim(),'Missing reviewed course Markdown');
   const catalogEntry = json(readFile('source/catalog-entry.json'));
   // Status and runtime pointers change when a frozen course is released.
   for (const field of ['id', 'title', 'goal', 'number', 'category', 'unit', 'unitTitle']) {

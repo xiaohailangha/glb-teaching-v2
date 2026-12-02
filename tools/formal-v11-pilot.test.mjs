@@ -13,22 +13,32 @@ const read=relative=>JSON.parse(fs.readFileSync(path.join(root,relative),'utf8')
 const catalog=read('../server/data/guided/published-courses.json');
 const design=read('../server/data/guided/design-source.json');
 const ids=['U01-01','U02-01','U02-02'];
-const lessons=ids.map(id=>read('docs/formal-v11-pilot/'+id+'.json'));
+const sourceFor=id=>'../media/lessons/'+id+'/source/';
+const lessons=ids.map(id=>read(sourceFor(id)+'lesson-script.json'));
+
+test('App Git index keeps formal course files in the independent asset library',()=>{
+  const courseIds=new Set(catalog.courses.map(course=>course.id));
+  const files=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0');
+  const tracked=files.filter(file=>file.startsWith('docs/formal-v11-pilot/')||
+    file.split('/').some(part=>courseIds.has(part.split('.')[0].toUpperCase())));
+  assert.deepEqual(tracked,[]);
+});
 
 test('formal pilot scripts retain their official designs and pass the archived machine gates',()=>{
   for(const lesson of lessons){
     const catalogEntry=catalog.courses.find(course=>course.id===lesson.id);
     const designEntry=design.lessons.find(course=>course.id===lesson.id);
-    const script='docs/formal-v11-pilot/'+lesson.id+'.json';
+    const source=sourceFor(lesson.id);
     assert.equal(lesson.title,catalogEntry.title);
     assert.equal(lesson.title,designEntry.title);
     assert.equal(lesson.objective,catalogEntry.goal);
     assert.equal(lesson.schema,'snow-speaks.lesson-script/1');
     assert.deepEqual(stepLessonContract(lesson),{passed:true,errors:[]});
-    const report=JSON.parse(execFileSync(process.execPath,['tools/lint-lesson-script.mjs',script,'--json'],{cwd:root,encoding:'utf8'}));
+    const report=JSON.parse(execFileSync(process.execPath,['tools/lint-lesson-script.mjs','--course-id',lesson.id,'--json'],{cwd:root,encoding:'utf8'}));
     assert.equal(report.errors,0);
     assert.equal(report.warnings,0);
-    assert.deepEqual({...report,source:script},read('docs/formal-v11-pilot/'+lesson.id+'.lint.json'));
+    assert.deepEqual({...report,source:'source/lesson-script.json'},read(source+'lint-report.json'));
+    assert.ok(fs.readFileSync(path.join(root,source,'review.md'),'utf8').trim());
   }
 });
 

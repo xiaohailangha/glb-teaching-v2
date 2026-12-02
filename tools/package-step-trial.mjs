@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {packageSceneWeb} from './package-scene-web.mjs';
 import {trialVadAssets} from './trial-vad-assets.mjs';
 import {stepLessonContract} from './step-lesson-contract.mjs';
-import {checkTrialReleaseScope,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
+import {checkTrialReleaseScope,formalPilotReleaseRoot,formalPilotRevision,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 if(!process.argv[2]||!process.argv[3]||!process.argv[4])throw Error('Provide revision, a fresh mutable build directory and an explicit verified media directory. Never package in a frozen published baseline.');
@@ -18,8 +18,13 @@ if(!/^step-trial-20261201-v[1-9]\d*$/.test(revision))throw Error('Unexpected tri
 const neuralUpgrade=Number(revision.split('-v').at(-1))>=4;
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 if(!fs.readFileSync(path.join(build,'index.html'),'utf8').includes('<base href="/scene/step-trial/">'))throw Error('Unexpected build');
-const resolvedBuild=fs.realpathSync(build),resolvedWork=fs.realpathSync(path.join(root,'work'));
-if(!fs.lstatSync(build).isDirectory()||!resolvedBuild.startsWith(resolvedWork+path.sep))throw Error('Trial build must be a real directory under App work');
+const resolvedBuild=fs.realpathSync(build),formalPilot=revision===formalPilotRevision;
+if(!fs.lstatSync(build).isDirectory())throw Error('Trial build must be a real directory');
+if(formalPilot){
+ if(resolvedBuild!==path.join(formalPilotReleaseRoot,'web')||fs.realpathSync(media)!==path.join(formalPilotReleaseRoot,'media'))throw Error('Keep the formal pilot Web and media in the external trial release root');
+}else if(!resolvedBuild.startsWith(fs.realpathSync(path.join(root,'work'))+path.sep)){
+ throw Error('Legacy trial build must be under App work');
+}
 if(fs.existsSync(path.join(build,'assets/step-trial')))throw Error('Expected a fresh trial Web build');
 const {manifest:mediaManifest,index}=readTrialMedia(media);
 checkTrialReleaseScope(revision,index);
@@ -107,7 +112,8 @@ const release=packageSceneWeb(path.join(root,'scene-preview'),revision,build,'/s
 // formal app cache. It is not a course or account-data migration.
 const worker="self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));\nself.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));\n";
 for(const name of ['flutter_service_worker.js','retire_service_worker.js'])fs.writeFileSync(path.join(build,name),worker);
-fs.writeFileSync(path.join(root,'work/step-trial-candidate.json'),JSON.stringify(release,null,2)+'\n');
+const releaseSummary=formalPilot?path.join(formalPilotReleaseRoot,'frontend-release.json'):path.join(root,'work/step-trial-candidate.json');
+fs.writeFileSync(releaseSummary,JSON.stringify(release,null,2)+'\n');
 if(neuralUpgrade){
  const resources=trialVadAssets();
  for(const file of resources.files){

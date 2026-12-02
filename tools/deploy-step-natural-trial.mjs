@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {command,remote,upload} from './remote.mjs';
 import {rewriteTrialSnippet} from './step-natural-nginx.mjs';
-import {checkTrialReleaseScope,formalPilotRevision,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
+import {checkTrialReleaseScope,formalPilotReleaseRoot,formalPilotRevision,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 process.chdir(root);
@@ -19,9 +19,18 @@ const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const readJSON=async file=>JSON.parse(await fs.readFile(file,'utf8'));
 const release=await readJSON(path.join(options.build,'scene-release.json'));
 if(!/^step-trial-20261201-v(?:[7-9]|[1-9]\d+)$/.test(release.revision))throw Error('V7-or-newer trial release required');
+if(release.revision===formalPilotRevision){
+  const expected={build:'web',backend:'backend/candidate-backend.json',media:'media',verification:'evidence/verification.json','baseline-dir':'deploy'};
+  for(const [option,relative] of Object.entries(expected)){
+    if(await fs.realpath(options[option])!==path.join(formalPilotReleaseRoot,relative))throw Error('Formal pilot release artifacts must stay in the external release root');
+  }
+}
 if(!(await fs.readFile(path.join(options.build,'index.html'),'utf8')).includes('<base href="/scene/step-trial/">'))throw Error('Independent trial base is missing');
 for(const name of ['main.dart.js',release.mainFile])if(sha(await fs.readFile(path.join(options.build,name)))!==release.mainSha256)throw Error('Frontend hash mismatch');
 const backend=await readJSON(options.backend),verification=await readJSON(options.verification);
+if(release.revision===formalPilotRevision&&
+ (path.dirname(await fs.realpath(backend.directory))!==path.join(formalPilotReleaseRoot,'backend')||
+ path.dirname(await fs.realpath(backend.archive))!==path.join(formalPilotReleaseRoot,'backend')))throw Error('Formal pilot backend archive must stay in the external release root');
 const {manifest:media,manifestBytes:mediaBytes,index}=readTrialMedia(options.media);
 checkTrialReleaseScope(release.revision,index);
 if(backend.schema!=='snow-speaks.step-trial-backend/2'||backend.protocol!==2||backend.listen!=='127.0.0.1:5298'||backend.secretsBundled||backend.formalServerBundled||JSON.stringify(backend.frontend)!==JSON.stringify(release))throw Error('Independent backend contract mismatch');
