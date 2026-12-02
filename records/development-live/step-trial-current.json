@@ -1,21 +1,21 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-02T01:49:51.703Z",
-  "status": "v9-released-awaiting-real-phone-retest",
+  "verifiedAt": "2026-12-02T02:38:36.294Z",
+  "status": "v10-released-awaiting-real-phone-retest",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v9",
-    "mainSha256": "a9fc9328aef20ff5633ee67a7f9d3182b54cf8cad6d4a79ffe10652e521cd87b",
-    "mainFile": "main.a9fc9328aef20ff5.dart.js",
-    "bootstrapFile": "flutter_bootstrap.ed89edbeb34fae48.js",
-    "indexFile": "index.3b286e1c3113b941.html"
+    "revision": "step-trial-20261201-v10",
+    "mainSha256": "03c15394b1bbc1720a191f9025ba0c5bcd25fae3606f3eb2a216fd15e6938687",
+    "mainFile": "main.03c15394b1bbc172.dart.js",
+    "bootstrapFile": "flutter_bootstrap.b8cb04e4a7f5def0.js",
+    "indexFile": "index.da061f7b647ffb7c.html"
   },
   "appBranch": "stage2/step-classroom-20261201",
   "serverBranch": "stage2/step-classroom-20261201",
   "source": {
-    "app": "f673c7eb709e4279d6709dbce4be9ec6bdfd8be8",
-    "server": "c7bdeb039b9b104500af95835d045d93cacdaf0f"
+    "app": "33473a70f8ab0274988c081ae333694d92e0b16e",
+    "server": "3d0a759cac8f057bc23fad587a41058074df5bf1"
   },
   "lessons": [
     {
@@ -38,18 +38,9 @@
     }
   ],
   "asr": {
-    "engine": "16k_zh_en_2.0",
-    "hanRescue": {
-      "words": [
-        "I",
-        "a",
-        "hi"
-      ],
-      "wordMinimum": 82,
-      "overallMinimum": 82,
-      "phoneMinimum": 70,
-      "exactPhoneSequences": true
-    },
+    "engine": "16k_en_large",
+    "hanNormalizationRemoved": true,
+    "hanCaptionFilteringRemoved": true,
     "fixedExactPartialRequiresPassingSoe": true
   },
   "openDialogue": {
@@ -123,7 +114,7 @@
     }
   },
   "backend": {
-    "contentSha256": "50f9f1e730172cfd8104573bf1521cef549a6b1ce3e6bde5c24f106a36e83996",
+    "contentSha256": "6782b679212970db92b74f9a4254d7393ff5c98c83e4c489ae915e6fae60efda",
     "listen": "127.0.0.1:5298",
     "independentEntry": "step-trial-server.mjs",
     "readonlyExistingLoginDatabase": true,
@@ -155,7 +146,7 @@
     },
     "formalPublicContinuity": {
       "intervalMs": 500,
-      "probes": 12,
+      "probes": 14,
       "routes": [
         "/scene/",
         "/api/auth/status"
@@ -171,27 +162,29 @@
   },
   "evidence": {
     "aggregate": {
-      "path": "work/v9-20261202/verification.json",
-      "sha256": "d422ac2fca31aefb0097f4dc68b19786f93de021825a36cc7adcc754e14067c9"
+      "path": "work/v10-20261202/verification.json",
+      "sha256": "0a4305e0874fe9cc7c099545890aeab69553eb5ed102924bf41ff5ca68f25430"
     },
     "publication": {
-      "path": "work/v9-20261202/deploy/published.json",
-      "sha256": "e2fc1d072ea9b11531fb1ccc0c72e4f1ad58434c9e7d688ee59c5aa412d7f0ec"
+      "path": "work/v10-20261202/deploy/published.json",
+      "sha256": "d232a7ce299ded4455d0880510d8024e180e2018ecbec8d0141011d44c23db14"
     },
     "publicAssets": {
-      "path": "work/v9-20261202/deploy/public-asset-verification.json",
-      "sha256": "0afdeaef31975ada8aa646bd80b32b65653d94c9bc47c396711bfcfbd4076d2c"
+      "path": "work/v10-20261202/deploy/public-asset-verification.json",
+      "sha256": "18d4b07ea340049c84ada2a20fa4c2f2d162b5e66c7f065bf8607a4061975c48"
     },
     "browser": [
       {
         "path": "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v9-final-summary2/report.json",
         "sha256": "81a671e71810a46c2b18aae53977a088e7a9e12787d50d380075627db6ec07cf",
-        "passed": true
+        "passed": true,
+        "inheritedFrom": "V9 unchanged board and summary",
+        "notRerunForV10": true
       }
     ],
     "artifactIsolation": {
-      "path": "../server/work/v9-20261202/artifact-isolation.json",
-      "sha256": "d5879835325b83c00e1425a9be40a19e2c67fbe79cd9fc8f1d11c8bf8091bc10"
+      "path": "../server/work/v10-20261202/artifact-isolation.json",
+      "sha256": "0288dacd2024fed0f3bea8febb7ba85c480a9ca6516e8993467523cf497f81d9"
     }
   },
   "rollout": {
@@ -200,6 +193,14 @@
     "browserUsesSyntheticMicAndAsrFixtures": true,
     "bulkProductionPaused": true,
     "automationPaused": true,
-    "next": "User iPhone Safari V9 real-microphone and listening retest."
+    "next": "User iPhone Safari V10 live-microphone retest with 16k_en_large.",
+    "v9RealPhoneFeedback": "Bilingual ASR unusable for short English; user requested precise English-engine rollback.",
+    "v10RealPhoneAcceptance": false
+  },
+  "preciseRollback": {
+    "previousRelease": "step-trial-20261201-v9",
+    "reason": "User iPhone Safari found bilingual ASR turns short English into Han; restore English recognizer.",
+    "onlyEngineAndHanCompatibilityChanged": true,
+    "v9OtherSourceAndAllMediaUnchanged": true
   }
 }
