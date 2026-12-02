@@ -1,128 +1,221 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-02T03:52:08.275Z",
-  "status": "v11-released-awaiting-real-phone-retest",
+  "verifiedAt": "2026-12-02T09:41:29.109Z",
+  "status": "v12-formal-pilot-released-awaiting-iphone-acceptance",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v11",
-    "mainSha256": "64595ab578d0dcf846a58534ac46c62248cf6281980ed1346f5ff2848b4c1ec6",
-    "mainFile": "main.64595ab578d0dcf8.dart.js",
-    "bootstrapFile": "flutter_bootstrap.aa24ef5d2b92b04d.js",
-    "indexFile": "index.590721f6857a007e.html"
+    "revision": "step-trial-20261201-v12",
+    "mainSha256": "e3f8ff1f79fe9c43a223dbe2f567abe21392165478103c4b1067fe47c5070502",
+    "mainFile": "main.e3f8ff1f79fe9c43.dart.js",
+    "bootstrapFile": "flutter_bootstrap.6a6944198b3d7715.js",
+    "indexFile": "index.8502300e7c42985c.html"
   },
+  "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "441037ca45d35a280afc08d8ef30631b9b81cbaf",
-    "server": "3d0a759cac8f057bc23fad587a41058074df5bf1"
+    "approvedAuthoredAppRevision": "fff0035",
+    "app": "a9132fef40ce3d389188ada098a321f2c9d346b3",
+    "server": "8f0a88f977d60addd7e8564307b216910f2b804d"
+  },
+  "previousTrial": {
+    "release": {
+      "schema": "snow-speaks.web-release/1",
+      "revision": "step-trial-20261201-v11",
+      "mainSha256": "64595ab578d0dcf846a58534ac46c62248cf6281980ed1346f5ff2848b4c1ec6",
+      "mainFile": "main.64595ab578d0dcf8.dart.js",
+      "bootstrapFile": "flutter_bootstrap.aa24ef5d2b92b04d.js",
+      "indexFile": "index.590721f6857a007e.html"
+    },
+    "backendContentSha256": "6782b679212970db92b74f9a4254d7393ff5c98c83e4c489ae915e6fae60efda",
+    "iphoneAcceptedEngineV11": true,
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v12-edc482e15056"
   },
   "lessons": [
     {
-      "id": "sample-borrow-a-pen",
-      "title": "向身边的人借一支笔",
-      "lessonVersion": "5dfbb67ae1d254b51096f6899932ea49b29b7a2b119f4956ef28b0189e1385cf",
-      "steps": 43
+      "id": "U01-01",
+      "title": "第一次见面，互相问到名字",
+      "registrySha256": "5e6e1eef705c193b8d580ea987a6c4b3fd05d618463dac4dda342acf41f122a0",
+      "archive": "media/lessons/U01-01",
+      "uniqueMp3": 73,
+      "clips": 75,
+      "prosodyChecks": 50,
+      "sceneResults": [],
+      "recordings": 50,
+      "generated": 50,
+      "reused": 0,
+      "minCorrelation": 0.9980748614325586,
+      "assetManifestSha256": "e7139a82daebf7a175c9ad4f9a336d128c3847d8be24e532fa419b8ac3878bc6",
+      "archiveManifestSha256": "cdc421c85caea818ffbc44a22dadb4d9a424ccce497ad765916165321690ee46",
+      "mediaBytes": 1283948
     },
     {
-      "id": "sample-order-water",
-      "title": "口渴时自然地要杯水",
-      "lessonVersion": "3167d9892ee168e18671efb14d715c18306f557ea1c0a9433416f9d27cd86b4d",
-      "steps": 43
+      "id": "U02-01",
+      "title": "完全没听清时，请对方重说",
+      "registrySha256": "6811aaf58e94a5d94fc8b0baf7e1116c406c6739d4caba199a5e969fe8264f6d",
+      "archive": "media/lessons/U02-01",
+      "uniqueMp3": 62,
+      "clips": 62,
+      "prosodyChecks": 42,
+      "sceneResults": [
+        {
+          "stepId": "s30",
+          "style": "clear-introduction",
+          "audioSha256": "ea294084a42f4ba46d10e78bb1088830e9bbdfa37f4307cfa0be3c0cbc407167",
+          "correlation": 0.999577265074426,
+          "rate": 16000,
+          "drySamples": 32951,
+          "mixedSamples": 32951,
+          "peak": 18664,
+          "maskFromSample": null,
+          "fadeStartSample": null,
+          "dropoutSample": null,
+          "roomRms": 84.33,
+          "maximumRoomSampleDelta": 229.904,
+          "maskedVoicePeak": 0
+        },
+        {
+          "stepId": "context_s33",
+          "style": "interrupted-introduction",
+          "audioSha256": "77b82452a3b695cccb88aec99e6fa3ab4a3f4d4d7c4d1ba8bee4dcd4812da746",
+          "correlation": 0.9998293564754437,
+          "rate": 16000,
+          "drySamples": 9545,
+          "mixedSamples": 17545,
+          "peak": 19816,
+          "maskFromSample": null,
+          "fadeStartSample": 8985,
+          "dropoutSample": null,
+          "roomRms": 536.503,
+          "maximumRoomSampleDelta": 1306.732,
+          "maskedVoicePeak": 0
+        }
+      ],
+      "recordings": 39,
+      "generated": 37,
+      "reused": 2,
+      "minCorrelation": 0.9958085991364976,
+      "assetManifestSha256": "8004ad5cb702b68098790fceb8bc1e633d83e4014580ebf9130d584ba22e2f9f",
+      "archiveManifestSha256": "f2fa10973c47121373567dc85ba1558896403652e5b5a81513c9eccbf45ced66",
+      "mediaBytes": 1150408
     },
     {
-      "id": "sample-ask-repeat",
-      "title": "没听清名字时请对方重说",
-      "lessonVersion": "af5e9e09ae10e08dd6b1f4c3f4d6f17c20882fb146922593d57e6c1c1b1e2ffa",
-      "steps": 42
+      "id": "U02-02",
+      "title": "只听清一部分时，把猜测说出来",
+      "registrySha256": "dd9adc71f01dfa15b47094952d5f74d89636df09e974b5a6e371a22a5936f75f",
+      "archive": "media/lessons/U02-02",
+      "uniqueMp3": 74,
+      "clips": 77,
+      "prosodyChecks": 55,
+      "sceneResults": [
+        {
+          "stepId": "s40",
+          "style": "guest-audio-dropout",
+          "audioSha256": "0f18a80c880e8f357b0fdf970c5e36132f9e0ae99f4a364acff3c6b091a6ce0a",
+          "correlation": 0.999171574512198,
+          "rate": 16000,
+          "drySamples": 59252,
+          "mixedSamples": 66612,
+          "peak": 20607,
+          "maskFromSample": null,
+          "fadeStartSample": 58836,
+          "dropoutSample": 62612,
+          "roomRms": 140.378,
+          "maximumRoomSampleDelta": 856.567,
+          "maskedVoicePeak": 0
+        },
+        {
+          "stepId": "context_s36",
+          "style": "masked-name-ending",
+          "audioSha256": "005c6b86693260857cd08f991df36c11a9e1d01dd7bcff6bf68acde4a361756e",
+          "correlation": 0.9995429255404693,
+          "rate": 16000,
+          "drySamples": 19061,
+          "mixedSamples": 22101,
+          "peak": 18962,
+          "maskFromSample": 15781,
+          "fadeStartSample": 15397,
+          "dropoutSample": null,
+          "roomRms": 351.192,
+          "maximumRoomSampleDelta": 1920.7,
+          "maskedVoicePeak": 0
+        }
+      ],
+      "recordings": 51,
+      "generated": 47,
+      "reused": 4,
+      "minCorrelation": 0.9971533259196363,
+      "assetManifestSha256": "ae266fe30c8c9baa47779b03e4a02cb2fe12a74ef5f6e5bee1140613b03dd363",
+      "archiveManifestSha256": "fc8fe0e66494498d4e2923c0ffb73e13466d304509613e680a2c596d353778b3",
+      "mediaBytes": 1296952
     }
   ],
+  "media": {
+    "uniquePublishedMp3": 161,
+    "publicFiles": 165,
+    "publicBytes": 3565960,
+    "combinedManifestSha256": "73e94fc536e4175923d79b75c76bef2c67f7eb48ed1521cee5b8ee9b1945750e",
+    "newlyProducedRecordingEntries": 134,
+    "alignedClips": 214,
+    "prosodyChecks": 147,
+    "minimumRecordedCorrelation": 0.9958085991364976,
+    "voice": 403008,
+    "speed": 0,
+    "narrationDerivedSceneMixes": 4
+  },
   "asr": {
     "engine": "16k_en_large",
     "hanNormalizationRemoved": true,
     "hanCaptionFilteringRemoved": true,
     "fixedExactPartialRequiresPassingSoe": true
   },
-  "openDialogue": {
-    "mixedEnglishChineseBoard": true,
-    "initiatingSlots": [
-      "You: \"… pen …\"",
-      "You: \"… water …\""
-    ],
-    "responseSlot": "You: \"…\"",
-    "counterpartyContextSmall": true,
-    "referencePrefix": "Try:",
-    "cachedContextThenChinesePrompt": true,
-    "contextEchoRejected": true,
-    "persistentGreenReference": true
-  },
-  "grading": {
-    "highWord": {
-      "overall": 70,
-      "completion": 0.98,
-      "contentWord": 68,
-      "functionWord": 50,
-      "isolatedWord": 70,
-      "individualPhoneVetoDisabled": true
-    },
-    "fastMinimum": {
-      "overall": 70,
-      "contentWord": 65,
-      "functionWord": 50,
-      "isolatedWord": 70
-    },
-    "reviewMinimum": {
-      "contentWord": 60
-    },
-    "borderlinePhones": "Multiple collapsed phones or severe core-vowel errors only; supported linked p/b/t/d/k/g before stops or y/w.",
-    "exactPartialRequiresLiteralTargetAndPassingSoe": true,
-    "redPositionsMatchFailedWords": true,
-    "missingAndWrongWordsRemainRejected": true
-  },
-  "summary": {
-    "compactViewport": [
-      844,
-      310
-    ],
-    "wholeMiddleContentScrollable": true,
-    "statsAndPendingReviewFlowTogether": true,
-    "completeTwoSentenceReviewVerified": true
-  },
-  "media": {
-    "audioFilesPreserved": 121,
-    "alignedSpeechClipsPreserved": 154,
-    "allAudioAndTimingUnchanged": true,
-    "newRecordings": 0,
-    "voice": 403008,
-    "speed": 0,
-    "publicFiles": 125,
-    "publicBytes": 2727394
+  "halfDuplex": {
+    "teacherPlaybackNeverArmsAnswer": true,
+    "teacherFramesDiscarded": true,
+    "historyClearedAtBothPlaybackBoundaries": true,
+    "lateTeacherFramesExcludedBySampleFence": true,
+    "addedEchoDelayMs": 0,
+    "residentMicrophoneAndWebSocketKeptWarm": true,
+    "earlyAnswerRemoved": true
   },
   "tests": {
-    "flutter": {
-      "passed": 375,
-      "skipped": 1,
-      "failed": 0
-    },
-    "backend": {
-      "passed": 171,
-      "failed": 0
-    },
-    "tools": {
-      "passed": 50,
-      "failed": 0
-    }
+    "flutterPassed": 306,
+    "appWebPassed": 7,
+    "serverPassed": 168,
+    "adminPassed": 9,
+    "toolsPassed": 74,
+    "failures": 0,
+    "completeLessonBrowserClips": [
+      {
+        "courseId": "U01-01",
+        "speechClips": 39
+      },
+      {
+        "courseId": "U02-01",
+        "speechClips": 29
+      },
+      {
+        "courseId": "U02-02",
+        "speechClips": 33
+      }
+    ],
+    "hotPathAudioGets": 0,
+    "hotPathDecodeCalls": 0,
+    "syntheticMicrophoneAndAssessment": true,
+    "realIphoneAcceptance": false
   },
   "backend": {
-    "contentSha256": "6782b679212970db92b74f9a4254d7393ff5c98c83e4c489ae915e6fae60efda",
+    "contentSha256": "edc482e150569cdf8c7b41021b58512783d234e875946ced6c367ac7acd0b17c",
     "listen": "127.0.0.1:5298",
-    "independentEntry": "step-trial-server.mjs",
+    "independentEntry": true,
     "readonlyExistingLoginDatabase": true,
     "productionLearningWrites": 0,
+    "nicknameSynthesisDisabled": true,
     "exactRegistryVersions": {
-      "sample-borrow-a-pen": "5dfbb67ae1d254b51096f6899932ea49b29b7a2b119f4956ef28b0189e1385cf",
-      "sample-order-water": "3167d9892ee168e18671efb14d715c18306f557ea1c0a9433416f9d27cd86b4d",
-      "sample-ask-repeat": "af5e9e09ae10e08dd6b1f4c3f4d6f17c20882fb146922593d57e6c1c1b1e2ffa"
+      "U01-01": "5e6e1eef705c193b8d580ea987a6c4b3fd05d618463dac4dda342acf41f122a0",
+      "U02-01": "6811aaf58e94a5d94fc8b0baf7e1116c406c6739d4caba199a5e969fe8264f6d",
+      "U02-02": "dd9adc71f01dfa15b47094952d5f74d89636df09e974b5a6e371a22a5936f75f"
     }
   },
   "protection": {
@@ -131,7 +224,7 @@
       "bytes": 1510941250,
       "sha256": "2239c5fa9093431963621a260b7524daa3887992ed3168a93cde9998074e60b1"
     },
-    "formalBackendAndConfigHashesProtected": 61,
+    "formalBackendAndConfigHashesProtected": 62,
     "formalApiRestarts": 0,
     "formalAdminRestarts": 0,
     "formalAndAdminProcesses": {
@@ -146,7 +239,7 @@
     },
     "formalPublicContinuity": {
       "intervalMs": 500,
-      "probes": 14,
+      "probes": 12,
       "routes": [
         "/scene/",
         "/api/auth/status"
@@ -154,102 +247,53 @@
       "failed": 0
     },
     "nginxBytesUnchanged": true,
-    "nginxReloads": 0,
     "tlsUnchanged": true,
     "modelContractUnchanged": true,
     "modelCorsUnchanged": true,
-    "previousClientAssetsRetained": true
+    "model": {
+      "parts": 89,
+      "combinedSha256": "b8af9ea92ea8c156272010987f5fdae1c5fa8c2d9dd9a1cf769c325443ae93a0",
+      "bytes": 92460600,
+      "coldWebGl2BothEntrances": true
+    }
   },
   "evidence": {
+    "mediaQa": {
+      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/media-qa-summary.json",
+      "sha256": "9572bff448cc2efcb4a7f8676969a63535849c284f320af46910d09eeed1e8c3"
+    },
     "aggregate": {
-      "path": "work/v11-20261202/verification.json",
-      "sha256": "0b9214469052a76a8a9a0033cb4ab1b61d979512858759d1e244fffee5e1eb36"
+      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/verification.json",
+      "sha256": "4eb411f362c379bd70cf7629669c515be8aa2e4966d4f576238019f2fc462e89"
     },
     "publication": {
-      "path": "work/v11-20261202/deploy/published.json",
-      "sha256": "1fd5d71ffd40a4948be3ccef501f430dbb55eb083e2b3a39118b5ced45f34606"
+      "path": "../media/trial-releases/step-trial-20261201-v12/deploy/published.json",
+      "sha256": "c60ee8b7e984b43d91b6fc4fdda63dc0df4ed3446a1902c094adac7ccb93e574"
     },
     "publicAssets": {
-      "path": "work/v11-20261202/deploy/public-asset-verification.json",
-      "sha256": "b2f7c24df2249b834ebd039a51d5309d4aca94ef77195053647a0b7beae78179"
+      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/probes/release-post.json",
+      "sha256": "afaac2f874c6f059375d0b792408e30a7f238e855ed814626f76b138dfe1a4cb"
     },
-    "browser": [
-      {
-        "path": "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v11-half-duplex/report.json",
-        "sha256": "29178f02393fc94c420f7699bf8cd31b12b29dabaae4990bcac0ece9b923cdad",
-        "passed": true,
-        "halfDuplex": {
-          "verified": true,
-          "fixtureDriven": true,
-          "realSafariPhone": false,
-          "teacherAudioUsedAsSyntheticMicrophone": true,
-          "cloudStarts": 1,
-          "cloudStartsDuringTeacher": 0,
-          "allEarlyFlagsFalse": true,
-          "finalDemoEndedAt": 46027.300000071526,
-          "firstAnswerStartedAt": 47165.800000071526,
-          "passedAfterDemo": true,
-          "residentMicrophoneStarts": 1
-        }
-      }
-    ],
-    "inheritedUiBrowser": [
-      {
-        "path": "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v9-final-summary2/report.json",
-        "sha256": "81a671e71810a46c2b18aae53977a088e7a9e12787d50d380075627db6ec07cf",
-        "passed": true,
-        "inheritedFrom": "V9 unchanged board and summary",
-        "notRerunForV10": true
-      }
-    ],
-    "artifactIsolation": {
-      "path": "../server/work/v11-20261202/artifact-isolation.json",
-      "sha256": "00d8aca2ee587c0952935034dce919ccb2920183cdbe52e0e8bfc5e1a3e6bef0"
+    "publicModel": {
+      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/probes/public-post.json",
+      "sha256": "4f088441c8273c1fbf46e35e907e123d87e5767d811229f39a418391bc647eb9"
+    },
+    "coldBrowser": {
+      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/probes/cold-browser-post.json",
+      "sha256": "ed2c2838ea2d7e33a0b4f62d7696c7d560d99caa8e0f86d2456b572dc70b90a7"
     }
   },
   "rollout": {
-    "v8IphoneFeedbackAddressed": true,
-    "v9RealPhoneAcceptance": false,
-    "browserUsesSyntheticMicAndAsrFixtures": true,
     "bulkProductionPaused": true,
     "automationPaused": true,
-    "next": "V11 is the accepted baseline. Formal integration and bulk lesson production require separate authorization; STOP retained.",
-    "v9RealPhoneFeedback": "Bilingual ASR unusable for short English; user requested precise English-engine rollback.",
-    "v10RealPhoneAcceptance": false,
-    "v10RealPhoneFeedback": "User observed Leo demonstration audio captured and passed as learner speech; requested strict half-duplex frontend fix.",
-    "v11RealPhoneAcceptance": true,
-    "acceptedBy": "user",
-    "acceptedOn": "2026-12-02",
-    "acceptanceEvidence": "User explicitly reported V11 passed iPhone acceptance in the local repository cleanup request."
-  },
-  "releaseBasis": "V10 with only trial frontend half-duplex coordination and capture admission changed.",
-  "halfDuplex": {
-    "teacherPlaybackNeverArmsAnswer": true,
-    "teacherFramesDiscarded": true,
-    "historyClearedAtBothPlaybackBoundaries": true,
-    "lateTeacherFramesExcludedBySampleFence": true,
-    "addedEchoDelayMs": 0,
-    "residentMicrophoneAndWebSocketKeptWarm": true,
-    "earlyAnswerRemoved": true
-  },
-  "unchanged": {
-    "runtimeSourceFiles": [
-      "scene-preview/lib/features/lesson/application/lesson_session.dart",
-      "scene-preview/lib/core/avatar/scene/trial_reader.dart"
+    "productionLock": "STOP",
+    "authorizedCourseIds": [
+      "U01-01",
+      "U02-01",
+      "U02-02"
     ],
-    "allOtherRuntimeUiAndRenderingSourceUnchanged": true,
-    "allLessonScriptAndMediaUnchanged": true,
-    "mediaFilesUnchanged": 125,
-    "newRecordings": 0,
-    "backendFilesByteIdenticalToV10": true,
-    "asrEngine": "16k_en_large",
-    "soeAndGradingUnchanged": true,
-    "vadWorkerAssetsUnchanged": true
-  },
-  "localBaseline": {
-    "frontend": "work/v11-20261202/web",
-    "media": "D:/AI语言训练/media/step-v11",
-    "server": "D:/AI语言训练/server/work/v11-20261202",
-    "assetAllowlist": "docs/current/ASSET_ALLOWLIST.json"
+    "browserUsesSyntheticMicAndAsrFixtures": true,
+    "formalPilotRealPhoneAcceptance": false,
+    "next": "Evaluate the three pilot lessons on physical iPhone Safari at the isolated trial URL. Other lessons remain paused."
   }
 }

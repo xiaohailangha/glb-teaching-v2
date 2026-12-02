@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 正式目录与设计源 | `server/data/guided/published-courses.json`、`server/data/guided/design-source.json` | 723 课、12 分类、78 单元，57 课当前已发布，666 课待制作。 |
 | 正式入口 | [正式发布记录](../../records/development-live/formal-library-current.json) | `/scene/` 现运行 `formal-library-20261125-v9`，57 课尚未切换。正式 API 5296，管理端 5297。 |
-| V11 过渡试课 | [试课发布记录](../../records/development-live/step-trial-current.json) | `/scene/step-trial/`、独立 5298。V11 已通过用户 iPhone 验收，保留至正式切换稳定并获准退役。 |
+| 过渡试课 | [试课发布记录](../../records/development-live/step-trial-current.json) | `/scene/step-trial/`、独立 5298。V12 发布包沿用已验收的 V11 引擎，仅载入 `U01-01 / U02-01 / U02-02`，等待实体 iPhone 验收。 |
 | 人物 | [人物发布记录](../../records/development-live/mobile-character-current.json) | Flutter Scene / WebGL2，沿用已验证的渲染质量及 89 分片模型。 |
 
 ## 执行顺序
