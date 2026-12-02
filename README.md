@@ -7,3 +7,5 @@
 本地验证命令、真实数据保护、两分支资产核查及发布隔离见 AGENTS.md。历史过程记录通过 Git 历史追溯，不作为当前方案。
 
 模型与字体许可沿用仓库素材中的原 LICENSE/署名，不能随清理删除。
+
+Storm Rig (CC) Blender Foundation：https://studio.blender.org/characters/storm/v1/ ，CC BY 4.0：https://creativecommons.org/licenses/by/4.0/ 。保留应用内署名、素材及字体许可。
