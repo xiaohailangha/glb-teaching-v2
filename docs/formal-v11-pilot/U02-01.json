@@ -1,0 +1,973 @@
+{
+  "schema": "snow-speaks.lesson-script/1",
+  "id": "U02-01",
+  "title": "完全没听清时，请对方重说",
+  "status": "formal-v11-script-review",
+  "objective": "听有背景声的两段介绍，一段清楚、一段听不清。学员在需要的那次主动请重说，并向第三人报出最后听到的姓名。",
+  "curriculumSource": {
+    "designVersion": "guided-20261121-v2",
+    "catalogRevision": "formal-library-20261125-v4",
+    "lessonNumber": 2,
+    "category": "认识与联系",
+    "unit": "U02",
+    "unitTitle": "没听清名字，请对方再说一次",
+    "practiceIds": [
+      "V007",
+      "V008"
+    ],
+    "prerequisiteWordSources": {
+      "name": "U01-01"
+    }
+  },
+  "vocabularyProgression": {
+    "newFocus": [
+      {
+        "term": "Sorry?",
+        "ipa": "/ˈsɒri/",
+        "wordClass": "感叹词",
+        "meaning": "不好意思？（没听清时）",
+        "teaching": "上扬的语调邀请对方重说，再听一遍道歉时平落的语气作对照。"
+      },
+      {
+        "term": "again",
+        "ipa": "/əˈɡen/",
+        "wordClass": "副词",
+        "meaning": "再一次",
+        "teaching": "首拍轻，重音落在第二拍。"
+      },
+      {
+        "term": "say",
+        "ipa": "/seɪ/",
+        "wordClass": "动词",
+        "meaning": "说出",
+        "teaching": "进入说出刚才那句话的语块。"
+      },
+      {
+        "term": "that",
+        "ipa": "/ðæt/",
+        "wordClass": "代词",
+        "meaning": "那句话",
+        "teaching": "指对方刚说过的内容。"
+      },
+      {
+        "term": "could",
+        "ipa": "/kʊd/",
+        "wordClass": "情态动词",
+        "meaning": "能……吗",
+        "teaching": "与 you 组成客气请求的开头。"
+      },
+      {
+        "term": "you",
+        "ipa": "/juː/",
+        "wordClass": "代词",
+        "meaning": "你",
+        "teaching": "指正在和自己说话的人，随请求语块练习。"
+      }
+    ],
+    "review": [
+      {
+        "source": "U01-01",
+        "terms": [
+          "Hi.",
+          "I'm",
+          "my",
+          "name",
+          "my name's",
+          "What's"
+        ],
+        "use": "听招呼、听报姓名及听第三人问名字时自然复现。"
+      }
+    ],
+    "listeningOnly": [
+      {
+        "terms": [
+          "Kim",
+          "Pat"
+        ],
+        "use": "两位访客的名字，只随语境识别。"
+      },
+      {
+        "terms": [
+          "their"
+        ],
+        "use": "登记员在问刚才那位的名字，中文板书交代所指。"
+      }
+    ]
+  },
+  "teachingNotes": "先对照没听清时的问法和道歉语气，后用两个语块拼成礼貌请求。接着判断两段介绍哪段需要重说，再把听到的姓名转告登记员。",
+  "pacing": {
+    "audioStatus": "not-recorded",
+    "note": "实际时长、音效、口型与高亮在获准录音后逐段核对。"
+  },
+  "sceneChecks": [
+    {
+      "steps": [
+        "s29",
+        "s30",
+        "s31"
+      ],
+      "scenario": "背景有人说话，仍能听清金的名字，心里记下即可。",
+      "review": "本步为听辨，不要求或计入开口，主板不预填姓名。"
+    },
+    {
+      "steps": [
+        "s32",
+        "s33"
+      ],
+      "scenario": "另一位只听出开头的招呼，后半句被盖住，须开口请求重说。",
+      "review": "题面与缓存英语只保留可辨的 Hi.，说话人用 Guest。后续授权录音时为清楚和遮住两段提供相近的真实环境底声，遮住段在招呼结束后铺短促背景声，渲染后单听成品确认无法辨出姓名。教师清晰话音保留源评测。环境声只进入经审定的场景播放资产。"
+    },
+    {
+      "steps": [
+        "s34",
+        "s35",
+        "s37"
+      ],
+      "scenario": "听清帕特后，向第三人转告对方的名字。",
+      "review": "登记员邀答与语境不出现帕特。上一轮答对即播放清晰介绍，随后的单独听名步骤覆盖未通过后继续的情况。验收按 s35 到 s37 连续进行，直接跳至 s37 的学员可先返回 s35 听取姓名。"
+    }
+  ],
+  "correctionSyllables": {
+    "sorry": 2,
+    "again": 2,
+    "say": 1,
+    "that": 1,
+    "could": 1,
+    "you": 1
+  },
+  "replyClips": {
+    "context_s33": {
+      "id": "context_s33",
+      "stage": "dialogue",
+      "board": {
+        "en": "Hi.",
+        "zh": "你好。（后半句没听清）"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Hi.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "Hi.",
+        "occurrence": 0
+      }
+    },
+    "prompt_s33": {
+      "id": "prompt_s33",
+      "stage": "dialogue",
+      "board": {
+        "en": "You: \"…\"",
+        "zh": "没听清名字，请对方再说一遍"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "只听见了招呼。请对方再报一次名字。"
+      }
+    },
+    "reply_s33": {
+      "id": "reply_s33",
+      "stage": "dialogue",
+      "board": {
+        "en": "My name's Pat.",
+        "zh": "我叫帕特。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "My name's Pat."
+      },
+      "highlight": {
+        "phrase": "My name's Pat.",
+        "occurrence": 0
+      }
+    },
+    "context_s37": {
+      "id": "context_s37",
+      "stage": "dialogue",
+      "board": {
+        "en": "What's their name?",
+        "zh": "刚才那位叫什么？"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "What's their name?"
+      },
+      "highlight": {
+        "phrase": "What's their name?",
+        "occurrence": 0
+      }
+    },
+    "prompt_s37": {
+      "id": "prompt_s37",
+      "stage": "dialogue",
+      "board": {
+        "en": "You: \"…\"",
+        "zh": "把刚听清的姓名告诉登记员"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "把刚听到的名字告诉登记员。"
+      }
+    },
+    "reply_s37": {
+      "id": "reply_s37",
+      "stage": "dialogue",
+      "board": {
+        "en": "Got it.",
+        "zh": "记下了。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Got it."
+      },
+      "highlight": {
+        "phrase": "Got it.",
+        "occurrence": 0
+      }
+    }
+  },
+  "replays": {
+    "model_s33": {
+      "id": "model_s33",
+      "stage": "dialogue",
+      "board": {
+        "en": "Could you say your name again?",
+        "zh": "你能再说一遍你的名字吗？"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Could you say your name again?"
+      },
+      "highlight": {
+        "phrase": "Could you say your name again?",
+        "occurrence": 0
+      }
+    },
+    "model_s37": {
+      "id": "model_s37",
+      "stage": "dialogue",
+      "board": {
+        "en": "It's Pat.",
+        "zh": "是帕特。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "It's Pat."
+      },
+      "highlight": {
+        "phrase": "It's Pat.",
+        "occurrence": 0
+      }
+    }
+  },
+  "feedback": {
+    "openHints": {
+      "hint_s33": {
+        "id": "hint_s33",
+        "stage": "dialogue",
+        "board": {
+          "en": "You: \"…\"",
+          "zh": "没听清名字，请对方再说一遍"
+        },
+        "speech": {
+          "lang": "zh",
+          "text": "名字没有听到，想想怎么请对方再说一遍。"
+        }
+      },
+      "hint_s37": {
+        "id": "hint_s37",
+        "stage": "dialogue",
+        "board": {
+          "en": "You: \"…\"",
+          "zh": "把刚听清的姓名告诉登记员"
+        },
+        "speech": {
+          "lang": "zh",
+          "text": "想想刚才最后听清的名字是谁的。"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "id": "s01",
+      "stage": "word",
+      "board": {
+        "en": "Sorry?",
+        "zh": "不好意思？（没听清时）",
+        "ipa": "/ˈsɒri/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "名字没听清，先用一句接住对话。"
+      },
+      "highlight": {
+        "phrase": "sorry",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s02",
+      "stage": "word",
+      "board": {
+        "en": "Sorry?",
+        "zh": "不好意思？（没听清时）",
+        "ipa": "/ˈsɒri/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Sorry?",
+        "syllables": 2
+      },
+      "highlight": {
+        "phrase": "Sorry?",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s03",
+      "stage": "word",
+      "board": {
+        "en": "Sorry?",
+        "zh": "不好意思？（没听清时）",
+        "ipa": "/ˈsɒri/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "尾音轻轻扬上去，听起来像个问题。"
+      },
+      "highlight": {
+        "phrase": "sorry",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s04",
+      "stage": "word",
+      "board": {
+        "en": "Sorry?",
+        "zh": "不好意思？（没听清时）",
+        "ipa": "/ˈsɒri/",
+        "pos": "感叹词"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Sorry?",
+        "demoClipId": "s02"
+      }
+    },
+    {
+      "id": "s05",
+      "stage": "word",
+      "board": {
+        "en": "I'm sorry.",
+        "zh": "我很抱歉。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "要是不小心碰到人，道歉时语气会下来。"
+      },
+      "highlight": {
+        "phrase": "I'm sorry.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s06",
+      "stage": "word",
+      "board": {
+        "en": "I'm sorry.",
+        "zh": "我很抱歉。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "I'm sorry."
+      },
+      "highlight": {
+        "phrase": "I'm sorry.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s07",
+      "stage": "word",
+      "board": {
+        "en": "again",
+        "zh": "再一次",
+        "ipa": "/əˈɡen/",
+        "pos": "副词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "再听一个词，意思是再一次。"
+      },
+      "highlight": {
+        "phrase": "again",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s08",
+      "stage": "word",
+      "board": {
+        "en": "again",
+        "zh": "再一次",
+        "ipa": "/əˈɡen/",
+        "pos": "副词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Again.",
+        "syllables": 2
+      },
+      "highlight": {
+        "phrase": "Again.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s09",
+      "stage": "word",
+      "board": {
+        "en": "again",
+        "zh": "再一次",
+        "ipa": "/əˈɡen/",
+        "pos": "副词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "前面轻，重音落在后半拍。"
+      },
+      "highlight": {
+        "phrase": "again",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s10",
+      "stage": "word",
+      "board": {
+        "en": "again",
+        "zh": "再一次",
+        "ipa": "/əˈɡen/",
+        "pos": "副词"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Again.",
+        "demoClipId": "s08"
+      }
+    },
+    {
+      "id": "s11",
+      "stage": "word",
+      "board": {
+        "en": "say",
+        "zh": "说出",
+        "ipa": "/seɪ/",
+        "pos": "动词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "想请对方说出口，用这个词。"
+      },
+      "highlight": {
+        "phrase": "say",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s12",
+      "stage": "word",
+      "board": {
+        "en": "say",
+        "zh": "说出",
+        "ipa": "/seɪ/",
+        "pos": "动词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Say.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "Say.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s12a",
+      "stage": "word",
+      "board": {
+        "en": "Say my name.",
+        "zh": "说出我的名字。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Say my name."
+      },
+      "highlight": {
+        "phrase": "Say my name.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s13",
+      "stage": "word",
+      "board": {
+        "en": "that",
+        "zh": "刚才那句话",
+        "ipa": "/ðæt/",
+        "pos": "代词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "刚说过的那句话，可以用这个词来指。"
+      },
+      "highlight": {
+        "phrase": "that",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s14",
+      "stage": "word",
+      "board": {
+        "en": "that",
+        "zh": "刚才那句话",
+        "ipa": "/ðæt/",
+        "pos": "代词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "That.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "That.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s15",
+      "stage": "word",
+      "board": {
+        "en": "could",
+        "zh": "能……吗（用于客气请求）",
+        "ipa": "/kʊd/",
+        "pos": "情态动词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "用它开头，问起来会客气些。"
+      },
+      "highlight": {
+        "phrase": "could",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s16",
+      "stage": "word",
+      "board": {
+        "en": "could",
+        "zh": "能……吗（用于客气请求）",
+        "ipa": "/kʊd/",
+        "pos": "情态动词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Could.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "Could.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s17",
+      "stage": "word",
+      "board": {
+        "en": "you",
+        "zh": "你",
+        "ipa": "/juː/",
+        "pos": "代词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这里说的是眼前这个人。"
+      },
+      "highlight": {
+        "phrase": "you",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s18",
+      "stage": "word",
+      "board": {
+        "en": "you",
+        "zh": "你",
+        "ipa": "/juː/",
+        "pos": "代词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "You.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "You.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s19",
+      "stage": "chunk",
+      "board": {
+        "en": "Say that again",
+        "zh": "把刚才那句话再说一次"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "把刚才那句话再说一次，听一遍。"
+      },
+      "highlight": {
+        "phrase": "say that again",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s20",
+      "stage": "chunk",
+      "board": {
+        "en": "Say that again",
+        "zh": "把刚才那句话再说一次"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Say that again"
+      },
+      "highlight": {
+        "phrase": "Say that again",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s21",
+      "stage": "chunk",
+      "board": {
+        "en": "Say that again",
+        "zh": "把刚才那句话再说一次"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Say that again",
+        "demoClipId": "s20"
+      }
+    },
+    {
+      "id": "s22",
+      "stage": "chunk",
+      "board": {
+        "en": "Could you",
+        "zh": "你能……吗"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "在前面加这一小段，问得更客气。"
+      },
+      "highlight": {
+        "phrase": "could you",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s23",
+      "stage": "chunk",
+      "board": {
+        "en": "Could you",
+        "zh": "你能……吗"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Could you"
+      },
+      "highlight": {
+        "phrase": "Could you",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s24",
+      "stage": "chunk",
+      "board": {
+        "en": "Could you",
+        "zh": "你能……吗"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Could you",
+        "demoClipId": "s23"
+      }
+    },
+    {
+      "id": "s25",
+      "stage": "sentence",
+      "board": {
+        "en": "Could you say that again?",
+        "zh": "你能把刚才的话再说一遍吗？"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "两段合起来，轻轻问一句。"
+      },
+      "highlight": {
+        "phrase": "could you say that again",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s26",
+      "stage": "sentence",
+      "board": {
+        "en": "Could you say that again?",
+        "zh": "你能把刚才的话再说一遍吗？"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Could you say that again?"
+      },
+      "highlight": {
+        "phrase": "Could you say that again?",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s27",
+      "stage": "sentence",
+      "board": {
+        "en": "Could you say that again?",
+        "zh": "你能把刚才的话再说一遍吗？"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Could you say that again?",
+        "demoClipId": "s26"
+      }
+    },
+    {
+      "id": "s28",
+      "stage": "sentence",
+      "board": {
+        "en": "Sorry, could you say that again?",
+        "zh": "不好意思，你能再说一遍吗？"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Sorry, could you say that again?"
+      },
+      "highlight": {
+        "phrase": "Sorry, could you say that again?",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s29",
+      "stage": "dialogue",
+      "board": {
+        "en": "Hi, my name's …",
+        "zh": "听第一位报名字"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "旁边有人说话，先听第一位。"
+      }
+    },
+    {
+      "id": "s30",
+      "stage": "dialogue",
+      "board": {
+        "en": "Hi, my name's …",
+        "zh": "听第一位报名字"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Hi, my name's Kim.",
+        "ttsText": "Hi my name's Kim."
+      },
+      "highlight": {
+        "phrase": "my name's",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s31",
+      "stage": "dialogue",
+      "board": {
+        "en": "Hi, my name's …",
+        "zh": "听第一位报名字"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这个名字听清了，心里记一下。"
+      },
+      "highlight": {
+        "phrase": "my name's",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s32",
+      "stage": "dialogue",
+      "board": {
+        "en": "Hi.",
+        "zh": "你好。（后半句没听清）"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "下一位开口时，旁边的人刚好插话。"
+      }
+    },
+    {
+      "id": "s33",
+      "stage": "dialogue",
+      "board": {
+        "en": "You: \"…\"",
+        "zh": "没听清名字，请对方再说一遍",
+        "context": {
+          "speaker": "Guest",
+          "en": "Hi.",
+          "zh": "你好。（后半句没听清）"
+        }
+      },
+      "practice": {
+        "mode": "open",
+        "taskIntent": "完全没有听清对方的名字，礼貌地请求对方重复。问调的 Sorry? 或 Pardon? 在此语境就是请求；只在道歉、猜名字或报自己的名字都不符合。",
+        "requiredMeaning": [
+          "request",
+          "repeat"
+        ],
+        "modelAnswers": [
+          "Could you say your name again?",
+          "Sorry?",
+          "Could you say that again?",
+          "Pardon?",
+          "Could you repeat your name, please?"
+        ],
+        "rejectedExamples": [
+          "Hi.",
+          "My name is Pat.",
+          "I heard you.",
+          "I'm sorry I bumped into you."
+        ],
+        "replyKeys": [
+          "reply_s33"
+        ],
+        "feedbackKey": "hint_s33",
+        "promptClipId": "prompt_s33",
+        "contextClipId": "context_s33",
+        "demoClipId": "model_s33",
+        "context": {
+          "speaker": "Guest",
+          "text": "Hi.",
+          "zh": "你好。（后半句没听清）",
+          "echoHint": "这是对方的招呼。试着请对方重说名字。"
+        }
+      }
+    },
+    {
+      "id": "s34",
+      "stage": "dialogue",
+      "board": {
+        "en": "My name's …",
+        "zh": "听对方重新报名字"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "再听一遍，留意最后那个名字。"
+      }
+    },
+    {
+      "id": "s35",
+      "stage": "dialogue",
+      "board": {
+        "en": "My name's …",
+        "zh": "听对方重新报名字"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "My name's Pat."
+      },
+      "highlight": {
+        "phrase": "my name's",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s37",
+      "stage": "dialogue",
+      "board": {
+        "en": "You: \"…\"",
+        "zh": "把刚听清的姓名告诉登记员",
+        "context": {
+          "speaker": "Clerk",
+          "en": "What's their name?",
+          "zh": "刚才那位叫什么？"
+        }
+      },
+      "practice": {
+        "mode": "open",
+        "taskIntent": "回答登记员，明确报出刚才访客的名字 Pat。只报 Pat 就够；也可用 It’s Pat 或 their name is Pat 等。不要把访客当成自己、混成第一位 Kim，或继续请对方重说。",
+        "requiredMeaning": [
+          "name_report",
+          "pat"
+        ],
+        "modelAnswers": [
+          "It's Pat.",
+          "Pat.",
+          "Their name is Pat.",
+          "The guest's name is Pat."
+        ],
+        "rejectedExamples": [
+          "Kim.",
+          "I'm Pat.",
+          "Could you say that again?"
+        ],
+        "replyKeys": [
+          "reply_s37"
+        ],
+        "feedbackKey": "hint_s37",
+        "promptClipId": "prompt_s37",
+        "contextClipId": "context_s37",
+        "demoClipId": "model_s37",
+        "context": {
+          "speaker": "Clerk",
+          "text": "What's their name?",
+          "zh": "刚才那位叫什么？",
+          "echoHint": "这是登记员的问题。要告诉他上一位叫什么。"
+        }
+      }
+    },
+    {
+      "id": "s38",
+      "stage": "closing",
+      "board": {
+        "en": "Could you say that again?",
+        "zh": "你能把刚才的话再说一遍吗？"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "听清就接下去，漏听才开口请人重说。"
+      },
+      "highlight": {
+        "phrase": "say that again",
+        "occurrence": 0
+      }
+    }
+  ]
+}

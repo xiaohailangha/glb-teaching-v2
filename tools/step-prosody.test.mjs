@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validatedTtsText,prosodyQa,extractAnchoredWordPcm,verifyAnchorPcmBounds} from './step-prosody.mjs';
+import {validatedTtsText,prosodyQa,extractAnchoredWordPcm,extractAnchoredUtterancePcm,verifyAnchorPcmBounds} from './step-prosody.mjs';
 const row=(word,from,to)=>({Word:word,MatchTag:0,MemBeginTime:from*1000,MemEndTime:to*1000,PhoneInfos:[{Phone:'p',MemBeginTime:from*1000,MemEndTime:to*1000}]});
 test('approved TTS text removes only short-utterance commas and preserves exact tokens/punctuation',()=>{
   assert.equal(validatedTtsText({lang:'en',text:'A pen, please.',ttsText:'A pen please.'}),'A pen please.');
@@ -20,6 +20,14 @@ test('short phrase gaps have strict 180ms limit with only initial Sorry exceptio
   assert.equal(prosodyQa('Pen, please.',{Words:[row('pen',0,.4),row('please',.9,1.3)]}).passed,false);
   assert.equal(prosodyQa('Sorry, say that again?',{Words:[row('sorry',0,.5),row('say',.72,1),row('that',1.1,1.3),row('again',1.4,1.9)]}).passed,true);
 });
+test('additional isolated words derive syllables from real vowel phones when no reviewed count exists',()=>{
+  const word=row('bev',.1,.45);
+  word.PhoneInfos=[{Phone:'b',MemBeginTime:100,MemEndTime:160},
+    {Phone:'EH1',MemBeginTime:160,MemEndTime:380},{Phone:'v',MemBeginTime:380,MemEndTime:450}];
+  const result=prosodyQa('Bev.',{Words:[word]});
+  assert.equal(result.syllables,1);
+  assert(result.passed);
+});
 function sound(pcm,from,to){for(let i=Math.round(from*16000);i<Math.round(to*16000);i++)pcm.writeInt16LE(Math.round(1800*Math.sin(i/5)),i*2);}
 test('anchored extraction preserves unchanged PCM and complete target with 50ms silent margins',()=>{
   const pcm=Buffer.alloc(2*16000*2);sound(pcm,.1,.4);sound(pcm,1,1.4);
@@ -28,6 +36,21 @@ test('anchored extraction preserves unchanged PCM and complete target with 50ms 
   assert.deepEqual(result.pcm,pcm.subarray(15200*2,23200*2));
   assert.equal(result.proof.leadingMarginMs,50.00000000000004);
   assert.equal(result.proof.losslessPcmSlice,true);assert.equal(prosodyQa('Some.',result.alignment).passed,true);
+});
+test('anchored phrase extraction keeps every word, repeated token and internal connected sample',()=>{
+  const pcm=Buffer.alloc(2*16000*2);
+  sound(pcm,.1,.4);
+  sound(pcm,1,1.7);
+  const Words=[row('go',.5,.72),row('go_2',.72,.95),row('now',.95,1.2)];
+  const plan={pcm,alignment:{Words},target:'Go, go now!',carrierEndSeconds:.4,alignmentOffsetSeconds:.5};
+  const result=extractAnchoredUtterancePcm(plan);
+  assert.deepEqual(result.alignment.Words.map(word=>word.Word),['go','go_2','now']);
+  assert.deepEqual(result.alignment.Words.map(word=>word.MemBeginTime),[50,270,500]);
+  assert.deepEqual(result.pcm,pcm.subarray(15200*2,28000*2));
+  assert(prosodyQa(plan.target,result.alignment).passed);
+  assert.deepEqual(verifyAnchorPcmBounds(pcm,result.proof),{leadingPeak:0,trailingPeak:0});
+  assert.throws(()=>extractAnchoredUtterancePcm({...plan,target:'Go now!'}),/exactly the isolated utterance/);
+  assert.throws(()=>extractAnchoredUtterancePcm({...plan,target:'Go now go!'}),/complete target/);
 });
 test('late SOE fricative onset uses earlier natural silence valley without falsifying phone timestamps',()=>{
   const pcm=Buffer.alloc(3*16000*2);sound(pcm,.1,1.78);sound(pcm,1.98,2.57);

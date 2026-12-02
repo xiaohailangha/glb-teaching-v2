@@ -1,0 +1,39 @@
+{
+  "schema": "snow-speaks.lesson-lint/1",
+  "policy": {
+    "chineseWarning": 20,
+    "chineseError": 26,
+    "chineseAverageMax": 13.5,
+    "englishToChineseMin": 0.8,
+    "englishToChineseMax": 1.25,
+    "focusCoverageMin": 0.6
+  },
+  "passed": true,
+  "errors": 0,
+  "warnings": 0,
+  "lessons": [
+    {
+      "id": "U02-02",
+      "title": "只听清一部分时，把猜测说出来",
+      "format": "step-script",
+      "steps": 44,
+      "speechSegments": 33,
+      "chineseSegments": 18,
+      "englishSegments": 15,
+      "chineseAverage": 13.2222,
+      "chineseMax": 17,
+      "englishChineseRatio": 0.8333,
+      "focusedSegments": 29,
+      "focusCoverage": 0.8788,
+      "openTurns": 2
+    }
+  ],
+  "manualReviewRequired": true,
+  "manualReview": [
+    "Confirm that the task works through speech without imagined pictures or spatial memory.",
+    "Confirm that every board, meaning and focus serves the current spoken teaching.",
+    "Confirm actual pacing, word onsets, continuous playback and naturalness after audio exists."
+  ],
+  "issues": [],
+  "source": "docs/formal-v11-pilot/U02-02.json"
+}

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {productionMain} from './step-recording-production.mjs';
@@ -9,16 +8,10 @@ import {productionMain} from './step-recording-production.mjs';
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
 const serverRoot = path.resolve(appRoot, '../server');
 const ffmpeg = process.env.SNOW_FFMPEG || 'D:/sdk/snow-speaks/video-tools/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe';
-const {synthesize, assess, alignmentCues, readWave, versions, cacheDir} =
+const {readWave} =
   await import(pathToFileURL(path.join(serverRoot, 'services/tencent-speech.mjs')));
-const sha = data => crypto.createHash('sha256').update(data).digest('hex');
 const wordMatches = value => [...value.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)?/g)];
 const wordKey = value => value.toLowerCase().replaceAll('’', "'");
-const sentenceKey = value => value.trim().toLowerCase().replaceAll('’', "'").replace(/\s+/g, ' ');
-const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-const save = (file, object) => fs.writeFileSync(file, JSON.stringify(object, null, 2) + '\n');
-const safeId = id => typeof id === 'string' && /^[a-z][a-z0-9-]*$/.test(id);
-const delays = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 export function resolveFocus(recording, speech, board, target) {
   if (!target?.phrase) return [];
@@ -43,13 +36,12 @@ export function resolveFocus(recording, speech, board, target) {
   }
   const aligned = rows.map(row => wordKey(String(row.ReferenceWord ?? row.Word).replace(/_\d+$/, '')));
   assert.deepEqual(aligned, spoken, 'English alignment words must exactly match spoken text');
+  const spokenSpans = spoken.flatMap((_, i) => phrase.every((key, offset) => spoken[i + offset] === key) ? [i] : []);
+  const spokenStart = spokenSpans.length === 1 ? spokenSpans[0] : spokenSpans[target.occurrence ?? 0];
+  assert(Number.isInteger(spokenStart), 'English focus has no measured word onset');
   const entries = [];
-  for (let i = 0; i < spoken.length; i++) {
-    const phraseIndex = phrase.indexOf(spoken[i]);
-    if (phraseIndex < 0) continue;
-    // Locate the same complete phrase in the spoken audio before transferring its word onsets.
-    const spokenStart = i - phraseIndex;
-    if (spokenStart < 0 || !phrase.every((key, offset) => spoken[spokenStart + offset] === key)) continue;
+  for (let phraseIndex = 0; phraseIndex < phrase.length; phraseIndex++) {
+    const i = spokenStart + phraseIndex;
     const boardPosition = from + phraseIndex;
     const occurrence = keys.slice(0, boardPosition).filter(key => key === keys[boardPosition]).length;
     const start = Number(rows[i].MemBeginTime) / 1000;
@@ -57,8 +49,7 @@ export function resolveFocus(recording, speech, board, target) {
     assert(start >= 0 && end > start && end <= recording.duration + 0.15, 'Focus time outside recorded audio');
     entries.push([start, boardWords[boardPosition][0], occurrence]);
   }
-  assert(entries.length, 'English focus has no measured word onset');
-  const latestEnd = Math.max(...rows.map(row => Number(row.MemEndTime) / 1000));
+  const latestEnd = Number(rows[spokenStart + phrase.length - 1].MemEndTime) / 1000;
   entries.push([Math.min(recording.duration, latestEnd), '', null]);
   return entries.filter((entry, i) => i === 0 || entry[0] > entries[i - 1][0]);
 }
@@ -114,5 +105,7 @@ export function trimDigitalSilence(wavFile, clippedFile, report, measured) {
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
-  productionMain(process.argv.slice(2),{resolveFocus,transcode,trimDigitalSilence}).catch(error=>{console.error(error.message);process.exitCode=1;});
+  productionMain(process.argv.slice(2),{resolveFocus,transcode,trimDigitalSilence})
+    .then(report=>console.log(JSON.stringify(report,null,2)))
+    .catch(error=>{console.error(error.message);process.exitCode=1;});
 }

@@ -1,0 +1,1070 @@
+{
+  "schema": "snow-speaks.lesson-script/1",
+  "id": "U02-02",
+  "title": "只听清一部分时，把猜测说出来",
+  "status": "formal-v11-script-review",
+  "objective": "轮到登记来宾姓名，先用听到的部分核对。听者把 Ben 更正为 Bev 后，用改正后的名字和她打招呼；遇到声音完全中断再请对方重说。",
+  "curriculumSource": {
+    "designVersion": "guided-20261121-v2",
+    "catalogRevision": "formal-library-20261125-v4",
+    "lessonNumber": 3,
+    "category": "认识与联系",
+    "unit": "U02",
+    "unitTitle": "没听清名字，请对方再说一次",
+    "practiceIds": [
+      "V009"
+    ],
+    "prerequisiteWordSources": {
+      "again": "U02-01",
+      "name": "U01-01"
+    }
+  },
+  "vocabularyProgression": {
+    "newFocus": [
+      {
+        "term": "was",
+        "ipa": "/wɒz/",
+        "wordClass": "动词",
+        "meaning": "刚才是",
+        "teaching": "放进 Was that …? 核对刚听到的名字，不展开时态表。"
+      },
+      {
+        "term": "yes",
+        "ipa": "/jes/",
+        "wordClass": "感叹词",
+        "meaning": "对，是的",
+        "teaching": "听出名字已经核对无误。"
+      },
+      {
+        "term": "no",
+        "ipa": "/nəʊ/",
+        "wordClass": "感叹词",
+        "meaning": "不，不是",
+        "teaching": "听出猜错了，接着听对方给的新名字。"
+      },
+      {
+        "term": "thanks",
+        "ipa": "/θæŋks/",
+        "wordClass": "感叹词",
+        "meaning": "谢谢",
+        "teaching": "轻放舌尖擦出词首的气流，再连上后半拍。"
+      },
+      {
+        "term": "for",
+        "ipa": "/fɔː/",
+        "wordClass": "介词",
+        "meaning": "因为（引出感谢的原因）",
+        "teaching": "在 Thanks for … 中带出对方刚做的事。"
+      },
+      {
+        "term": "saying",
+        "ipa": "/ˈseɪ.ɪŋ/",
+        "wordClass": "动词",
+        "meaning": "说（接在感谢的原因里）",
+        "teaching": "只讲在此处用已学动词 say 的 saying 形式。"
+      }
+    ],
+    "review": [
+      {
+        "source": "U01-01",
+        "terms": [
+          "Hi.",
+          "I'm",
+          "my",
+          "name",
+          "my name's"
+        ],
+        "use": "在报名字、纠正姓名和最后问候中自然复现。"
+      },
+      {
+        "source": "U02-01",
+        "terms": [
+          "that",
+          "say",
+          "again",
+          "Sorry?",
+          "Could you say that again?"
+        ],
+        "use": "指回刚才的话、感谢对方又说一次和完全断音时自然复现。"
+      }
+    ],
+    "listeningOnly": [
+      {
+        "terms": [
+          "Tom",
+          "Tim",
+          "Ben",
+          "Bev"
+        ],
+        "use": "两组相近姓名只用于辨别、核对与称呼，不另作词汇精讲。"
+      }
+    ]
+  },
+  "teachingNotes": "先用汤姆和蒂姆示范核对与更正。登记场景只听到像本的声音，先核对，再用贝芙这个更正后的名字问好。最后辨别完全断音时应该采用的请求。",
+  "pacing": {
+    "audioStatus": "not-recorded",
+    "note": "实际时长、音效、口型与高亮在获准录音后逐段核对。"
+  },
+  "sceneChecks": [
+    {
+      "steps": [
+        "s35",
+        "s36"
+      ],
+      "scenario": "学员登记姓名，听到的片段像 Ben，开口核对。",
+      "review": "来宾先标 Guest，小字明确 Ben 只是听起来相似。正确名字 Bev 在核对成功或进入下一轮时才出现。获准录音后，以清晰报姓名做干声源并归档 PCM 和真实音素对齐，以姓名词位定位短遮挡。场景版保留 /bɛ/，遮住判别用的词尾 /n/ 或 /v/，保留现场制作与试听证据。用手机外放确认能形成 Ben 的猜测，完整名字仍无法辨出，再通过正式媒体门禁。"
+    },
+    {
+      "steps": [
+        "s37",
+        "s38",
+        "s39"
+      ],
+      "scenario": "来宾纠正成 Bev，学员用更正后的名字回应她。",
+      "review": "第二轮缓存重新播放完整更正；Bev 作为已经听到的新语境，板书主行只保留话轮槽。单纯照念来宾的更正或只报 Ben 都不能通过。"
+    },
+    {
+      "steps": [
+        "s40",
+        "s41",
+        "s42",
+        "s43"
+      ],
+      "scenario": "下一位开口时声音完全中断，学员自行选择请对方再说。",
+      "review": "先请学员在心里选说法，引导后自动播放完整问句，学员再跟读一次。系统只记录固定跟读。获准录音后，在场景转场验收短促完全掉音。掉音用环境声承接，来宾姓名不录入该场景，等答窗仍随固定跟读步开启。"
+    }
+  ],
+  "correctionSyllables": {
+    "was": 1,
+    "that": 1,
+    "tom": 1,
+    "yes": 1,
+    "my": 1,
+    "name's": 1,
+    "no": 1,
+    "tim": 1,
+    "thanks": 1,
+    "for": 1,
+    "saying": 2,
+    "again": 2,
+    "could": 1,
+    "you": 1,
+    "say": 1
+  },
+  "replyClips": {
+    "context_s36": {
+      "id": "context_s36",
+      "stage": "dialogue",
+      "board": {
+        "en": "I'm Ben…",
+        "zh": "我叫……（像是 Ben，尾音没听全）"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "I'm Ben…"
+      },
+      "highlight": {
+        "phrase": "I'm Ben…",
+        "occurrence": 0
+      }
+    },
+    "prompt_s36": {
+      "id": "prompt_s36",
+      "stage": "dialogue",
+      "board": {
+        "en": "You: \"…\"",
+        "zh": "用你听到的部分核对来宾姓名"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "听起来像一个名字。把你的猜测问出来。"
+      }
+    },
+    "reply_s36": {
+      "id": "reply_s36",
+      "stage": "dialogue",
+      "board": {
+        "en": "No, my name's Bev.",
+        "zh": "不是，我叫贝芙。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "No, my name's Bev."
+      },
+      "highlight": {
+        "phrase": "No, my name's Bev.",
+        "occurrence": 0
+      }
+    },
+    "context_s38": {
+      "id": "context_s38",
+      "stage": "dialogue",
+      "board": {
+        "en": "No, my name's Bev.",
+        "zh": "不是，我叫贝芙。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "No, my name's Bev."
+      },
+      "highlight": {
+        "phrase": "No, my name's Bev.",
+        "occurrence": 0
+      }
+    },
+    "prompt_s38": {
+      "id": "prompt_s38",
+      "stage": "dialogue",
+      "board": {
+        "en": "You: \"…\"",
+        "zh": "用更正后的名字向来宾打招呼"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这次听清了。叫她的名字，跟她打个招呼。"
+      }
+    },
+    "reply_s38": {
+      "id": "reply_s38",
+      "stage": "dialogue",
+      "board": {
+        "en": "Hi there.",
+        "zh": "你好呀。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Hi there."
+      },
+      "highlight": {
+        "phrase": "Hi there.",
+        "occurrence": 0
+      }
+    }
+  },
+  "replays": {
+    "model_s36": {
+      "id": "model_s36",
+      "stage": "dialogue",
+      "board": {
+        "en": "Was that Ben?",
+        "zh": "你刚才说的是本吗？"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Was that Ben?"
+      },
+      "highlight": {
+        "phrase": "Was that Ben?",
+        "occurrence": 0
+      }
+    },
+    "model_s38": {
+      "id": "model_s38",
+      "stage": "dialogue",
+      "board": {
+        "en": "Hi, Bev.",
+        "zh": "你好，贝芙。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Hi, Bev."
+      },
+      "highlight": {
+        "phrase": "Hi, Bev.",
+        "occurrence": 0
+      }
+    }
+  },
+  "feedback": {
+    "openHints": {
+      "hint_s36": {
+        "id": "hint_s36",
+        "stage": "dialogue",
+        "board": {
+          "en": "You: \"…\"",
+          "zh": "用你听到的部分核对来宾姓名"
+        },
+        "speech": {
+          "lang": "zh",
+          "text": "把你听到的名字放进问句里，再确认一下。"
+        }
+      },
+      "hint_s38": {
+        "id": "hint_s38",
+        "stage": "dialogue",
+        "board": {
+          "en": "You: \"…\"",
+          "zh": "用更正后的名字向来宾打招呼"
+        },
+        "speech": {
+          "lang": "zh",
+          "text": "想想她刚报的名字，叫着名字问好。"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "id": "s01",
+      "stage": "word",
+      "board": {
+        "en": "was",
+        "zh": "刚才是（用于核对）",
+        "ipa": "/wɒz/",
+        "pos": "动词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "只听到一部分，就用这个开头核对。"
+      },
+      "highlight": {
+        "phrase": "was",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s02",
+      "stage": "word",
+      "board": {
+        "en": "was",
+        "zh": "刚才是（用于核对）",
+        "ipa": "/wɒz/",
+        "pos": "动词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Was.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "Was.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s03",
+      "stage": "word",
+      "board": {
+        "en": "yes",
+        "zh": "对，是的",
+        "ipa": "/jes/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "先听猜对时，对方怎么接话。"
+      },
+      "highlight": {
+        "phrase": "yes",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s04",
+      "stage": "word",
+      "board": {
+        "en": "yes",
+        "zh": "对，是的",
+        "ipa": "/jes/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Yes.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "Yes.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s05",
+      "stage": "word",
+      "board": {
+        "en": "yes",
+        "zh": "对，是的",
+        "ipa": "/jes/",
+        "pos": "感叹词"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Yes.",
+        "demoClipId": "s04"
+      }
+    },
+    {
+      "id": "s06",
+      "stage": "word",
+      "board": {
+        "en": "no",
+        "zh": "不，不是",
+        "ipa": "/nəʊ/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "猜错时，这个词会先出来。"
+      },
+      "highlight": {
+        "phrase": "no",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s07",
+      "stage": "word",
+      "board": {
+        "en": "no",
+        "zh": "不，不是",
+        "ipa": "/nəʊ/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "No.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "No.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s08",
+      "stage": "word",
+      "board": {
+        "en": "no",
+        "zh": "不，不是",
+        "ipa": "/nəʊ/",
+        "pos": "感叹词"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "No.",
+        "demoClipId": "s07"
+      }
+    },
+    {
+      "id": "s09",
+      "stage": "word",
+      "board": {
+        "en": "thanks",
+        "zh": "谢谢",
+        "ipa": "/θæŋks/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "听准以后，先学一句短短的谢谢。"
+      },
+      "highlight": {
+        "phrase": "thanks",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s10",
+      "stage": "word",
+      "board": {
+        "en": "thanks",
+        "zh": "谢谢",
+        "ipa": "/θæŋks/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Thanks.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "Thanks.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s11",
+      "stage": "word",
+      "board": {
+        "en": "thanks",
+        "zh": "谢谢",
+        "ipa": "/θæŋks/",
+        "pos": "感叹词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "舌尖轻放在上下齿之间，放一丝气。"
+      },
+      "highlight": {
+        "phrase": "thanks",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s12",
+      "stage": "word",
+      "board": {
+        "en": "thanks",
+        "zh": "谢谢",
+        "ipa": "/θæŋks/",
+        "pos": "感叹词"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Thanks.",
+        "demoClipId": "s10"
+      }
+    },
+    {
+      "id": "s13",
+      "stage": "word",
+      "board": {
+        "en": "for",
+        "zh": "因为（引出感谢的原因）",
+        "ipa": "/fɔː/",
+        "pos": "介词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "要说在谢什么，就带上这个词。"
+      },
+      "highlight": {
+        "phrase": "for",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s14",
+      "stage": "word",
+      "board": {
+        "en": "for",
+        "zh": "因为（引出感谢的原因）",
+        "ipa": "/fɔː/",
+        "pos": "介词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "For.",
+        "syllables": 1
+      },
+      "highlight": {
+        "phrase": "For.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s15",
+      "stage": "word",
+      "board": {
+        "en": "saying",
+        "zh": "说（接在感谢的原因里）",
+        "ipa": "/ˈseɪ.ɪŋ/",
+        "pos": "动词"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "接在感谢后面，表示对方说过的事。"
+      },
+      "highlight": {
+        "phrase": "saying",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s16",
+      "stage": "word",
+      "board": {
+        "en": "saying",
+        "zh": "说（接在感谢的原因里）",
+        "ipa": "/ˈseɪ.ɪŋ/",
+        "pos": "动词"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Saying.",
+        "syllables": 2
+      },
+      "highlight": {
+        "phrase": "Saying.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s17",
+      "stage": "chunk",
+      "board": {
+        "en": "Was that",
+        "zh": "刚才是……吗"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Was that"
+      },
+      "highlight": {
+        "phrase": "Was that",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s18",
+      "stage": "chunk",
+      "board": {
+        "en": "Was that",
+        "zh": "刚才是……吗"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "把你猜到的名字放在这两个词后面。"
+      },
+      "highlight": {
+        "phrase": "was that",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s19",
+      "stage": "chunk",
+      "board": {
+        "en": "Was that",
+        "zh": "刚才是……吗"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Was that",
+        "demoClipId": "s17"
+      }
+    },
+    {
+      "id": "s20",
+      "stage": "chunk",
+      "board": {
+        "en": "Thanks for",
+        "zh": "谢谢你……"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Thanks for"
+      },
+      "highlight": {
+        "phrase": "Thanks for",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s21",
+      "stage": "chunk",
+      "board": {
+        "en": "Thanks for",
+        "zh": "谢谢你……"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这一开头后面，接刚才对方帮的忙。"
+      },
+      "highlight": {
+        "phrase": "thanks for",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s22",
+      "stage": "chunk",
+      "board": {
+        "en": "Saying that again",
+        "zh": "把刚才的话又说一遍"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Saying that again"
+      },
+      "highlight": {
+        "phrase": "Saying that again",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s23",
+      "stage": "sentence",
+      "board": {
+        "en": "Was that Tom?",
+        "zh": "刚才说的是汤姆吗？"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "听着像汤姆，就直接核对。"
+      },
+      "highlight": {
+        "phrase": "was that Tom",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s24",
+      "stage": "sentence",
+      "board": {
+        "en": "Was that Tom?",
+        "zh": "刚才说的是汤姆吗？"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Was that Tom?"
+      },
+      "highlight": {
+        "phrase": "Was that Tom?",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s25",
+      "stage": "sentence",
+      "board": {
+        "en": "Was that Tom?",
+        "zh": "刚才说的是汤姆吗？"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Was that Tom?",
+        "demoClipId": "s24"
+      }
+    },
+    {
+      "id": "s26",
+      "stage": "sentence",
+      "board": {
+        "en": "Yes, my name's Tom.",
+        "zh": "对，我叫汤姆。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "如果猜对，会先听到肯定。"
+      },
+      "highlight": {
+        "phrase": "yes",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s27",
+      "stage": "sentence",
+      "board": {
+        "en": "Yes, my name's Tom.",
+        "zh": "对，我叫汤姆。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Yes, my name's Tom.",
+        "ttsText": "Yes my name's Tom."
+      },
+      "highlight": {
+        "phrase": "Yes, my name's Tom.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s28",
+      "stage": "sentence",
+      "board": {
+        "en": "Yes, my name's Tom.",
+        "zh": "对，我叫汤姆。"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Yes, my name's Tom.",
+        "demoClipId": "s27"
+      }
+    },
+    {
+      "id": "s29",
+      "stage": "sentence",
+      "board": {
+        "en": "No, my name's Tim.",
+        "zh": "不是，我叫蒂姆。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "如果猜错，接着听对方把名字说完整。"
+      },
+      "highlight": {
+        "phrase": "my name's Tim",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s30",
+      "stage": "sentence",
+      "board": {
+        "en": "No, my name's Tim.",
+        "zh": "不是，我叫蒂姆。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "No, my name's Tim.",
+        "ttsText": "No my name's Tim."
+      },
+      "highlight": {
+        "phrase": "No, my name's Tim.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s31",
+      "stage": "sentence",
+      "board": {
+        "en": "No, my name's Tim.",
+        "zh": "不是，我叫蒂姆。"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "No, my name's Tim.",
+        "demoClipId": "s30"
+      }
+    },
+    {
+      "id": "s32",
+      "stage": "sentence",
+      "board": {
+        "en": "Thanks for saying that again.",
+        "zh": "谢谢你把刚才的话又说了一遍。"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "对方又说了一遍，就为这件事道谢。"
+      },
+      "highlight": {
+        "phrase": "thanks for",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s33",
+      "stage": "sentence",
+      "board": {
+        "en": "Thanks for saying that again.",
+        "zh": "谢谢你把刚才的话又说了一遍。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Thanks for saying that again."
+      },
+      "highlight": {
+        "phrase": "Thanks for saying that again.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s34",
+      "stage": "sentence",
+      "board": {
+        "en": "Thanks for saying that again.",
+        "zh": "谢谢你把刚才的话又说了一遍。"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Thanks for saying that again.",
+        "demoClipId": "s33"
+      }
+    },
+    {
+      "id": "s35",
+      "stage": "dialogue",
+      "board": {
+        "en": "Next guest",
+        "zh": "下一位访客"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "轮到你登记。来宾的名字只听到一部分。"
+      }
+    },
+    {
+      "id": "s36",
+      "stage": "dialogue",
+      "board": {
+        "en": "You: \"…\"",
+        "zh": "用你听到的部分核对来宾姓名",
+        "context": {
+          "speaker": "Guest",
+          "en": "I'm Ben…",
+          "zh": "我叫……（像是 Ben，尾音没听全）"
+        }
+      },
+      "practice": {
+        "mode": "open",
+        "taskIntent": "用听到的部分猜 Ben，并以提问的方式向来宾核对。只把 Ben 当作自己的名字、直接断言来宾叫 Ben、听成 Bev 或泛泛请求重说，都不是这一轮的任务。",
+        "requiredMeaning": [
+          "name_confirmation_question",
+          "ben"
+        ],
+        "modelAnswers": [
+          "Was that Ben?",
+          "Did you say Ben?",
+          "Is your name Ben?",
+          "Sorry, was that Ben?"
+        ],
+        "rejectedExamples": [
+          "I'm Ben.",
+          "Was that Bev?",
+          "Could you say that again?",
+          "Your name is Ben."
+        ],
+        "replyKeys": [
+          "reply_s36"
+        ],
+        "feedbackKey": "hint_s36",
+        "promptClipId": "prompt_s36",
+        "contextClipId": "context_s36",
+        "demoClipId": "model_s36",
+        "context": {
+          "speaker": "Guest",
+          "text": "I'm Ben…",
+          "zh": "我叫……（像是 Ben，尾音没听全）",
+          "echoHint": "刚才是来宾在报名字。把你听到的猜测问出来。"
+        }
+      }
+    },
+    {
+      "id": "s37",
+      "stage": "dialogue",
+      "board": {
+        "en": "Next guest",
+        "zh": "下一位访客"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这回听她把自己的名字说清楚。"
+      }
+    },
+    {
+      "id": "s38",
+      "stage": "dialogue",
+      "board": {
+        "en": "You: \"…\"",
+        "zh": "用更正后的名字向来宾打招呼",
+        "context": {
+          "speaker": "Bev",
+          "en": "No, my name's Bev.",
+          "zh": "不是，我叫贝芙。"
+        }
+      },
+      "practice": {
+        "mode": "open",
+        "taskIntent": "用更正后的 Bev 称呼对方并问好。可以先简单道谢再问好；单说谢谢、只报出 Bev、照念对方的纠正或仍称呼 Ben 都不满足这一轮。",
+        "requiredMeaning": [
+          "greeting",
+          "bev"
+        ],
+        "modelAnswers": [
+          "Hi, Bev.",
+          "Hello, Bev.",
+          "Hi, Bev. Nice to meet you.",
+          "Thanks, Bev. Hi!"
+        ],
+        "rejectedExamples": [
+          "Hi, Ben.",
+          "Thanks, Bev.",
+          "Bev.",
+          "No, my name's Bev."
+        ],
+        "replyKeys": [
+          "reply_s38"
+        ],
+        "feedbackKey": "hint_s38",
+        "promptClipId": "prompt_s38",
+        "contextClipId": "context_s38",
+        "demoClipId": "model_s38",
+        "context": {
+          "speaker": "Bev",
+          "text": "No, my name's Bev.",
+          "zh": "不是，我叫贝芙。",
+          "echoHint": "刚才是她在更正姓名。试着用新听到的名字问好。"
+        }
+      }
+    },
+    {
+      "id": "s39",
+      "stage": "dialogue",
+      "board": {
+        "en": "Nice to meet you, Bev.",
+        "zh": "贝芙，很高兴认识你。"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Nice to meet you, Bev.",
+        "ttsText": "Nice to meet you Bev."
+      },
+      "highlight": {
+        "phrase": "Nice to meet you, Bev.",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s40",
+      "stage": "dialogue",
+      "board": {
+        "en": "Next guest",
+        "zh": "下一位访客"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "下一位刚要说名字，声音全断了。"
+      }
+    },
+    {
+      "id": "s41",
+      "stage": "dialogue",
+      "board": {
+        "en": "Next guest",
+        "zh": "下一位访客"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "这回怎么开口？先在心里想一句。"
+      }
+    },
+    {
+      "id": "s42",
+      "stage": "dialogue",
+      "board": {
+        "en": "Could you say that again?",
+        "zh": "你能再说一遍吗？"
+      },
+      "speech": {
+        "lang": "en",
+        "text": "Could you say that again?"
+      },
+      "highlight": {
+        "phrase": "Could you say that again?",
+        "occurrence": 0
+      }
+    },
+    {
+      "id": "s43",
+      "stage": "dialogue",
+      "board": {
+        "en": "Could you say that again?",
+        "zh": "你能再说一遍吗？"
+      },
+      "practice": {
+        "mode": "repeat",
+        "target": "Could you say that again?",
+        "demoClipId": "s42"
+      }
+    },
+    {
+      "id": "s44",
+      "stage": "closing",
+      "board": {
+        "en": "Was that",
+        "zh": "刚才是……吗"
+      },
+      "speech": {
+        "lang": "zh",
+        "text": "有一点线索就核对，完全没听见就请重说。"
+      },
+      "highlight": {
+        "phrase": "was that",
+        "occurrence": 0
+      }
+    }
+  ]
+}

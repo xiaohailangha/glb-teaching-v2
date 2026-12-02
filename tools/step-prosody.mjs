@@ -6,6 +6,7 @@ export const prosodyPolicy = Object.freeze({
 });
 const syllables = new Map(Object.entries({pen:1,please:1,some:1,thank:1,you:1,say:1,that:1,
   tea:1,hi:1,i:1,water:2,sorry:2,again:2,hello:2,thanks:1,ben:1,no:1,yes:1,word:1}));
+const vowelPhones = new Set(['aa','ae','ah','ao','aw','ax','axr','ay','eh','er','ey','ih','ix','iy','ow','oy','uh','uw','ux']);
 export const normalizedEnglishTokens = value => String(value ?? '').toLowerCase().replaceAll('’', "'").match(/[a-z]+(?:'[a-z]+)?/g) ?? [];
 const key = value => normalizedEnglishTokens(String(value).replace(/_\d+$/, '')).join(' ');
 
@@ -57,10 +58,12 @@ export function prosodyQa(text, alignment, {syllables: authoredSyllables, weakAr
   if (expected.length === 1) {
     if (weakArticle) assert.equal(expected[0], 'a', 'Only contextual weak article a may bypass isolated-word timing');
     else {
-      syllableCount = authoredSyllables ?? syllables.get(expected[0]);
-      assert([1,2].includes(syllableCount), 'Isolated English word requires a reviewed syllable count: ' + expected[0]);
-      const [minimum,maximum] = syllableCount === 1 ? prosodyPolicy.monoSyllable : prosodyPolicy.twoSyllable;
-      if (voicedSpan < minimum - .000001 || voicedSpan > maximum + .000001) {
+      syllableCount = authoredSyllables ?? syllables.get(expected[0]) ?? phones.filter(({phone}) =>
+        vowelPhones.has(phone.toLowerCase().replace(/[012]$/, ''))).length;
+      assert(Number.isSafeInteger(syllableCount) && syllableCount > 0, 'Isolated English word requires a reviewed syllable count: ' + expected[0]);
+      const bounds = syllableCount === 1 ? prosodyPolicy.monoSyllable : syllableCount === 2 ? prosodyPolicy.twoSyllable : null;
+      if (bounds && (voicedSpan < bounds[0] - .000001 || voicedSpan > bounds[1] + .000001)) {
+        const [minimum, maximum] = bounds;
         errors.push({code:'ISOLATED_WORD_SPAN',word:expected[0],syllables:syllableCount,voicedSpan,minimum,maximum});
       }
     }
@@ -103,12 +106,12 @@ function quietRuns(pcm, from, to, rate, minimumSeconds=.08) {
   return runs;
 }
 
-export function extractAnchoredWordPcm({pcm, alignment, target, rate=16000, paddingMs=50,
+export function extractAnchoredUtterancePcm({pcm, alignment, target, rate=16000, paddingMs=50,
   carrierEndSeconds, alignmentOffsetSeconds=0}) {
   assert(Buffer.isBuffer(pcm)&&pcm.length%2===0,'PCM16LE source is required');
   assert.equal(rate,16000,'Step pipeline source must remain 16 kHz mono PCM16LE');
   assert(paddingMs>=40&&paddingMs<=60,'Natural padding must be 40–60 ms');
-  const expected=normalizedEnglishTokens(target);assert.equal(expected.length,1,'Anchored extraction produces exactly one isolated word');
+  const expected=normalizedEnglishTokens(target);assert(expected.length,'An isolated English target is required');
   const shiftedSource=structuredClone(alignment);
   if(alignmentOffsetSeconds){
     for(const row of shiftedSource.Words)for(const item of [row,...(row.PhoneInfos??[])]){
@@ -116,10 +119,16 @@ export function extractAnchoredWordPcm({pcm, alignment, target, rate=16000, padd
       item.MemEndTime=Number(item.MemEndTime)+alignmentOffsetSeconds*1000;
     }
   }
-  const rows=alignedEnglishWords(shiftedSource),word=rows.at(-1),previous=rows.at(-2);
-  assert((previous||Number.isFinite(carrierEndSeconds))&&word.word===expected[0],'The target must be the final complete word after a spoken teaching carrier');
-  const first=Math.min(word.begin,...word.phones.map(phone=>phone.from));
-  const last=Math.max(word.end,...word.phones.map(phone=>phone.to));
+  const rows=alignedEnglishWords(shiftedSource),targetRows=rows.slice(-expected.length);
+  const firstWord=targetRows[0],lastWord=targetRows.at(-1),previous=rows.at(-expected.length-1);
+  assert(previous||Number.isFinite(carrierEndSeconds),'The target must follow a spoken teaching carrier');
+  assert(!Number.isFinite(carrierEndSeconds)||rows.length===expected.length,
+    'Target-only SOE alignment must contain exactly the isolated utterance');
+  assert.deepEqual(targetRows.map(row=>row.word),expected,'The complete target must be the final contiguous word sequence');
+  const first=Math.min(firstWord.begin,...firstWord.phones.map(phone=>phone.from));
+  const last=Math.max(lastWord.end,...lastWord.phones.map(phone=>phone.to));
+  assert(targetRows.every(row=>row.begin>=first&&row.end<=last&&row.phones.every(phone=>phone.from>=first&&phone.to<=last)),
+    'All target words and phonemes must fit within the isolated utterance');
   const previousEnd=carrierEndSeconds??Math.max(previous.end,...previous.phones.map(phone=>phone.to));
   assert(first-previousEnd>=.044,'Teaching carrier and target need a natural sentence silence valley');
   let acousticFirst=first,acousticLast=last,boundaryBasis='measured-word-phone-margin';
@@ -127,7 +136,7 @@ export function extractAnchoredWordPcm({pcm, alignment, target, rate=16000, padd
   // Stop consonants may be labelled from their silent closure. If that label
   // lies in a long *pure zero* valley, use the actual burst onset before the
   // second phone. Never extend this exception to frication or breath noise.
-  const firstPhone=word.phones[0],secondPhone=word.phones[1];
+  const firstPhone=firstWord.phones[0],secondPhone=firstWord.phones[1];
   if(secondPhone&&['p','t','k','b','d','g'].includes(firstPhone.phone.toLowerCase())){
     let end=Math.floor(first*rate);const limit=Math.min(pcm.length/2,Math.floor(Math.min(secondPhone.from,first+.22)*rate));
     while(end<limit&&pcm.readInt16LE(end*2)===0)end++;
@@ -152,11 +161,11 @@ export function extractAnchoredWordPcm({pcm, alignment, target, rate=16000, padd
     trailing=silenceBoundary(pcm,(acousticLast+.04)*rate,(acousticLast+.06)*rate,(acousticLast+paddingMs/1000)*rate,rate);
     if(acousticLast!==last)boundaryBasis='acoustic-silence-valley-with-unchanged-SOE';
   }
-  assert(leading.at/rate>previousEnd,'Carrier phoneme cannot remain in the isolated word');
+  assert(leading.at/rate>previousEnd,'Carrier phoneme cannot remain in the isolated utterance');
   const sliced=Buffer.from(pcm.subarray(leading.at*2,trailing.at*2));
-  const local=structuredClone(shiftedSource);local.Words=[structuredClone(word.row)];
+  const local=structuredClone(shiftedSource);local.Words=targetRows.map(({row})=>structuredClone(row));
   const offsetMs=leading.at/rate*1000;
-  for(const row of [local.Words[0],...local.Words[0].PhoneInfos]){
+  for(const word of local.Words)for(const row of [word,...word.PhoneInfos]){
     row.MemBeginTime=Number(row.MemBeginTime)-offsetMs;
     row.MemEndTime=Number(row.MemEndTime)-offsetMs;
   }
@@ -166,6 +175,11 @@ export function extractAnchoredWordPcm({pcm, alignment, target, rate=16000, padd
       boundaryBasis,measuredAlignmentOffsetSeconds:alignmentOffsetSeconds,acousticTargetStart:acousticFirst,acousticTargetEnd:acousticLast,
       leadingMarginMs:(acousticFirst-leading.at/rate)*1000,trailingMarginMs:(trailing.at/rate-acousticLast)*1000,
       leadingBoundaryPeak:leading.peak,trailingBoundaryPeak:trailing.peak,losslessPcmSlice:true}};
+}
+
+export function extractAnchoredWordPcm(input) {
+  assert.equal(normalizedEnglishTokens(input.target).length,1,'An isolated word is required');
+  return extractAnchoredUtterancePcm(input);
 }
 
 export function validateEnglishProof(step, proof) {
