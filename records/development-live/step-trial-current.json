@@ -1,20 +1,20 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-02T02:38:36.294Z",
-  "status": "v10-released-awaiting-real-phone-retest",
+  "verifiedAt": "2026-12-02T03:52:08.275Z",
+  "status": "v11-released-awaiting-real-phone-retest",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v10",
-    "mainSha256": "03c15394b1bbc1720a191f9025ba0c5bcd25fae3606f3eb2a216fd15e6938687",
-    "mainFile": "main.03c15394b1bbc172.dart.js",
-    "bootstrapFile": "flutter_bootstrap.b8cb04e4a7f5def0.js",
-    "indexFile": "index.da061f7b647ffb7c.html"
+    "revision": "step-trial-20261201-v11",
+    "mainSha256": "64595ab578d0dcf846a58534ac46c62248cf6281980ed1346f5ff2848b4c1ec6",
+    "mainFile": "main.64595ab578d0dcf8.dart.js",
+    "bootstrapFile": "flutter_bootstrap.aa24ef5d2b92b04d.js",
+    "indexFile": "index.590721f6857a007e.html"
   },
   "appBranch": "stage2/step-classroom-20261201",
   "serverBranch": "stage2/step-classroom-20261201",
   "source": {
-    "app": "33473a70f8ab0274988c081ae333694d92e0b16e",
+    "app": "441037ca45d35a280afc08d8ef30631b9b81cbaf",
     "server": "3d0a759cac8f057bc23fad587a41058074df5bf1"
   },
   "lessons": [
@@ -162,18 +162,38 @@
   },
   "evidence": {
     "aggregate": {
-      "path": "work/v10-20261202/verification.json",
-      "sha256": "0a4305e0874fe9cc7c099545890aeab69553eb5ed102924bf41ff5ca68f25430"
+      "path": "work/v11-20261202/verification.json",
+      "sha256": "0b9214469052a76a8a9a0033cb4ab1b61d979512858759d1e244fffee5e1eb36"
     },
     "publication": {
-      "path": "work/v10-20261202/deploy/published.json",
-      "sha256": "d232a7ce299ded4455d0880510d8024e180e2018ecbec8d0141011d44c23db14"
+      "path": "work/v11-20261202/deploy/published.json",
+      "sha256": "1fd5d71ffd40a4948be3ccef501f430dbb55eb083e2b3a39118b5ced45f34606"
     },
     "publicAssets": {
-      "path": "work/v10-20261202/deploy/public-asset-verification.json",
-      "sha256": "18d4b07ea340049c84ada2a20fa4c2f2d162b5e66c7f065bf8607a4061975c48"
+      "path": "work/v11-20261202/deploy/public-asset-verification.json",
+      "sha256": "b2f7c24df2249b834ebd039a51d5309d4aca94ef77195053647a0b7beae78179"
     },
     "browser": [
+      {
+        "path": "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v11-half-duplex/report.json",
+        "sha256": "29178f02393fc94c420f7699bf8cd31b12b29dabaae4990bcac0ece9b923cdad",
+        "passed": true,
+        "halfDuplex": {
+          "verified": true,
+          "fixtureDriven": true,
+          "realSafariPhone": false,
+          "teacherAudioUsedAsSyntheticMicrophone": true,
+          "cloudStarts": 1,
+          "cloudStartsDuringTeacher": 0,
+          "allEarlyFlagsFalse": true,
+          "finalDemoEndedAt": 46027.300000071526,
+          "firstAnswerStartedAt": 47165.800000071526,
+          "passedAfterDemo": true,
+          "residentMicrophoneStarts": 1
+        }
+      }
+    ],
+    "inheritedUiBrowser": [
       {
         "path": "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v9-final-summary2/report.json",
         "sha256": "81a671e71810a46c2b18aae53977a088e7a9e12787d50d380075627db6ec07cf",
@@ -183,8 +203,8 @@
       }
     ],
     "artifactIsolation": {
-      "path": "../server/work/v10-20261202/artifact-isolation.json",
-      "sha256": "0288dacd2024fed0f3bea8febb7ba85c480a9ca6516e8993467523cf497f81d9"
+      "path": "../server/work/v11-20261202/artifact-isolation.json",
+      "sha256": "00d8aca2ee587c0952935034dce919ccb2920183cdbe52e0e8bfc5e1a3e6bef0"
     }
   },
   "rollout": {
@@ -193,14 +213,34 @@
     "browserUsesSyntheticMicAndAsrFixtures": true,
     "bulkProductionPaused": true,
     "automationPaused": true,
-    "next": "User iPhone Safari V10 live-microphone retest with 16k_en_large.",
+    "next": "User iPhone Safari V11 speakerphone live-microphone retest; ASR remains 16k_en_large.",
     "v9RealPhoneFeedback": "Bilingual ASR unusable for short English; user requested precise English-engine rollback.",
-    "v10RealPhoneAcceptance": false
+    "v10RealPhoneAcceptance": false,
+    "v10RealPhoneFeedback": "User observed Leo demonstration audio captured and passed as learner speech; requested strict half-duplex frontend fix.",
+    "v11RealPhoneAcceptance": false
   },
-  "preciseRollback": {
-    "previousRelease": "step-trial-20261201-v9",
-    "reason": "User iPhone Safari found bilingual ASR turns short English into Han; restore English recognizer.",
-    "onlyEngineAndHanCompatibilityChanged": true,
-    "v9OtherSourceAndAllMediaUnchanged": true
+  "releaseBasis": "V10 with only trial frontend half-duplex coordination and capture admission changed.",
+  "halfDuplex": {
+    "teacherPlaybackNeverArmsAnswer": true,
+    "teacherFramesDiscarded": true,
+    "historyClearedAtBothPlaybackBoundaries": true,
+    "lateTeacherFramesExcludedBySampleFence": true,
+    "addedEchoDelayMs": 0,
+    "residentMicrophoneAndWebSocketKeptWarm": true,
+    "earlyAnswerRemoved": true
+  },
+  "unchanged": {
+    "runtimeSourceFiles": [
+      "scene-preview/lib/features/lesson/application/lesson_session.dart",
+      "scene-preview/lib/core/avatar/scene/trial_reader.dart"
+    ],
+    "allOtherRuntimeUiAndRenderingSourceUnchanged": true,
+    "allLessonScriptAndMediaUnchanged": true,
+    "mediaFilesUnchanged": 125,
+    "newRecordings": 0,
+    "backendFilesByteIdenticalToV10": true,
+    "asrEngine": "16k_en_large",
+    "soeAndGradingUnchanged": true,
+    "vadWorkerAssetsUnchanged": true
   }
 }
