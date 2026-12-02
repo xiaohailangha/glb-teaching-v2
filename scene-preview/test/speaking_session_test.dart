@@ -341,30 +341,17 @@ void main() {
   );
 
   testWidgets(
-    'English repeat hides a single bilingual Han hypothesis until server normalization',
+    'Repeat and open captions preserve the recognizer transcript without Han filtering',
     (tester) async {
       final h = ReceiptHarness(
-        (request) async => reply(request, {
-          'asrTranscript': 'I',
-          'asrStatus': 'final',
-          'judgement': {
-            'passed': true,
-            'confirmed': true,
-            'redWords': [],
-            'hint': '',
-          },
-        }),
+        (request) async => throw StateError('No scoring requested'),
       );
       try {
-        await h.session.begin('sample-borrow-a-pen', 'turn', {
-          ...repeat,
-          'target': 'I',
-        });
+        await h.begin();
         h.reader.onTranscript?.call('哎');
-        expect(h.session.transcript.value, isEmpty);
-        await h.speak(h.utterance(display: '哎'));
-        expect(h.session.transcript.value, 'I');
-        expect(h.results.single.passed, isTrue);
+        expect(h.session.transcript.value, '哎');
+        h.reader.onTranscript?.call('pen');
+        expect(h.session.transcript.value, 'pen');
         await h.begin(fixed: false);
         h.reader.onTranscript?.call('哎');
         expect(h.session.transcript.value, '哎');
