@@ -1,29 +1,27 @@
 # Snow Speaks 当前事实源
 
-更新：2026-12-02。唯一项目根 D:/AI语言训练/；scene-preview、server、admin 三仓仅保留 main。原 main 已留 archive/pre-20261202-main 归档，旧历史可追溯，旧分支已删除。当前 main 同时具备723课正式目录与 V11 定型源码。
+更新日期为 2026-12-02。三仓均使用 `main`，项目根为 `D:/AI语言训练/`，静态媒体在独立的 `media/`。
 
-| 范围 | 权威依据 | 状态 |
+三份核心规范已按 **Step Engine V11 单一主线正式定版**。全部 723 课统一采用 V11。已发布的 57 课全部重做，待制作的 666 课直接使用同一规范。正式接入、旧引擎退出和试课退役按 [发布流程规范](发布流程规范.md) 验收。
+
+## 当前线上与目标
+
+| 范围 | 事实依据 | 状态 |
 | --- | --- | --- |
-| 正式目录 | server/data/guided/published-courses.json | 723课、12分类、78单元；57已发布、666待制作 |
-| 设计源 | server/data/guided/design-source.json | 原723课语音修订源，复制后逐字节核验 |
-| 正式入口 | App records/development-live/formal-library-current.json | /scene/，formal-library-20261125-v9 |
-| 试课入口 | App records/development-live/step-trial-current.json | /scene/step-trial/，V11，用户确认 iPhone 真机验收 |
-| 人物 | mobile-character-current.json | 沿用已验证 Flutter Scene/WebGL2 质量 |
+| 正式目录与设计源 | `server/data/guided/published-courses.json`、`server/data/guided/design-source.json` | 723 课、12 分类、78 单元，57 课当前已发布，666 课待制作。 |
+| 正式入口 | [正式发布记录](../../records/development-live/formal-library-current.json) | `/scene/` 现运行 `formal-library-20261125-v9`，57 课尚未切换。正式 API 5296，管理端 5297。 |
+| V11 过渡试课 | [试课发布记录](../../records/development-live/step-trial-current.json) | `/scene/step-trial/`、独立 5298。V11 已通过用户 iPhone 验收，保留至正式切换稳定并获准退役。 |
+| 人物 | [人物发布记录](../../records/development-live/mobile-character-current.json) | Flutter Scene / WebGL2，沿用已验证的渲染质量及 89 分片模型。 |
 
-## 唯一资产库
+## 执行顺序
 
-- media/formal-57/content：正式57课完整源包；overlays/wave-timing-v8：最终时序覆盖层，读取时优先。220个课件/点读/主音频引用均已核验。
-- media/step-v11：三样板课121个发布MP3/154个片段，连同源PCM、载体句原录音、腾讯评测和切片证明。不得把证明源录音误当重复发布音频删除。
-- media/lessons：未来666课，当前保持空目录；STOP和生产暂停不因本地收口解除。
+1. 本轮仅完成规范和状态文档，提交审定。继续保持 `STOP`、`productionPaused`（试课记录客观字段为 `bulkProductionPaused`）和 `automationPaused`。生产、付费 TTS、发布与重启均等待对应授权。
+2. 审定并明确授权后，先按 V11 打样重做 `U01-01 / U02-01 / U02-02`，验收三课连学的词汇递进、录音、教学交互和正式账号落库合同。前三课完成验收之前，其余课程重做保持暂停。
+3. 前三课通过后，按同一规范重做其余 54 课。全部 57 课与正式运行合同验收通过后，按授权切换唯一正式入口 `https://www.pillrill.com/scene/`。切换探针、真机与回滚窗口均通过后退役原引擎与临时试课。后续 666 课沿相同主线生产。
 
-三节源稿仍在 App docs/stage1-20261201/*.json，schema snow-speaks.lesson-script/1；已编译包 snow-speaks.step-lesson/1。规范和依赖均已归入项目根，不再依赖历史聊天目录。操作系统及SDK工具链单独配置。旧外部源文件没有被删除，核验与迁移记录由本轮审计保存。
+## 资产与文档
 
-## 当前引擎与界面
-
-V11使用16k_en_large、腾讯SOE、混元语义；自然载体句与静音谷/过零点提取；严格半双工预热收放音互斥；单AudioContext、本课全量缓存解码。保留V10高分弱辅音判题、精确红词、supportedPartial，以及中英板书和紧凑总结滚动。详见 server/data/teaching-pilot/ENGINE.md。
-
-正式与试课保持独立发布；本次无部署/重启。人物渲染、真实库安全、UI红线见三仓AGENTS。555、505/B101、96、48、旧水果体系、旧TeachingTrial入口与大音频夹具已退役，compatibilityExceptions已清空。当前用不到的旧来源只能从归档历史追溯，不可兜底。
-
-## 检查与操作
-
-[资产白名单](ASSET_ALLOWLIST.json)、[验证方法](VALIDATION.md)、[课程包制作规范](课程包制作规范.md)、[发布流程规范](发布流程规范.md)。V11合同优先于通用文档中的历史连续轨道例子。素材只在全新候选目录装配，不能原地打包冻结资产。远端清理只读审计后必须经用户确认清单。
+- `media/lessons/<courseId>/` 是 57 节重做课与 666 节新课的统一正式资产目录。当前生产暂停，目录仍保留作新包入库位置。
+- `media/step-v11/` 冻结三节试课的 121 个发布 MP3、154 个对齐片段与源证据，供 V11 回归验收。源稿在 App `docs/stage1-20261201/`。
+- `media/formal-57/` 保护当前线上所需的素材和切换回滚材料。保留到达成发布规范的退役条件并取得处置授权。
+- 工作入口为 [课程包制作规范](课程包制作规范.md)、[教学引擎规范](../../../server/data/teaching-pilot/ENGINE.md)、[发布流程规范](发布流程规范.md)。资产保护详见 [白名单](ASSET_ALLOWLIST.json)，本地检查详见 [验证方法](VALIDATION.md)。历史证据由发布记录和 Git 归档提供。
