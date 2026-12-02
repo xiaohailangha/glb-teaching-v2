@@ -7,7 +7,8 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {resolveFocus} from './build-step-lesson-media.mjs';
 import {lintLessonScript} from './lint-lesson-script.mjs';
 import {shiftMeasuredAlignment} from './step-audio-evidence.mjs';
-import {alignedEnglishWords, normalizedEnglishTokens, validatedTtsText} from './step-prosody.mjs';
+import {alignedEnglishWords, findTeachingCarrierValley, normalizedEnglishTokens, prosodyQa, validatedTtsText, verifyAnchorPcmBounds} from './step-prosody.mjs';
+import {pilotSceneProfile, verifyPilotScene} from './step-pilot-scenes.mjs';
 import {verifyDecodedWaveform} from './verify-step-say-correction.mjs';
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -74,6 +75,11 @@ export function verifyFormalLessonSource(lesson, source, catalogEntry) {
 
   function compareClip(clip, authored) {
     const {audio, visemes, captionTimeline, focusTimeline, ...compiled} = clip ?? {};
+    if(compiled.speech?.ttsText!==authored.speech?.ttsText){
+      validatedTtsText(compiled.speech);
+      const {ttsText,...speech}=compiled.speech;
+      compiled.speech=authored.speech?.ttsText===undefined?speech:{...speech,ttsText:authored.speech.ttsText};
+    }
     // Compilation may explicitly mark an authored chunk for isolated production.
     if (authored.stage === 'chunk' && authored.speech?.lang === 'en' &&
         !Object.hasOwn(authored.speech, 'isolated') && compiled.speech?.isolated === true) {
@@ -161,7 +167,7 @@ function compareDecodedSamples(local, mp3File) {
   return {originalSamples: local.length / 2, decodedSamples: decoded.length / 2, correlation: verifyDecodedWaveform(local, decoded)};
 }
 
-export function verifyFormalRecording(output, archive, clip, evidence, checkedMp3) {
+export function verifyFormalRecording(output, archive, clip, evidence, checkedMp3, {drySceneSource = false} = {}) {
   const {proof, alignment} = evidence;
   assert.equal(proof.schema, 'snow-speaks.step-audio-proof/2');
   assert(digest.test(proof.key), 'Formal recording requires a cache key');
@@ -169,6 +175,9 @@ export function verifyFormalRecording(output, archive, clip, evidence, checkedMp
   assert.equal(proof.config.provider, 'tencent');
   assert.equal(proof.config.rate, 16000);
   assert.equal(proof.config.pcm, 's16le-mono');
+  assert.equal(proof.config.voice, 403008);
+  assert.equal(proof.config.speed, 0);
+  assert.equal(proof.config.language, clip.speech.lang);
   assert.equal(proof.displayText, clip.speech.text);
   assert.equal(proof.config.text, validatedTtsText(clip.speech));
 
@@ -187,6 +196,31 @@ export function verifyFormalRecording(output, archive, clip, evidence, checkedMp
   assert.equal(actual.decodedSamples, proof.proof.decodedSamples, 'MP3 sample count differs from proof');
   assert(Math.abs(actual.correlation - proof.proof.correlation) < 1e-6, 'Waveform comparison differs from proof');
 
+  const sceneStyle = drySceneSource ? null : pilotSceneProfile(archive.courseId, clip);
+  assert.equal(Boolean(proof.scene), Boolean(sceneStyle), 'Required pilot scene missing or attached to the wrong clip');
+  if (sceneStyle) {
+    const dry = verifyPilotScene({style: sceneStyle, proof, archive, readWave, pcm});
+    assert(/^media\/[a-f0-9]{64}\.mp3$/.test(dry.audio.url), 'Invalid private dry media path');
+    const dryBytes = archive.readFile(dry.audio.url);
+    assert.equal(dryBytes.length, dry.audio.bytes);
+    assert.equal(hash(dryBytes), dry.audio.sha256);
+    const publicFiles = json(archive.readFile('asset-manifest.json')).files;
+    assert(!publicFiles.some(file => file.path === dry.audio.url), 'A scene’s dry performance must remain private');
+    const dryCues = alignmentCues(dry.alignment, dry.audio.duration, clip.speech.lang);
+    const dryClip = {...clip, audio: dry.audio, visemes: dryCues.cues,
+      focusTimeline: resolveFocus({alignment: dry.alignment, duration: dry.audio.duration, phones: dryCues.phones},
+        clip.speech, clip.board, clip.highlight)};
+    verifyFormalRecording(output, archive, dryClip, {proof:dry, alignment:dry.alignment}, checkedMp3, {drySceneSource:true});
+    return;
+  }
+  if (drySceneSource && clip.speech.lang === 'en') {
+    const target = normalizedEnglishTokens(clip.speech.text);
+    assert(!proof.contextualContentSlice);
+    if (target.length === 1 && target[0] !== 'a') assert(proof.anchor || proof.preservedAcceptedAudio,
+      'A scene’s isolated dry speech still needs carrier provenance');
+    assert(prosodyQa(clip.speech.text, alignment, {syllables:clip.speech.syllables, weakArticle:proof.weakArticle===true}).passed,
+      'Scene dry speech did not pass its prosody gate');
+  }
   if (proof.preservedAcceptedAudio) {
     assert.equal(proof.sourceAudioSha256, clip.audio.sha256, 'Reused audio changed');
     const sourceProof = archive.readFile('source/reuse/' + proof.key + '.proof.json');
@@ -204,9 +238,17 @@ export function verifyFormalRecording(output, archive, clip, evidence, checkedMp
       .filter(row => Number(row.MatchTag) === 0 && /\p{Script=Han}/u.test(row.ReferenceWord || row.Word || ''))
       .flatMap(row => row.PhoneInfos ?? [])
       .filter(phone => Number(phone.MemEndTime) / 1000 <= anchor.firstTargetStart);
-    assert(carrierPhones.length, 'Source SOE did not measure the spoken carrier');
-    assert(Math.abs(Math.max(...carrierPhones.map(phone => Number(phone.MemEndTime))) / 1000 - anchor.previousCarrierEnd) < 1e-8,
-      'Declared carrier boundary differs from source SOE');
+    if(anchor.carrierValley){
+      const original=readWave(archive.readFile(anchor.sourceWavPath.replaceAll('\\','/'))).pcm;
+      assert.deepEqual(findTeachingCarrierValley(original,anchor.sourceAlignment,clip.speech.text),anchor.carrierValley,'Acoustic carrier valley differs from source PCM');
+      assert.equal(anchor.previousCarrierEnd,anchor.carrierValley.fromSample/16000);
+      assert.equal(anchor.acousticTargetStart,anchor.carrierValley.toSample/16000);
+      assert.equal(anchor.roughOffsetSeconds,(anchor.carrierValley.toSample-1040)/16000);
+    }else{
+      assert(carrierPhones.length, 'Source SOE did not measure the spoken carrier');
+      assert(Math.abs(Math.max(...carrierPhones.map(phone => Number(phone.MemEndTime))) / 1000 - anchor.previousCarrierEnd) < 1e-8,
+        'Declared carrier boundary differs from source SOE');
+    }
     const sourceEnglish = alignedEnglishWords(anchor.sourceEnglishRoughAlignment);
     assert.deepEqual(sourceEnglish.map(row => row.word), target, 'Source SOE does not contain exactly the complete isolated target');
     const offset = anchor.roughOffsetSeconds;
@@ -218,6 +260,14 @@ export function verifyFormalRecording(output, archive, clip, evidence, checkedMp
       Math.abs(Math.max(last.end, ...last.phones.map(phone => phone.to)) + offset - anchor.lastTargetEnd) < 1e-8,
     'Declared target boundaries differ from source SOE');
     assert.deepEqual(archive.readFile(anchor.localPcmPath.replaceAll('\\', '/')), localWav, 'Anchor identifies a different local PCM file');
+    if (drySceneSource) {
+      const carrierWave = archive.readFile(anchor.sourceWavPath.replaceAll('\\', '/'));
+      assert.equal(hash(carrierWave), anchor.sourceWavSha256, 'Scene dry carrier changed');
+      const sourcePcm = readWave(carrierWave).pcm;
+      assert.deepEqual(pcm, sourcePcm.subarray(anchor.fromSample * 2,anchor.toSample * 2),
+        'Scene dry PCM is not the original carrier slice');
+      verifyAnchorPcmBounds(sourcePcm, anchor);
+    }
     if (!proof.preservedAcceptedAudio) {
       assert.deepEqual(json(archive.readFile('cache/' + proof.key + '.carrier.alignment.json')), anchor.sourceAlignment);
       assert.deepEqual(json(archive.readFile('cache/' + proof.key + '.rough.alignment.json')), anchor.sourceEnglishRoughAlignment);

@@ -80,10 +80,11 @@ export function prosodyQa(text, alignment, {syllables: authoredSyllables, weakAr
     firstPhoneStart,lastPhoneEnd,voicedSpan,gaps,weakArticle,errors};
 }
 
-function silenceBoundary(pcm, minimum, maximum, preferred, rate) {
+function silenceBoundary(pcm, minimum, maximum, preferred, rate, accepts=()=>true) {
   const count=pcm.length/2, radius=Math.ceil(rate*.004), candidates=[];
   minimum=Math.max(radius,Math.ceil(minimum));maximum=Math.min(count-radius-1,Math.floor(maximum));
   for(let at=minimum;at<=maximum;at++) {
+    if(!accepts(at))continue;
     const previous=pcm.readInt16LE((at-1)*2),current=pcm.readInt16LE(at*2);
     if(current!==0 && !(previous<=0&&current>=0) && !(previous>=0&&current<=0))continue;
     let peak=0;
@@ -93,6 +94,13 @@ function silenceBoundary(pcm, minimum, maximum, preferred, rate) {
   assert(candidates.length,'No natural pure-silence zero-crossing with the required 40–60 ms margin');
   candidates.sort((a,b)=>a.distance-b.distance || a.peak-b.peak);
   return candidates[0];
+}
+
+// MPEG-2 Layer III uses 576-sample frames. The decoder can expose a minimum
+// 47-sample tail when the final partial frame is shorter.
+export function hasExactMp3Length(samples) {
+  const tail=samples%576;
+  return tail===0||tail>=47;
 }
 
 function quietRuns(pcm, from, to, rate, minimumSeconds=.08) {
@@ -106,8 +114,26 @@ function quietRuns(pcm, from, to, rate, minimumSeconds=.08) {
   return runs;
 }
 
+export function findTeachingCarrierValley(pcm, alignment, target, rate=16000) {
+  const rows=alignment.Words??[];
+  const spokenChinese=rows.filter(row=>Number(row.MatchTag)===0&&/\p{Script=Han}/u.test(row.ReferenceWord||row.Word||''));
+  const english=rows.find(row=>normalizedEnglishTokens(row.ReferenceWord||row.Word)[0]===normalizedEnglishTokens(target)[0]);
+  const last=spokenChinese.at(-1);
+  assert(last?.PhoneInfos?.length,'Teaching carrier requires real Chinese phoneme alignment');
+  const carrierPhoneEnd=Math.max(...last.PhoneInfos.map(phone=>Number(phone.MemEndTime)/1000));
+  const approximateStart=Number(english?.MemBeginTime)/1000;
+  const from=Math.max(.1,Number(last.MemBeginTime)/1000-.15);
+  const to=Math.min(pcm.length/2/rate,Math.max(carrierPhoneEnd,Number.isFinite(approximateStart)?approximateStart:0)+.35);
+  const valleys=quietRuns(pcm,from,to,rate,.15).filter(valley=>
+    valley.from>Math.floor(from*rate)&&valley.to<Math.ceil(to*rate)&&
+    (!Number.isFinite(approximateStart)||Math.abs(valley.to/rate-approximateStart)<=.55));
+  valleys.sort((a,b)=>(b.to-b.from)-(a.to-a.from));
+  assert(valleys.length,'No measured-carrier-to-target natural silence valley');
+  return {fromSample:valleys[0].from,toSample:valleys[0].to,carrierPhoneEnd};
+}
+
 export function extractAnchoredUtterancePcm({pcm, alignment, target, rate=16000, paddingMs=50,
-  carrierEndSeconds, alignmentOffsetSeconds=0}) {
+  carrierEndSeconds, alignmentOffsetSeconds=0, carrierValley}) {
   assert(Buffer.isBuffer(pcm)&&pcm.length%2===0,'PCM16LE source is required');
   assert.equal(rate,16000,'Step pipeline source must remain 16 kHz mono PCM16LE');
   assert(paddingMs>=40&&paddingMs<=60,'Natural padding must be 40–60 ms');
@@ -142,7 +168,11 @@ export function extractAnchoredUtterancePcm({pcm, alignment, target, rate=16000,
     while(end<limit&&pcm.readInt16LE(end*2)===0)end++;
     if(end<limit&&end/rate>first+.04){acousticFirst=end/rate;boundaryBasis='silent-stop-closure-with-unchanged-SOE';}
   }
-  try{leading=silenceBoundary(pcm,(acousticFirst-.06)*rate,(acousticFirst-.04)*rate,(acousticFirst-paddingMs/1000)*rate,rate);}
+  if(carrierValley){
+    acousticFirst=carrierValley.toSample/rate;
+    leading=silenceBoundary(pcm,(acousticFirst-.06)*rate,(acousticFirst-.04)*rate,(acousticFirst-paddingMs/1000)*rate,rate);
+    boundaryBasis='measured-carrier-acoustic-silence-valley';
+  }else try{leading=silenceBoundary(pcm,(acousticFirst-.06)*rate,(acousticFirst-.04)*rate,(acousticFirst-paddingMs/1000)*rate,rate);}
   catch{
     // SOE may place a quiet /s/ onset late. Preserve the real frication rather
     // than moving/fabricating phone timestamps to make the crop appear valid.
@@ -158,8 +188,9 @@ export function extractAnchoredUtterancePcm({pcm, alignment, target, rate=16000,
     const valley=quietRuns(pcm,last,Math.min(pcm.length/2/rate,last+.5),rate,.044)[0];
     assert(valley,'No natural silence valley after the complete target tail');
     acousticLast=valley.from/rate;
-    trailing=silenceBoundary(pcm,(acousticLast+.04)*rate,(acousticLast+.06)*rate,(acousticLast+paddingMs/1000)*rate,rate);
-    if(acousticLast!==last)boundaryBasis='acoustic-silence-valley-with-unchanged-SOE';
+    trailing=silenceBoundary(pcm,(acousticLast+.04)*rate,(acousticLast+.06)*rate,(acousticLast+paddingMs/1000)*rate,rate,
+      at=>!carrierValley||hasExactMp3Length(at-leading.at));
+    if(acousticLast!==last&&!carrierValley)boundaryBasis='acoustic-silence-valley-with-unchanged-SOE';
   }
   assert(leading.at/rate>previousEnd,'Carrier phoneme cannot remain in the isolated utterance');
   const sliced=Buffer.from(pcm.subarray(leading.at*2,trailing.at*2));

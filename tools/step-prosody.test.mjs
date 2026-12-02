@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validatedTtsText,prosodyQa,extractAnchoredWordPcm,extractAnchoredUtterancePcm,verifyAnchorPcmBounds} from './step-prosody.mjs';
+import {validatedTtsText,prosodyQa,extractAnchoredWordPcm,extractAnchoredUtterancePcm,findTeachingCarrierValley,hasExactMp3Length,verifyAnchorPcmBounds} from './step-prosody.mjs';
 const row=(word,from,to)=>({Word:word,MatchTag:0,MemBeginTime:from*1000,MemEndTime:to*1000,PhoneInfos:[{Phone:'p',MemBeginTime:from*1000,MemEndTime:to*1000}]});
 test('approved TTS text removes only short-utterance commas and preserves exact tokens/punctuation',()=>{
   assert.equal(validatedTtsText({lang:'en',text:'A pen, please.',ttsText:'A pen please.'}),'A pen please.');
@@ -29,6 +29,25 @@ test('additional isolated words derive syllables from real vowel phones when no 
   assert(result.passed);
 });
 function sound(pcm,from,to){for(let i=Math.round(from*16000);i<Math.round(to*16000);i++)pcm.writeInt16LE(Math.round(1800*Math.sin(i/5)),i*2);}
+test('a late bilingual SOE carrier label cannot cut off an isolated word onset',()=>{
+  const pcm=Buffer.alloc(2*16000*2);
+  sound(pcm,.3,.9);
+  sound(pcm,1.22,1.69);
+  const biling={Words:[row('听',.5,1.32),row('yes',1.39,1.75)]};
+  const valley=findTeachingCarrierValley(pcm,biling,'Yes.');
+  assert(valley.fromSample>=.899*16000&&valley.fromSample<=.901*16000);
+  assert(valley.toSample>=1.219*16000&&valley.toSample<=1.221*16000);
+  assert.equal(valley.carrierPhoneEnd,1.32);
+  const offset=(valley.toSample-1040)/16000;
+  const result=extractAnchoredUtterancePcm({pcm,alignment:{Words:[row('yes',.07,.53)]},
+    target:'Yes.',carrierEndSeconds:valley.fromSample/16000,alignmentOffsetSeconds:offset,carrierValley:valley});
+  assert(result.fromSample<Math.round(1.22*16000));
+  assert(result.toSample>Math.round(1.69*16000));
+  assert(hasExactMp3Length((result.toSample-result.fromSample)));
+  assert.deepEqual(result.pcm,pcm.subarray(result.fromSample*2,result.toSample*2));
+  assert(!hasExactMp3Length(36874));
+  assert(hasExactMp3Length(36911));
+});
 test('anchored extraction preserves unchanged PCM and complete target with 50ms silent margins',()=>{
   const pcm=Buffer.alloc(2*16000*2);sound(pcm,.1,.4);sound(pcm,1,1.4);
   const result=extractAnchoredWordPcm({pcm,alignment:{Words:[row('word',.1,.4),row('some',1,1.4)]},target:'Some.'});

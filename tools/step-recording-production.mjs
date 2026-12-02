@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {lintLessonScript} from './lint-lesson-script.mjs';
 import {stepLessonContract} from './step-lesson-contract.mjs';
-import {validatedTtsText,normalizedEnglishTokens,prosodyQa,extractAnchoredUtterancePcm} from './step-prosody.mjs';
+import {validatedTtsText,normalizedEnglishTokens,prosodyQa,extractAnchoredUtterancePcm,findTeachingCarrierValley} from './step-prosody.mjs';
 import {readStepAudioEvidence} from './step-audio-evidence.mjs';
+import {buildPilotScene, pilotRoomSourceId, pilotSceneProfile} from './step-pilot-scenes.mjs';
 
 const app=fileURLToPath(new URL('../',import.meta.url));
 const {synthesize,assess,alignmentCues,readWave,pcmWave,versions}=await import(pathToFileURL(path.resolve(app,'../server/services/tencent-speech.mjs')));
@@ -22,7 +23,7 @@ const formalId=/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/;
 const trialId=/^sample-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const audioUrl=/^media\/[a-f0-9]{64}\.mp3$/;
 
-export function recordingPlan(speech,{anchorPrefix}={}){
+export function recordingPlan(speech,{anchorPrefix,neutralExclamationBoundary=false}={}){
   const ttsText=validatedTtsText(speech),words=normalizedEnglishTokens(ttsText);
   const isolatedWord=speech.lang==='en'&&words.length===1;
   const isolatedPhrase=speech.lang==='en'&&words.length>1&&speech.isolated===true;
@@ -31,7 +32,8 @@ export function recordingPlan(speech,{anchorPrefix}={}){
   if(anchored){
     const prefix=anchorPrefix??(isolatedPhrase?'先听这个短语：':'先听这个词：');
     assert(/\p{Script=Han}/u.test(prefix)&&!/[A-Za-z]/.test(prefix),'Recording carrier must be a Chinese teaching prompt');
-    const target=isolatedPhrase?ttsText:ttsText.trim().replace(/\.$/,'');
+    if(neutralExclamationBoundary)assert(isolatedWord&&ttsText.endsWith('!'),'Neutral boundary is only for an isolated exclamation');
+    const target=isolatedPhrase?ttsText:ttsText.trim().replace(neutralExclamationBoundary?/[.!]$/:/\.$/,'');
     synthesisText=prefix+target+(/[.!?]$/.test(target)?'':'。');
   }
   const config={...options,language:speech.lang,text:ttsText};
@@ -88,9 +90,9 @@ function evidencePath(directory,relative){
   return file;
 }
 
-export async function produceStepRecording(speech,{output,approved=[],produce=false,anchorPrefix,
+export async function produceStepRecording(speech,{output,approved=[],produce=false,anchorPrefix,neutralExclamationBoundary,
   transcode,trimDigitalSilence,requireLocalPcm=false,synthesizeRecording=synthesize,assessRecording=assess}={}){
-  const plan=recordingPlan(speech,{anchorPrefix}),stem=path.join(output,'cache',plan.key);
+  const plan=recordingPlan(speech,{anchorPrefix,neutralExclamationBoundary}),stem=path.join(output,'cache',plan.key);
   const proofFile=stem+'.proof.json';
   if(fs.existsSync(proofFile)){
     const item=read(proofFile),bytes=fs.readFileSync(path.join(output,item.audio.url));
@@ -147,27 +149,14 @@ export async function produceStepRecording(speech,{output,approved=[],produce=fa
     let prefix;
     if(fs.existsSync(prefixFile))prefix=read(prefixFile);
     else{prefix=await assessRecording(fullWave,{text:plan.synthesisText,language:'zh',strictness:2});save(prefixFile,prefix);}
-    const prefixRows=[];
-    for(const row of prefix.Words??[]){
-      const text=row.ReferenceWord||row.Word||'';
-      if(/[A-Za-z]/.test(text))break;
-      if(Number(row.MatchTag)===0&&/\p{Script=Han}/u.test(text))prefixRows.push(row);
-    }
-    const prefixPhones=prefixRows.flatMap(row=>row.PhoneInfos??[]);
-    assert(prefixPhones.length,'Teaching carrier requires real Chinese phoneme alignment');
-    const carrierEnd=Math.max(...prefixPhones.map(phone=>Number(phone.MemEndTime)/1000));
-    let quietStart=null,roughFrom=null;
-    for(let at=Math.ceil(carrierEnd*16000);at<Math.min(source.pcm.length/2,(carrierEnd+1.2)*16000);at++){
-      if(Math.abs(source.pcm.readInt16LE(at*2))<=16){quietStart??=at;if(at-quietStart>=1280){roughFrom=quietStart+640;break;}}
-      else quietStart=null;
-    }
-    assert(roughFrom!==null,'No pure-silence valley after measured teaching carrier');
+    const carrierValley=findTeachingCarrierValley(source.pcm,prefix,speech.text);
+    const roughFrom=carrierValley.toSample-1040;
     const rough=pcmWave(source.pcm.subarray(roughFrom*2));
     const roughFile=stem+'.rough.alignment.json';let roughAlignment;
     if(fs.existsSync(roughFile))roughAlignment=read(roughFile);
     else{roughAlignment=await assessRecording(rough,{text:plan.ttsText,language:'en',strictness:2});save(roughFile,roughAlignment);}
     const extraction=extractAnchoredUtterancePcm({pcm:source.pcm,alignment:roughAlignment,target:speech.text,
-      carrierEndSeconds:carrierEnd,alignmentOffsetSeconds:roughFrom/16000});
+      carrierEndSeconds:carrierValley.fromSample/16000,alignmentOffsetSeconds:roughFrom/16000,carrierValley});
     if(!fs.existsSync(clipped))fs.writeFileSync(clipped,pcmWave(extraction.pcm),{flag:'wx'});
     else assert.equal(hash(readWave(fs.readFileSync(clipped)).pcm),hash(extraction.pcm));
     duration=extraction.pcm.length/32000;
@@ -175,12 +164,13 @@ export async function produceStepRecording(speech,{output,approved=[],produce=fa
     if(fs.existsSync(localFile))alignment=read(localFile);
     else{alignment=await assessRecording(fs.readFileSync(clipped),{text:plan.ttsText,language:'en',strictness:2});save(localFile,alignment);}
     anchor={text:plan.synthesisText,sourceWavSha256:synthesis.wavSha256,sourceWavPath:path.relative(output,sourceFile).split(path.sep).join('/'),localPcmPath:path.relative(output,clipped).split(path.sep).join('/'),sourceAlignment:prefix,
-      sourceEnglishRoughAlignment:roughAlignment,roughOffsetSeconds:roughFrom/16000,...extraction.proof};
+      sourceEnglishRoughAlignment:roughAlignment,roughOffsetSeconds:roughFrom/16000,carrierValley,...extraction.proof};
   }else{
     const sourceAlignmentFile=stem+'.source.alignment.json';let sourceAlignment;
     if(fs.existsSync(sourceAlignmentFile))sourceAlignment=read(sourceAlignmentFile);
     else{sourceAlignment=await assessRecording(fullWave,{text:plan.ttsText,language:speech.lang,strictness:2});save(sourceAlignmentFile,sourceAlignment);}
-    const measured=alignmentCues(sourceAlignment,source.duration,speech.lang);assert(measured.usable);
+    const measured=alignmentCues(sourceAlignment,source.duration,speech.lang);
+    assert(measured.usable,'Source phoneme alignment is incomplete');
     assert(!fs.existsSync(clipped),'Incomplete clip cache must be inspected before retry');
     const trimmed=trimDigitalSilence(sourceFile,clipped,sourceAlignment,measured);
     alignment=trimmed.report;duration=trimmed.duration;
@@ -276,8 +266,9 @@ function writeArchiveManifest(output,courseId){
 async function compileCandidate(lessons,{output,approved,baseline,reuseFrom,produce,anchorPrefix,resolveFocus,transcode,
   trimDigitalSilence,record=produceStepRecording}){
   const entries=[],results=new Map(),compiledLessons=[];
+  const roomRecordings=new Map();
   for(const folder of ['cache','media','lessons'])fs.mkdirSync(path.join(output,folder),{recursive:true});
-  async function compileStep(step){
+  async function compileStep(step,lessonId){
     const result=structuredClone(step);
     if(!result.speech)return result;
     if(baseline&&result.stage==='chunk'&&result.speech.lang==='en')result.speech.isolated=true;
@@ -287,15 +278,24 @@ async function compileCandidate(lessons,{output,approved,baseline,reuseFrom,prod
       recording=await record(result.speech,{output,approved,produce,anchorPrefix,transcode,trimDigitalSilence,requireLocalPcm:Boolean(baseline)});
       results.set(plan.key,recording);
     }
+    if(baseline&&recording.ttsText!==undefined&&recording.ttsText!==validatedTtsText(result.speech)){
+      const selected={...result.speech,ttsText:recording.ttsText};
+      validatedTtsText(selected);
+      result.speech=selected;
+    }
+    if(lessonId&&step.id===pilotRoomSourceId(lessonId))roomRecordings.set(lessonId,recording);
+    const scene=pilotSceneProfile(lessonId,result);
+    if(scene)recording=buildPilotScene({output,style:scene,dry:recording,room:roomRecordings.get(lessonId),
+      readWave,pcmWave,alignmentCues,transcode});
     result.audio=recording.audio;
     result.visemes=recording.visemes;
     result.captionTimeline=[[0,result.speech.text]];
     result.focusTimeline=resolveFocus(recording,result.speech,result.board,result.highlight);
     return result;
   }
-  async function compileClips(clips){
+  async function compileClips(clips,lessonId){
     const entries=[];
-    for(const [key,step]of Object.entries(clips??{}))entries.push([key,await compileStep(step)]);
+    for(const [key,step]of Object.entries(clips??{}))entries.push([key,await compileStep(step,lessonId)]);
     return Object.fromEntries(entries);
   }
   function cachedMedia(value,used,source){
@@ -312,10 +312,11 @@ async function compileCandidate(lessons,{output,approved,baseline,reuseFrom,prod
   }
   for(const {data,bytes,entry,lint} of lessons){
     const steps=[];
-    for(const step of data.steps)steps.push(await compileStep(step));
-    const replyClips=await compileClips(data.replyClips);
+    for(const step of data.steps)steps.push(await compileStep(step,entry?.id));
+    const replyClips=await compileClips(data.replyClips,entry?.id);
     const replays=Object.assign(Object.create(null),await compileClips(data.replays)),vocabulary=[];
-    for(const step of [...steps,...Object.values(replyClips),...Object.values(replays)])if(step.speech?.lang==='en'){
+    for(const step of [...steps,...Object.values(replyClips),...Object.values(replays)])
+      if(step.speech?.lang==='en'&&!pilotSceneProfile(entry?.id,step)){
       const replayKey=step.speech.text.trim().toLowerCase();
       replays[replayKey]??=structuredClone(step);
       const words=normalizedEnglishTokens(step.speech.text);

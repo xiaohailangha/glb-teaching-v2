@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {packageSceneWeb} from './package-scene-web.mjs';
 import {trialVadAssets} from './trial-vad-assets.mjs';
 import {stepLessonContract} from './step-lesson-contract.mjs';
+import {checkTrialReleaseScope,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 if(!process.argv[2]||!process.argv[3]||!process.argv[4])throw Error('Provide revision, a fresh mutable build directory and an explicit verified media directory. Never package in a frozen published baseline.');
@@ -17,6 +18,20 @@ if(!/^step-trial-20261201-v[1-9]\d*$/.test(revision))throw Error('Unexpected tri
 const neuralUpgrade=Number(revision.split('-v').at(-1))>=4;
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 if(!fs.readFileSync(path.join(build,'index.html'),'utf8').includes('<base href="/scene/step-trial/">'))throw Error('Unexpected build');
+const resolvedBuild=fs.realpathSync(build),resolvedWork=fs.realpathSync(path.join(root,'work'));
+if(!fs.lstatSync(build).isDirectory()||!resolvedBuild.startsWith(resolvedWork+path.sep))throw Error('Trial build must be a real directory under App work');
+if(fs.existsSync(path.join(build,'assets/step-trial')))throw Error('Expected a fresh trial Web build');
+const {manifest:mediaManifest,index}=readTrialMedia(media);
+checkTrialReleaseScope(revision,index);
+const trialFiles=mediaManifest.files;
+const stagedAssets=trialFiles.map(file=>{
+ const bytes=readTrialAsset(media,file);
+ if(file.path.startsWith('lessons/')){
+  const contract=stepLessonContract(JSON.parse(bytes));
+  if(!contract.passed)throw Error('Complete demonstration or lesson contract missing: '+JSON.stringify(contract.errors));
+ }
+ return {file,bytes};
+});
 
 // Generated asset manifests contain strings, lists and maps for this app.
 // Prune retired lesson/image entries in this isolated output, never in source.
@@ -52,17 +67,12 @@ fs.writeFileSync(manifestPath+'.json',JSON.stringify(encoded.toString('base64'))
 for(const name of ['assets/assets/guided','assets/assets/avatar/images','voice-review.html']){
  const target=path.resolve(build,name);
  if(!target.startsWith(build+path.sep))throw Error('Unsafe generated path');
- fs.rmSync(target,{recursive:true,force:true});
-}
-const trialFiles=JSON.parse(fs.readFileSync(path.join(media,'asset-manifest.json'))).files;
-for(const file of trialFiles){
- if(!/^(index\.json|lessons\/[a-z-]+\.json|media\/[a-f0-9]{64}\.mp3)$/.test(file.path))throw Error('Unexpected trial asset');
- const bytes=fs.readFileSync(path.join(media,file.path));
- if(bytes.length!==file.bytes||sha(bytes)!==file.sha256)throw Error('Media integrity failure');
- if(file.path.startsWith('lessons/')){
-  const contract=stepLessonContract(JSON.parse(bytes));
-  if(!contract.passed)throw Error('Complete demonstration or lesson contract missing: '+JSON.stringify(contract.errors));
+ if(fs.existsSync(target)){
+  if(fs.lstatSync(target).isSymbolicLink()||!fs.realpathSync(target).startsWith(fs.realpathSync(build)+path.sep))throw Error('Unsafe generated target');
+  fs.rmSync(target,{recursive:true});
  }
+}
+for(const {file,bytes} of stagedAssets){
  const target=path.join(build,'assets/step-trial',file.path);
  fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);
 }

@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {command,remote,upload} from './remote.mjs';
 import {rewriteTrialSnippet} from './step-natural-nginx.mjs';
+import {checkTrialReleaseScope,formalPilotRevision,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 process.chdir(root);
@@ -20,8 +21,9 @@ const release=await readJSON(path.join(options.build,'scene-release.json'));
 if(!/^step-trial-20261201-v(?:[7-9]|[1-9]\d+)$/.test(release.revision))throw Error('V7-or-newer trial release required');
 if(!(await fs.readFile(path.join(options.build,'index.html'),'utf8')).includes('<base href="/scene/step-trial/">'))throw Error('Independent trial base is missing');
 for(const name of ['main.dart.js',release.mainFile])if(sha(await fs.readFile(path.join(options.build,name)))!==release.mainSha256)throw Error('Frontend hash mismatch');
-const backend=await readJSON(options.backend),mediaBytes=await fs.readFile(path.join(options.media,'asset-manifest.json'));
-const media=JSON.parse(mediaBytes),verification=await readJSON(options.verification);
+const backend=await readJSON(options.backend),verification=await readJSON(options.verification);
+const {manifest:media,manifestBytes:mediaBytes,index}=readTrialMedia(options.media);
+checkTrialReleaseScope(release.revision,index);
 if(backend.schema!=='snow-speaks.step-trial-backend/2'||backend.protocol!==2||backend.listen!=='127.0.0.1:5298'||backend.secretsBundled||backend.formalServerBundled||JSON.stringify(backend.frontend)!==JSON.stringify(release))throw Error('Independent backend contract mismatch');
 if(sha(await fs.readFile(backend.archive))!==backend.archiveSha256)throw Error('Backend archive mismatch');
 for(const entry of backend.files){
@@ -30,11 +32,12 @@ for(const entry of backend.files){
 }
 if(!backend.files.some(row=>row.path==='services/trial-readonly-auth.mjs'))throw Error('Readonly auth is required');
 if(!verification.passed||verification.releaseMainSha256!==release.mainSha256||verification.mediaManifestSha256!==sha(mediaBytes)||verification.backendContentSha256!==backend.contentSha256)throw Error('Verification must approve these exact frontend, media and backend hashes');
+const expectedRegistry=media.files.filter(entry=>entry.path.startsWith('lessons/')).map(entry=>path.basename(entry.path)).sort();
+const actualRegistry=(await fs.readdir(path.join(backend.directory,'registry'))).sort();
+if(JSON.stringify(actualRegistry)!==JSON.stringify(expectedRegistry))throw Error('Installed registry differs from authorized trial catalog');
 for(const entry of media.files){
-  if(!/^(index\.json|lessons\/[a-z-]+\.json|media\/[a-f0-9]{64}\.mp3)$/.test(entry.path))throw Error('Unsafe media path');
   for(const directory of [options.media,path.join(options.build,'assets/step-trial')]){
-    const bytes=await fs.readFile(path.join(directory,entry.path));
-    if(bytes.length!==entry.bytes||sha(bytes)!==entry.sha256)throw Error('Media differs: '+entry.path);
+    readTrialAsset(directory,entry);
   }
   if(entry.path.startsWith('lessons/')){
     if(sha(await fs.readFile(path.join(backend.directory,'registry',path.basename(entry.path))))!==entry.sha256)throw Error('Lesson registry version differs from frontend');
@@ -66,6 +69,7 @@ await walk(options.build);
 const webArchive=path.join(folder,'web.tar.gz');
 await command('tar',['-czf',webArchive,'-C',options.build,'.']);
 const manifest={schema:'snow-speaks.step-natural-publication/1',release,backend,media:media.files,neural,
+  nicknameCacheOnly:release.revision===formalPilotRevision,
   trialUpgrade:baseline.trialUpgrade??null,
   verification,webFiles:inventory,webArchiveSha256:sha(await fs.readFile(webArchive)),
   baseline:{...protection,formalTree:baseline.formalTree,trialRelease:baseline.trialRelease,

@@ -65,6 +65,7 @@ export function verifyStepLessonMedia(output = trialOutput, {expectedCourseId, c
   const checkedMp3 = new Map();
   let focusEvents = 0, mouthEvents = 0, captionEvents = 0, clipsChecked = 0;
   const prosodyChecks=[];
+  const verifiedScenes=[];
   const monotonic = (values, duration) => {
     let previous = -1;
     for (const time of values) {
@@ -126,10 +127,12 @@ export function verifyStepLessonMedia(output = trialOutput, {expectedCourseId, c
       assert(Math.abs(proof.proof.originalSamples-proof.proof.decodedSamples)<=32);
       assert.equal(proof.audio.duration,step.audio.duration);
       if (archive) verifyFormalRecording(output, archive, step, evidence, checkedMp3);
+      if (proof.scene) verifiedScenes.push({stepId:step.id,style:proof.scene.style,
+        audioSha256:step.audio.sha256,correlation:proof.proof.correlation,...proof.scene.rendering});
       if(step.speech.lang==='en'){
         assert(!proof.contextualContentSlice,'Context-cut content words are forbidden: '+step.speech.text);
         const speechWords = normalizedEnglishTokens(step.speech.text);
-        if(proof.schema==='snow-speaks.step-audio-proof/2'&&speechWords.length===1&&speechWords[0]!=='a')assert(proof.anchor||proof.preservedAcceptedAudio,'New isolated content word needs teaching-context provenance');
+        if(proof.schema==='snow-speaks.step-audio-proof/2'&&speechWords.length===1&&speechWords[0]!=='a')assert(proof.anchor||proof.preservedAcceptedAudio||proof.scene,'New isolated content word needs teaching-context provenance');
         const qa=prosodyQa(step.speech.text,evidence.alignment,{syllables:step.speech.syllables,weakArticle:proof.weakArticle===true});
         assert(qa.passed,'Prosody QA Gate rejected '+lesson.id+' '+(step.id??'replay')+' '+step.speech.text+': '+JSON.stringify(qa.errors));
         if(proof.anchor){
@@ -187,6 +190,7 @@ export function verifyStepLessonMedia(output = trialOutput, {expectedCourseId, c
     captionEvents,mouthEvents,focusEvents,allHashesMatch:true,allSourceHashesCurrent:true,
     allTimesWithinLocalClip:true,allAudioDecodedAndCompared:true};
   report.prosody={passed:true,checks:prosodyChecks.length,policy:'SOE-phone-spans-and-word-gaps/1',measurements:prosodyChecks};
+  if(verifiedScenes.length)report.scenes=verifiedScenes;
   if (archive) {
     report.archive = {courseId: archive.courseId, allHashesMatch: true, freshlyDecodedRecordings: checkedMp3.size};
     if (archive.files.has('verification-report.json')) {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {productionMain} from './step-recording-production.mjs';
+import {hasExactMp3Length} from './step-prosody.mjs';
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
 const serverRoot = path.resolve(appRoot, '../server');
@@ -84,7 +85,14 @@ export function trimDigitalSilence(wavFile, clippedFile, report, measured) {
   const firstPhone = Math.min(...measured.phones.map(phone => phone.start));
   const lastPhone = Math.max(...measured.phones.map(phone => phone.end));
   const from = Math.max(0, Math.floor(Math.min(first / 16000, firstPhone) * 16000) - 400);
-  const to = Math.min(pcm.length / 2, Math.ceil(Math.max((last + 1) / 16000 + .08, lastPhone + .025) * 16000));
+  let to = Math.min(pcm.length / 2, Math.ceil(Math.max((last + 1) / 16000 + .08, lastPhone + .025) * 16000));
+  if(!hasExactMp3Length(to-from)){
+    const tail=(to-from)%576;
+    const later=to+47-tail;
+    const earlier=to-tail;
+    if(later<=pcm.length/2)to=later;
+    else if(earlier>last&&earlier>=Math.ceil(lastPhone*16000))to=earlier;
+  }
   const clip = pcm.subarray(from * 2, to * 2);
   const header = Buffer.alloc(44);
   header.write('RIFF'); header.writeUInt32LE(clip.length + 36, 4); header.write('WAVEfmt ', 8);

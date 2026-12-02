@@ -1,6 +1,7 @@
 // Read-only integrity check. Never starts services, produces media or calls cloud APIs.
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
+import {formalPilotIds,formalPilotRevision} from './step-trial-public-assets.mjs';
 const app=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),base=path.resolve(app,'..');
 const read=p=>JSON.parse(fs.readFileSync(p));const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const docs=path.join(app,'docs/current'),allow=read(path.join(docs,'ASSET_ALLOWLIST.json'));
@@ -10,7 +11,14 @@ for(const row of formal.found){assert.equal(fs.statSync(row.path).size,row.bytes
 for(const link of allow.links){const p=path.join(base,link.repo,link.path);assert(fs.lstatSync(p).isSymbolicLink(),'Missing Junction '+p);assert.equal(fs.realpathSync(p).replaceAll('\\','/'),link.resolved.replaceAll('\\','/'));}
 for(const group of allow.hardlinks){let identity;for(const row of group){const p=path.join(base,row.repo,row.path),s=fs.statSync(p,{bigint:true}),id=s.dev+':'+s.ino;identity??=id;assert.equal(id,identity,'Hardlink identity changed');assert(s.nlink>=2n);}}
 const current=read(path.join(app,'records/development-live/step-trial-current.json'));
-assert.equal(current.release.revision??current.release,'step-trial-20261201-v11');
+const trialRevision=current.release.revision??current.release;
+assert(['step-trial-20261201-v11',formalPilotRevision].includes(trialRevision),'Unrecognized isolated trial');
+if(trialRevision===formalPilotRevision){
+  const versions=current.backend.exactRegistryVersions;
+  assert.deepEqual(Object.keys(versions).sort(),formalPilotIds);
+  assert(Object.values(versions).every(version=>/^[a-f0-9]{64}$/.test(version)),'Invalid formal pilot registry hash');
+  assert(current.rollout.bulkProductionPaused&&current.rollout.automationPaused,'Pilot must keep broader production paused');
+}
 const catalog=read(path.join(base,'server/data/guided/published-courses.json'));assert.equal(catalog.courses.length,723);assert.equal(catalog.courses.filter(c=>c.status==='published').length,57);
 const design=read(path.join(base,'server/data/guided/design-source.json'));assert.equal(design.lessons.length,723);
 for(const repo of ['scene-preview','server','admin'])assert.equal(execFileSync('git',['branch','--format=%(refname:short)'],{cwd:path.join(base,repo),encoding:'utf8'}).trim(),'main','Only main may remain');

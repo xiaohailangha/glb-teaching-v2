@@ -17,6 +17,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 FORMAL = pathlib.Path('/opt/glb-teaching')
 SCENE = FORMAL / 'build/web/scene'
@@ -97,12 +98,14 @@ def attrs(file):
     return dict(path=str(file), inode=s.st_ino, size=s.st_size, mtimeNs=str(s.st_mtime_ns), mode=s.st_mode, sha256=digest(file))
 
 
-def protect(base, snippet, expected_snippet):
+def protect(base, snippet, expected_snippet, require_original_snippet=False):
     require(tree(SCENE, ['step-trial']) == base['formalTree'], 'Formal 2057-file static tree changed')
     for name, expected in base['backendFiles'].items():
         file = pathlib.Path(name)
         if name == str(snippet):
             require(file.read_text() == expected_snippet, 'Trial Nginx changed concurrently')
+            if require_original_snippet:
+                require(digest(file) == expected, 'Trial Nginx bytes changed concurrently')
         else:
             require(digest(file) == expected, 'Protected backend/configuration changed: ' + name)
     require(processes() == base['processes'], 'Formal API or admin restarted')
@@ -152,16 +155,33 @@ def atomic_text(file, text, mode=0o644):
     os.replace(temporary, file)
 
 
-def http(path, port=None, method='GET', body=None, headers=None):
+def http(path, port=None, method='GET', body=None, headers=None, timeout=20):
     target = ('http://127.0.0.1:' + str(port) if port else 'https://www.pillrill.com') + path
     request_headers = {'Host': 'www.pillrill.com', 'Origin': 'https://www.pillrill.com', 'Cache-Control': 'no-cache', 'Sec-Fetch-Site': 'same-origin'}
     request_headers.update(headers or {})
     request = urllib.request.Request(target, data=body, method=method, headers=request_headers)
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.status, response.read(), dict(response.headers)
     except urllib.error.HTTPError as error:
         return error.code, error.read(), dict(error.headers)
+
+
+def verify_public_media(entries):
+    def check(entry):
+        status, body, _ = http('/scene/step-trial/assets/step-trial/' + entry['path'], timeout=8)
+        require(status == 200 and len(body) == entry['bytes'] and hashlib.sha256(body).hexdigest() == entry['sha256'],
+                'Public trial media differs: ' + entry['path'])
+
+    with ThreadPoolExecutor(max_workers=8) as workers:
+        pending = [workers.submit(check, entry) for entry in entries]
+        try:
+            for result in as_completed(pending):
+                result.result()
+        except BaseException:
+            for result in pending:
+                result.cancel()
+            raise
 
 
 class FormalContinuity:
@@ -205,13 +225,19 @@ def main(upload):
     require(manifest['schema'] == 'snow-speaks.step-natural-publication/1', 'Wrong publication schema')
     require(not manifest['formalStaticAndBackendChangesAllowed'], 'Formal mutation is not authorized')
     base, release, backend = manifest['baseline'], manifest['release'], manifest['backend']
+    if manifest.get('nicknameCacheOnly'):
+        require(release['revision'] == 'step-trial-20261201-v12', 'Unexpected trial nickname policy')
+        require(sorted(entry['path'] for entry in manifest['media'] if entry['path'].startswith('lessons/')) ==
+                ['lessons/U01-01.json', 'lessons/U02-01.json', 'lessons/U02-02.json'], 'Unexpected formal pilot scope')
+    if release['revision'] == 'step-trial-20261201-v12':
+        require(manifest.get('nicknameCacheOnly') is True and manifest.get('trialUpgrade'), 'Scoped pilot requires a cached-only trial upgrade')
     snippet = pathlib.Path(manifest['snippetPath'])
     require(str(snippet) == '/etc/nginx/snippets/pillrill-glb-teaching.conf', 'Unexpected snippet path')
     old_parts = manifest['nginxOriginal'].split(MARKERS[0], 1)
     for key in ['nginxCandidate', 'nginxClosed']:
         parts = manifest[key].split(MARKERS[0], 1)
         require(parts[0] == old_parts[0] and parts[1].split(MARKERS[1], 1)[1] == old_parts[1].split(MARKERS[1], 1)[1], 'Non-trial Nginx mutation')
-    protect(base, snippet, manifest['nginxOriginal'])
+    protect(base, snippet, manifest['nginxOriginal'], require_original_snippet=True)
     require(json.loads((TRIAL / 'scene-release.json').read_text()) == base['trialRelease'], 'Current trial changed concurrently')
     upgrade = manifest.get('trialUpgrade')
     previous_current = None
@@ -271,6 +297,7 @@ def main(upload):
         (rollback / 'current.previous.txt').write_text(str(previous_current))
     (rollback / 'nginx.original.conf').write_text(manifest['nginxOriginal'])
     (rollback / 'nginx.closed.conf').write_text(manifest['nginxClosed'])
+    nickname_policy = 'Environment=SNOW_STEP_TRIAL_ADDRESS_CACHE_ONLY=1\n' if manifest.get('nicknameCacheOnly') else ''
     unit = f'''[Unit]
 Description=Snow Speaks independent Step Trial protocol 2
 After=network-online.target
@@ -285,7 +312,7 @@ ExecStart={NODE} --no-warnings {destination}/step-trial-server.mjs
 EnvironmentFile=/etc/snow-speaks/step-trial-judge.env
 Environment=NODE_ENV=production AUTH_SECURE_COOKIE=1 SNOW_STEP_PILOT_ENABLED=1 SNOW_STEP_TRIAL_PORT=5298
 Environment=SNOW_DATA_DIR=/var/lib/snow-speaks-app SNOW_CACHE_DIR={cache} SNOW_STEP_LESSONS_DIR={INSTALL}/current/registry
-Restart=on-failure
+{nickname_policy}Restart=on-failure
 RestartSec=2
 TimeoutStopSec=10
 NoNewPrivileges=true
@@ -327,6 +354,8 @@ WantedBy=multi-user.target
             time.sleep(0.2)
         else:
             raise RuntimeError('Independent trial did not become ready')
+        if manifest.get('nicknameCacheOnly'):
+            require(health['address']['cacheOnly'] is True, 'Trial nickname cache-only policy unavailable')
         # A syntactically valid unknown token exercises the SELECT under the
         # service's read-only mount without creating any real login session.
         status, _, _ = http('/api/auth/guided/step-oral', 5298, 'POST', b'{}', {'Content-Type': 'application/json', 'Cookie': 'scene_session=' + 'A' * 43})
@@ -373,16 +402,17 @@ WantedBy=multi-user.target
                 require(lowered.get('content-encoding') == 'gzip', 'Missing VAD precompression: ' + name)
             checks.append(dict(name=name, mime=expected, gzip=lowered.get('content-encoding') == 'gzip'))
         lessons = [entry for entry in manifest['media'] if entry['path'].startswith('lessons/')]
-        for entry in lessons:
-            require(hashlib.sha256(http('/scene/step-trial/assets/step-trial/' + entry['path'])[1]).hexdigest() == entry['sha256'], 'Public lesson registry differs')
-        protect(base, snippet, manifest['nginxCandidate'])
+        verify_public_media(manifest['media'])
+        protect(base, snippet, manifest['nginxCandidate'], require_original_snippet=bool(upgrade))
         continuity_report = continuity.stop()
         require(continuity_report['failed'] == 0 and continuity_report['probes'] >= 2, 'Formal public availability interrupted')
         run(['systemctl', 'enable', SERVICE])
         health = json.loads(http('/internal/step-trial-health', 5298)[1])
         require(health['productionLearningWrites'] == 0, 'Trial recorded a formal learning write')
+        if manifest.get('nicknameCacheOnly'):
+            require(health['address']['cacheOnly'] is True, 'Trial nickname cache-only policy unavailable')
         report = dict(published=True, release=release, backendContentSha256=backend['contentSha256'], trialPort=5298,
-                      formalFilesProtected=base['formalTree']['files'], formalTree=base['formalTree'], formalBackendAndConfigHashesProtected=len(base['backendFiles']) - 1,
+                      formalFilesProtected=base['formalTree']['files'], formalTree=base['formalTree'], formalBackendAndConfigHashesProtected=len(base['backendFiles']) - (0 if upgrade else 1),
                       formalAndAdminProcesses=base['processes'], formalApiRestarts=0, formalAdminRestarts=0,
                       formalPublicContinuity=continuity_report,
                       modelContractUnchanged=True, modelCorsUnchanged=True, tlsUnchanged=True,
@@ -390,7 +420,8 @@ WantedBy=multi-user.target
                       trialUpgrade=bool(upgrade), previousTrialRestorable=bool(upgrade),
                       nicknameCacheIndependent=True, loginDatabaseReadOnly=True, productionLearningWrites=0,
                       previousClientAssetsRetained=True, registryVersions={pathlib.Path(e['path']).stem: e['sha256'] for e in lessons},
-                      neuralMimeChecks=checks, rollbackDirectory=str(rollback), trialHealth=health)
+                      publicMediaFilesVerified=len(manifest['media']), neuralMimeChecks=checks,
+                      rollbackDirectory=str(rollback), trialHealth=health)
         (rollback / 'published.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps(report))
     except BaseException as original:
