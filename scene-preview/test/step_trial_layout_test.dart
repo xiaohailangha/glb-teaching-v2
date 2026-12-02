@@ -13,7 +13,7 @@ import 'package:snow_speaks/features/lesson/presentation/learning_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
 
-import 'classroom_layout_rules_test.dart' show loadTrialFonts;
+import 'support/classroom_fonts.dart';
 
 // Presentation-only doubles: no player, microphone, network or paid services.
 class _Speaking extends Fake implements SpeakingSession {

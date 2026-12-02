@@ -22,6 +22,9 @@ try {
         & ./tools/flutter-scene.ps1 build web --release --no-pub --base-href=/scene/ --no-web-resources-cdn --no-wasm-dry-run "--output=$candidate"
         if ($LASTEXITCODE -ne 0) { throw 'Flutter build failed' }
 
+        & node tools/stage-formal-media.mjs $candidate
+        if ($LASTEXITCODE -ne 0) { throw 'Canonical formal media staging failed' }
+
         if (Test-Path -LiteralPath $webOutput) {
             Get-ChildItem -LiteralPath $webOutput -File -Filter 'index.*.html' |
                 Where-Object { $_.Name -match '^index\.[a-f0-9]{16}\.html$' } |

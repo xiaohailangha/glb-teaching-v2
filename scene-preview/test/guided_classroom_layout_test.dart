@@ -14,7 +14,7 @@ import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 import 'package:snow_speaks/features/lesson/presentation/learning_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/live_speech_caption.dart';
 
-import 'classroom_layout_rules_test.dart' show loadTrialFonts;
+import 'support/classroom_fonts.dart';
 
 class BoardFixture extends LessonController implements GuidedTrackController {
   Map<String, dynamic> cue = {};

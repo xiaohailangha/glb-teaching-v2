@@ -1,4 +1,3 @@
-import 'package:snow_speaks/features/lesson/presentation/adult_course_panel.dart' show MicWave;
 import 'dart:typed_data';
 import 'dart:async';
 
@@ -179,39 +178,6 @@ void main() {
     expect(restored.seen.length, 8);
     restored.expose('I want to eat a red apple.');
     expect(restored.newThisCourse, {'red'});
-  });
-  testWidgets('microphone bars follow signal samples and clear on disconnect', (
-    tester,
-  ) async {
-    Widget page(double level, bool active) => MaterialApp(
-      home: Scaffold(
-        body: MicWave(level: level, active: active),
-      ),
-    );
-    await tester.pumpWidget(page(0, true));
-    await tester.pumpWidget(page(.8, true));
-    await tester.pump(const Duration(milliseconds: 100));
-    final bars = tester.widgetList<AnimatedContainer>(
-      find.byType(AnimatedContainer),
-    );
-    expect(
-      bars.any(
-        (b) => b.constraints!.maxHeight > 22 && b.constraints!.maxHeight <= 40,
-      ),
-      isTrue,
-    );
-    await tester.pumpWidget(page(0, true));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(
-      tester
-          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-          .every(
-            (b) =>
-                b.constraints!.maxHeight >= 10 &&
-                b.constraints!.maxHeight <= 22,
-          ),
-      isTrue,
-    );
   });
   test('silence never uploads; voice is emitted once after trailing silence and reset discards old input', () {
     final gate = UtteranceGate(),

@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_scene/src/widgets/scene_tick_clock.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/domain/course_catalog.dart';
-import 'package:snow_speaks/features/lesson/presentation/adult_course_panel.dart';
 import 'package:snow_speaks/features/lesson/presentation/learning_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/ipa_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
@@ -44,109 +43,6 @@ void main() {
       final clock = SceneTickClock();
       clock.isDue(clock.normalize(const Duration(minutes: 2)), 60);
       expect(clock.isDue(clock.normalize(Duration.zero), 60), true);
-    },
-  );
-  testWidgets(
-    'desktop, portrait and landscape layouts keep readable type and equal outside margins',
-    (tester) async {
-      for (final font in {
-        'NotoSansSC': 'assets/fonts/NotoSansSC-ui.ttf',
-        'NotoSansIPA': 'assets/fonts/NotoSans-IPA.ttf',
-      }.entries) {
-        await (FontLoader(
-          font.key,
-        )..addFont(rootBundle.load(font.value))).load();
-      }
-      final c = LayoutController()
-        ..ready = true
-        ..courseMode = true
-        ..courseStep = 'word'
-        ..lessonPhase = 'listen'
-        ..courseChapter = '认识水果并表达想要'
-        ..courseTotal = 29
-        ..coursePosition = 4;
-      addTearDown(c.dispose);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      tester.view.devicePixelRatio = 1;
-      courseCatalog.clear();
-      final sizes = [
-        const Size(320, 568),
-        const Size(390, 844),
-        const Size(430, 932),
-        const Size(844, 390),
-        const Size(1280, 720),
-        const Size(1366, 768),
-        const Size(1920, 1080),
-        const Size(2560, 1440),
-        const Size(3840, 2160),
-      ];
-      final fontSizes = <double>[];
-      for (final scale in [1.0, 1.6]) {
-        for (final size in sizes) {
-          tester.view.physicalSize = size;
-          final layout = LessonLayout(size);
-          expect(
-            layout.avatar.left,
-            closeTo(size.width - layout.reading.right, .001),
-          );
-          if (layout.stacked) {
-            expect(layout.avatar.bottom, lessThan(layout.reading.top));
-          } else {
-            expect(layout.avatar.right, lessThan(layout.reading.left));
-          }
-          for (final text in [
-            'apple',
-            'Could you tell me where the nearest railway station is?',
-            'pneumonoultramicroscopicsilicovolcanoconiosis',
-          ]) {
-            c.courseDisplay = text;
-            c.courseText = '苹果。先听清楚，再跟着说。';
-            await tester.pumpWidget(
-              MaterialApp(
-                theme: ThemeData(fontFamily: 'NotoSansSC'),
-                home: MediaQuery(
-                  data: MediaQueryData(
-                    size: size,
-                    textScaler: TextScaler.linear(scale),
-                  ),
-                  child: Scaffold(
-                    body: Stack(
-                      children: [
-                        Positioned.fromRect(
-                          rect: layout.reading,
-                          child: AdultCoursePanel(controller: c),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-            await tester.pumpAndSettle();
-            expect(
-              tester.takeException(),
-              isNull,
-              reason: '$size, scale=$scale, $text',
-            );
-            final word = find
-                .descendant(
-                  of: find.byType(LearningText),
-                  matching: find.byType(Text),
-                )
-                .first;
-            final rect = tester.getRect(word);
-            expect(rect.left, greaterThanOrEqualTo(layout.reading.left - .1));
-            expect(rect.right, lessThanOrEqualTo(layout.reading.right + .1));
-            expect(find.byType(Scrollable), findsNothing);
-            expect(find.byType(Scrollbar), findsNothing);
-            if (scale == 1 && text == 'apple') {
-              fontSizes.add(tester.widget<Text>(word).style!.fontSize!);
-            }
-          }
-        }
-      }
-      expect(fontSizes[6], greaterThan(fontSizes[1] * 2));
     },
   );
   testWidgets(

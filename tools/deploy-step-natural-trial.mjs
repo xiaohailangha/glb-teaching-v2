@@ -13,7 +13,7 @@ for(let i=0;i<args.length;i++){
   else if(['--build','--backend','--media','--verification','--baseline-dir'].includes(args[i]))options[args[i].slice(2)]=path.resolve(args[++i]);
   else throw Error('Unknown publisher option: '+args[i]);
 }
-for(const name of ['build','backend','media','verification'])if(!options[name])throw Error('Required --'+name);
+for(const name of ['build','backend','media','verification','baseline-dir'])if(!options[name])throw Error('Required --'+name);
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const readJSON=async file=>JSON.parse(await fs.readFile(file,'utf8'));
 const release=await readJSON(path.join(options.build,'scene-release.json'));
@@ -46,9 +46,9 @@ for(const entry of neural.files){
  const bytes=await fs.readFile(path.join(options.build,'trial-vad',neural.key,entry.name));
  if(bytes.length!==entry.bytes||sha(bytes)!==entry.sha256)throw Error('VAD resource integrity failure');
 }
-const folder=options['baseline-dir']??path.join(root,'work/step-natural-20261201/deploy'),baseline=await readJSON(path.join(folder,'remote-baseline.json'));
+const folder=options['baseline-dir'],baseline=await readJSON(path.join(folder,'remote-baseline.json'));
 const protection=await readJSON(path.join(folder,'protection-baseline.json'));
-const legacy=await readJSON(path.join(root,'work/step-v6-baseline.json'));
+const legacy=baseline.protection??baseline;
 const snippet='/etc/nginx/snippets/pillrill-glb-teaching.conf';
 const nginx=baseline.trialUpgrade?baseline.nginx[snippet]:rewriteTrialSnippet(baseline.nginx[snippet]);
 const closed=rewriteTrialSnippet(baseline.nginx[snippet],{closed:true});

@@ -3,11 +3,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snow_speaks/features/lesson/presentation/live_speech_caption.dart';
 import 'package:snow_speaks/features/lesson/presentation/trial_presentation.dart';
-import 'package:snow_speaks/features/lesson/presentation/teaching_status_panel.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 
-import 'teaching_trial_test.dart' show TrialFixture;
-import 'classroom_layout_rules_test.dart' show trialFrame, loadTrialFonts;
+import 'support/classroom_fonts.dart';
 
 void main() {
   testWidgets('label shares transcript typography and first baseline while wrapped lines retain their indent', (tester) async {
@@ -52,70 +50,6 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets(
-    'live text occupies its own reserved lane and stays visible during correction playback',
-    (tester) async {
-      await loadTrialFonts();
-      const size = Size(844, 390);
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      for (final id in ['N26-U006-L04', 'N26-U084-L01']) {
-        final f = TrialFixture(id);
-        await f.c.initialize();
-        f.c.courseMode = true;
-        for (var i = 0; i < f.c.steps.length; i++) {
-          f.c.coursePosition = i;
-          f.c.prepareStage();
-          if (!f.c.hasSpeechTarget) continue;
-          f.c.playing = false;
-          f.c.automaticReading = true;
-          f.c.liveTranscript = 'I want an apple and a banana.';
-          final layout = LessonLayout(size, safe: const EdgeInsets.fromLTRB(47, 0, 47, 21), teachingTrial: true);
-          await tester.pumpWidget(MaterialApp(home: Scaffold(body: Stack(children: [
-            trialFrame(f, size, safe: const EdgeInsets.fromLTRB(47, 0, 47, 21)),
-            Positioned(
-              left: layout.reading.left,
-              right: layout.margin + LessonLayout.controlSize(size) * 2.2 + 12,
-              bottom: layout.navigationBottom,
-              height: 64,
-              child: AnimatedBuilder(animation: f.c, builder: (context, _) => TeachingStatusPanel(controller: f.c)),
-            ),
-          ]))));
-          await tester.pump(const Duration(milliseconds: 200));
-          expect(tester.takeException(), isNull, reason: f.c.currentCard['id']);
-          final caption = find.byKey(const ValueKey('trial-live-caption'));
-          expect(caption, findsOneWidget);
-          expect(
-            tester.getRect(caption).bottom,
-            lessThanOrEqualTo(369),
-            reason: f.c.currentCard['id'],
-          );
-          expect(
-            find.descendant(
-              of: find.byKey(ValueKey('trial-board-${f.c.currentCard['id']}')),
-              matching: caption,
-            ),
-            findsNothing,
-          );
-          expect(find.descendant(of: find.byKey(const ValueKey('teaching-status-lane')), matching: caption), findsOneWidget);
-          f.c.playing = true;
-          f.c.notifyListeners();
-          await tester.pump();
-          expect(
-            find.descendant(
-              of: caption,
-              matching: find.text('I want an apple and a banana.'),
-            ),
-            findsOneWidget,
-          );
-        }
-        await tester.pumpWidget(const SizedBox());
-        f.close();
-      }
-    },
-  );
   test('groups have stronger separation and English leads IPA', () {
     for (final size in [
       const Size(350, 230),

@@ -1,14 +1,16 @@
 {
-  "schema": "snow-speaks.local-asset-allowlist/1",
+  "schema": "snow-speaks.local-asset-allowlist/2",
   "updated": "2026-12-02",
-  "scope": "Local cleanup only; no online release or service change.",
+  "projectRoot": "D:/AI语言训练",
+  "branches": "main only in all three repositories",
+  "staticLibrary": "D:/AI语言训练/media",
   "catalog": {
+    "path": "D:/AI语言训练/server/data/guided/published-courses.json",
     "total": 723,
     "categories": 12,
     "units": 78,
     "published": 57,
-    "pending": 666,
-    "path": "D:/AI语言训练/server/data/guided/published-courses.json"
+    "pending": 666
   },
   "protectedRoots": [
     [
@@ -24,32 +26,20 @@
       "scene-preview/flutter_scene_generated"
     ],
     [
-      "scene-preview",
-      "work/wave-timing-ready-v8"
+      "media",
+      "formal-57"
     ],
     [
-      "scene-preview",
-      "work/formal-classroom-web-v9"
-    ],
-    [
-      "scene-preview",
-      "work/v9-20261202/media"
-    ],
-    [
-      "scene-preview",
-      "work/step-natural-20261201/media"
-    ],
-    [
-      "scene-preview",
-      "work/v11-20261202"
+      "media",
+      "step-v11"
     ],
     [
       "server",
-      "data"
+      "data/guided"
     ],
     [
       "server",
-      "work/formal-cloud-runtime"
+      "data/phonetic-reference"
     ],
     [
       "server",
@@ -58,345 +48,91 @@
     [
       "server",
       "work/upgrade-neural-server"
+    ],
+    [
+      "scene-preview",
+      "work/v11-20261202/web"
+    ],
+    [
+      "media",
+      "phonetics"
     ]
   ],
-  "retainedWorkInputs": {
-    "scene-preview": [
-      "work/expression-controls.json",
-      "work/eye-axes.json",
-      "work/formal-classroom-web-v9",
-      "work/gesture-axes.json",
-      "work/guided-wave-v8-audit.json",
-      "work/isolated-all-group-spacing-1794390248980",
-      "work/isolated-all-group-spacing-1794390300717",
-      "work/isolated-all-group-spacing-final-1794390502385",
-      "work/isolated-asset-split-verified-1794361218330",
-      "work/isolated-balanced-character-1794386395965",
-      "work/isolated-cambridge-offline-1794383328809",
-      "work/isolated-cambridge-offline-1794383428097",
-      "work/isolated-cambridge-offline-1794383494575",
-      "work/isolated-caption-alignment-20261112-1794475280914",
-      "work/isolated-caption-punctuation-20261112-1794475881306",
-      "work/isolated-caption-release-20261117-1794885361244",
-      "work/isolated-caption-sentence-final-20261112-1794474826722",
-      "work/isolated-caption-sentence-visual-20261112-1794474694484",
-      "work/isolated-caption-settings-20261112-1794475527687",
-      "work/isolated-caption-settings-final-20261112-1794475597213",
-      "work/isolated-caption-single-visual-20261112-1794474017076",
-      "work/isolated-caption-visual-20261112-1794473235606",
-      "work/isolated-centered-character-1794386277721",
-      "work/isolated-classroom-desktop-1794364720985",
-      "work/isolated-classroom-phone-1794364619576",
-      "work/isolated-cold-entry-20261112-1794470123538",
-      "work/isolated-complex-conditional-1794453733253",
-      "work/isolated-complex-mixed-1794453723001",
-      "work/isolated-complex-sequential-1794453347767",
-      "work/isolated-complex-sequential-final-1794453783417",
-      "work/isolated-engine-audit-final-layout-1794409209857",
-      "work/isolated-engine-audit-final-mixed-1794409209857",
-      "work/isolated-engine-audit-layout-1794409044534",
-      "work/isolated-engine-audit-mixed-1794409054736",
-      "work/isolated-engine-caption-1794405595243",
-      "work/isolated-engine-full-playback-1794405442948",
-      "work/isolated-engine-mixed-playback-1794405453181",
-      "work/isolated-fruit-apple-final-20261118-1794968139100",
-      "work/isolated-fruit-apple-run-20261118-1794967894968",
-      "work/isolated-fruit-banana-final-20261118-1794968139100",
-      "work/isolated-fruit-banana-run-20261118-1794967894985",
-      "work/isolated-fruit-long-run-20261118-1794967894988",
-      "work/isolated-full-hard-20261117-1794886883384",
-      "work/isolated-full-hard-final-20261117-1794887491270",
-      "work/isolated-full-hard-verified-20261117-1794887259460",
-      "work/isolated-full-medium-20261117-1794886884624",
-      "work/isolated-full-medium-final-20261117-1794887492729",
-      "work/isolated-full-navigation-helper-20261117-1794887348224",
-      "work/isolated-full-simple-20261117-1794886868058",
-      "work/isolated-full-simple-final-20261117-1794887649335",
-      "work/isolated-full-trial-playback-1794393914752",
-      "work/isolated-full-trial-playback-resume-1794394139132",
-      "work/isolated-full-trial-playback-supplement-1794394721799",
-      "work/isolated-gap-edges-20261117-1794887686904",
-      "work/isolated-interaction-1794385741699",
-      "work/isolated-interaction-edges-20261117-1794887300687",
-      "work/isolated-interaction-edges-20261117-1794887375675",
-      "work/isolated-ipa-tags-desktop-1794376402239",
-      "work/isolated-ipa-tags-phone-1794376365070",
-      "work/isolated-lesson-sections-desktop-1794369132569",
-      "work/isolated-lesson-sections-phone-1794369048026",
-      "work/isolated-live-20261111-1794352085463",
-      "work/isolated-live-20261111-1794352198427",
-      "work/isolated-live-caption-real-asr-1794401643491",
-      "work/isolated-live-caption-real-asr-final-1794402103439",
-      "work/isolated-mixed-phone-20261112-1794467534099",
-      "work/isolated-mixed-stress-1794387800620",
-      "work/isolated-mixed-stress-1794387878275",
-      "work/isolated-mixed-stress-1794388029593",
-      "work/isolated-mixed-stress-1794388126218",
-      "work/isolated-mobile-release-20261117-1794881927201",
-      "work/isolated-mobile-states-20261117-1794881297631",
-      "work/isolated-mobile-states-final-20261117-1794881728843",
-      "work/isolated-navigation-1794465646068",
-      "work/isolated-navigation-final-1794465840610",
-      "work/isolated-open-layout-desktop-1794375649563",
-      "work/isolated-open-layout-phone-1794375594942",
-      "work/isolated-phone-isolated-api-1794364818909",
-      "work/isolated-phonetic-expression-20261117-1794884996321",
-      "work/isolated-phonetic-groups-20261117-1794884761600",
-      "work/isolated-pos-only-final-1794391754835",
-      "work/isolated-quality-easy-20261113-1794554499767",
-      "work/isolated-quality-easy-20261113-1794554941419",
-      "work/isolated-quality-hard-20261113-1794554499767",
-      "work/isolated-quality-hard-success-20261113-1794554941434",
-      "work/isolated-quality-medium-20261113-1794554499767",
-      "work/isolated-quality-medium-20261113-1794554941428",
-      "work/isolated-rapid-navigation-1794386844686",
-      "work/isolated-redesigned-dialogue-1794447294939",
-      "work/isolated-redesigned-mixed-1794447305083",
-      "work/isolated-redesigned-natural-1794447118418",
-      "work/isolated-redesigned-request-final-1794447693354",
-      "work/isolated-redesigned-request-mixed-1794447703505",
-      "work/isolated-resume-position-1794386143424",
-      "work/isolated-rich-extensions-1794463439356",
-      "work/isolated-rich-mixed-1794463766591",
-      "work/isolated-rich-review-1794463776684",
-      "work/isolated-rich341-1794463367653",
-      "work/isolated-rich417-1794463377919",
-      "work/isolated-rich527-1794463521438",
-      "work/isolated-sectioned-phone-api-1794369266336",
-      "work/isolated-sequential-natural-1794446239525",
-      "work/isolated-sequential-review-1794445975126",
-      "work/isolated-standard-final-boards-1794492062580",
-      "work/isolated-standard-trial-playback-1794491812670",
-      "work/isolated-three-course-full-1794411177052",
-      "work/isolated-three-course-mixed-1794411213834",
-      "work/isolated-three-course-mixed-correct-targets-1794411292442",
-      "work/isolated-typography-live-1794389445720",
-      "work/isolated-typography-live-1794389504127",
-      "work/isolated-uk-phonemes-1794379629543",
-      "work/isolated-uk-phonemes-desktop-1794379669071",
-      "work/lan-preview-session.json",
-      "work/performance-rig.json",
-      "work/playwright-browsers-v3",
-      "work/repeat-dual-live-evidence",
-      "work/repeat-dual-live-evidence-en",
-      "work/step-natural-20261201/deploy/protection-baseline.json",
-      "work/step-natural-20261201/deploy/remote-baseline.json",
-      "work/step-natural-20261201/media",
-      "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v11-half-duplex",
-      "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v11-half-duplex/report.json",
-      "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v9-final-summary2",
-      "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v9-final-summary2/report.json",
-      "work/step-trial-media-20261201",
-      "work/step-v6-baseline.json",
-      "work/storm-eye-source-axes.json",
-      "work/trial-capture-before-after.json",
-      "work/v10-20261202/snapshot-upgrade.mjs",
-      "work/v10-20261202/web/trial-runtime-assets.json",
-      "work/v11-20261202",
-      "work/v11-20261202/deploy/public-asset-verification.json",
-      "work/v11-20261202/deploy/published.json",
-      "work/v11-20261202/verification.json",
-      "work/v9-20261202/deploy/preexisting-drift.json",
-      "work/v9-20261202/media",
-      "work/vad-download/ort.tgz",
-      "work/wave-timing-ready-v8"
-    ],
-    "server": [
-      "work/auth-e2e-r18",
-      "work/auth-private",
-      "work/b101-audio",
-      "work/b101-guided-v2",
-      "work/baseline",
-      "work/cambridge-uk",
-      "work/complex-trials-20261112/evidence",
-      "work/course-release",
-      "work/curriculum",
-      "work/deferred-fruit-images",
-      "work/formal-cloud-runtime",
-      "work/fruit-dialogue-20261118/evidence",
-      "work/ipa-reference",
-      "work/learning-private",
-      "work/local-guided-data",
-      "work/quality-rebuild-20261113",
-      "work/repeat-regression-20261201",
-      "work/rich-trials-20261112/evidence",
-      "work/step-natural-20261201",
-      "work/step-remediation-20261201/registry",
-      "work/tencent-cache",
-      "work/three-course-pilot",
-      "work/three-course-redesign-20261112/evidence",
-      "work/upgrade-neural-server",
-      "work/v10-20261202/backend/candidate-backend.json",
-      "work/v11-20261202"
-    ],
-    "admin": [
-      "work/admin-private",
-      "work/legacy-app-admin-private",
-      "work/resources"
-    ]
-  },
   "active": [
     {
-      "repo": "scene-preview",
-      "path": "work/wave-timing-ready-v8",
-      "reason": "Formal V9 timing overlay referenced by formal-library-current.json."
+      "path": "media/formal-57/content",
+      "purpose": "Complete 57 formal-course source"
     },
     {
-      "repo": "scene-preview",
-      "path": "work/formal-classroom-web-v9",
-      "reason": "Frozen formal frontend; preserve source and verified runtime."
+      "path": "media/formal-57/overlays/wave-timing-v8",
+      "purpose": "Final timing overlay, applied first"
     },
     {
-      "repo": "scene-preview",
-      "path": "work/v9-20261202/media",
-      "reason": "V11 unchanged media baseline:121 external MP3,154 aligned clips,source PCM/SOE/cut proofs."
+      "path": "media/step-v11",
+      "purpose": "121 published MP3,154 aligned clips plus original carrier/PCM/SOE/cut evidence"
     },
     {
-      "repo": "scene-preview",
-      "path": "work/step-natural-20261201/media",
-      "reason": "Natural recording producer source and immutable proof baseline."
+      "path": "media/lessons",
+      "purpose": "Reserved for future666 courses; empty until explicitly authorized"
     },
     {
-      "repo": "scene-preview",
-      "path": "work/v11-20261202",
-      "reason": "Current accepted V11 frontend and deployment/verification evidence."
+      "path": "scene-preview/work/v11-20261202/web",
+      "purpose": "Frozen V11 app shell without duplicate media; browser fixture reads canonical library"
     },
     {
-      "repo": "server",
-      "path": "work/v11-20261202",
-      "reason": "Current frozen independent backend and registry."
+      "path": "server/work/v11-20261202",
+      "purpose": "Frozen current independent backend and registry"
     },
     {
-      "repo": "server",
-      "path": "data/guided",
-      "reason": "Single 723 catalog and formal targets."
+      "path": "server/work/upgrade-neural-server",
+      "purpose": "Current isolated nickname/feedback test fixtures"
+    },
+    {
+      "path": "scene-preview/docs/current/reference",
+      "purpose": "Historical accepted first3/seven documentation, not another catalog"
+    },
+    {
+      "path": "media/phonetics/cambridge-uk",
+      "purpose": "Approved UK phonetic source recordings; server/data/phonetic-reference remains the small serving pack"
+    },
+    {
+      "path": "卡通人物/Snow Speaks/source-archives/pre-20261202-snow",
+      "purpose": "Original historical model source preserved outside temporary work"
     }
   ],
-  "external": [
-    {
-      "path": "D:/CodexData/CodexActive/2026-11-24/snow-speaks-formal-remake/work/formal-library-20261125-v4-content",
-      "reason": "Complete published formal57 assets, combined with wave timing overlay. Never clean as temporary work."
-    }
+  "compatibilityExceptions": [],
+  "privateRetention": [
+    "server/var",
+    "admin/var",
+    "server/work/auth-private",
+    "server/work/learning-private",
+    "admin/work/admin-private",
+    "database-bearing work directories other than explicitly audited retired isolated probes",
+    ".secrets in all repositories; never inventoried for content"
   ],
-  "compatibilityExceptions": [
-    {
-      "repo": "server",
-      "paths": [
-        "data/curriculum/cloud-runtime",
-        "work/formal-cloud-runtime",
-        "data/legacy-course-assets"
-      ],
-      "reason": "Old main has live legacy loaders and current regression fixtures read approved audio. Retained under dual-branch zero-loss rule; forbidden as current curriculum."
-    },
-    {
-      "repo": "server",
-      "paths": [
-        "data/teaching-pilot",
-        "work/three-course-pilot",
-        "work/three-course-redesign-20261112/evidence",
-        "work/quality-rebuild-20261113",
-        "work/complex-trials-20261112/evidence",
-        "work/rich-trials-20261112/evidence",
-        "work/fruit-dialogue-20261118/evidence"
-      ],
-      "reason": "Existing tests and caption/quality builders still reference isolated fixtures or alignment evidence."
-    },
-    {
-      "repo": "server",
-      "paths": [
-        "work/b101-audio",
-        "work/b101-guided-v2",
-        "work/course-release",
-        "work/curriculum",
-        "work/tencent-cache",
-        "work/baseline",
-        "work/cambridge-uk",
-        "work/ipa-reference"
-      ],
-      "reason": "Dual-branch producer/loader/reference-tool dependencies retained; legacy production is retired."
-    },
+  "links": [],
+  "hardlinks": [],
+  "archives": [
     {
       "repo": "scene-preview",
-      "paths": [
-        "scene-preview/assets/guided/seven-courses-20261124-v6.json",
-        "scene-preview/assets/guided/seven-v3*",
-        "scene-preview/assets/guided/seven-v4-u29-01-words.json",
-        "work/step-trial-media-20261201"
-      ],
-      "reason": "v6 preview and producer tools use shared audio/catalogs. Only unreferenced v3/v4 plan JSON retired."
-    },
-    {
-      "repo": "scene-preview",
-      "paths": [
-        "docs/model-report.json",
-        "docs/model-packing.json",
-        "docs/model-validation.json"
-      ],
-      "reason": "Technical model metadata preserved; historical performance/authoring report destinations retired after distinguishing output references from inputs."
-    }
-  ],
-  "links": [
-    {
-      "repo": "server",
-      "path": "data/curriculum/cloud-runtime/releases/0f8d04fdefe16800bd2ab2d774e74e7b90e89849dc92e9970efd94d5f3ea7176/student",
-      "kind": "link",
-      "bytes": 58,
-      "inode": "2251799825032554",
-      "device": "4268935691",
-      "nlink": 1,
-      "mtimeNs": "1794305144593793500",
-      "reparse": true,
-      "target": "D:\\AI语言训练\\server\\work\\formal-cloud-runtime\\student",
-      "resolved": "D:\\AI语言训练\\server\\work\\formal-cloud-runtime\\student"
+      "tag": "archive/pre-20261202-main",
+      "commit": "2e63dd75e2413831667af5495f4fe6547da86230"
     },
     {
       "repo": "server",
-      "path": "data/curriculum/cloud-runtime/releases/0f8d04fdefe16800bd2ab2d774e74e7b90e89849dc92e9970efd94d5f3ea7176/teacher",
-      "kind": "link",
-      "bytes": 58,
-      "inode": "844424941479275",
-      "device": "4268935691",
-      "nlink": 1,
-      "mtimeNs": "1794305144597794100",
-      "reparse": true,
-      "target": "D:\\AI语言训练\\server\\work\\formal-cloud-runtime\\teacher",
-      "resolved": "D:\\AI语言训练\\server\\work\\formal-cloud-runtime\\teacher"
+      "tag": "archive/pre-20261202-main",
+      "commit": "925bdbb2cc65d3eb2655ed00fc9aee0a716655c0"
     }
   ],
-  "hardlinks": [
-    [
-      {
-        "repo": "server",
-        "path": "work/formal-cloud-runtime/index.json",
-        "kind": "file",
-        "bytes": 4946279,
-        "allocatedBytes": 4947968,
-        "inode": "1970324848555383",
-        "device": "4268935691",
-        "nlink": 2,
-        "mtimeNs": "1793783690432912000",
-        "reparse": false
-      },
-      {
-        "repo": "server",
-        "path": "data/curriculum/cloud-runtime/releases/0f8d04fdefe16800bd2ab2d774e74e7b90e89849dc92e9970efd94d5f3ea7176/index.json",
-        "kind": "file",
-        "bytes": 4946279,
-        "allocatedBytes": 4947968,
-        "inode": "1970324848555383",
-        "device": "4268935691",
-        "nlink": 2,
-        "mtimeNs": "1793783690432912000",
-        "reparse": false
-      }
-    ]
-  ],
-  "privateDataPolicy": "Never traverse .secrets; never read or modify real database/key contents. var/,work/*-private and detected database-bearing work directories retained.",
   "integrity": {
     "manifest": "protected-assets.sha256.jsonl",
     "formalManifest": "formal-assets.sha256.json",
-    "formalReferencedFiles": 220,
     "command": "node tools/verify-local-baselines.mjs"
   },
-  "branchWarning": "Local main runtime is old. Docs-only updates preserve original main history and runtime. Do not publish old main; formal source integration is a separate task."
+  "constraints": [
+    "No online deployment or restart during consolidation",
+    "No remote deletion without user approval of exact audited list",
+    "Do not mutate archived tags",
+    "Never rewrite accepted media in place"
+  ]
 }

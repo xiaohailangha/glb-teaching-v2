@@ -5,7 +5,7 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const toolsRoot = process.env.SNOW_FLUTTER_TOOLS ||
     path.join(path.parse(projectRoot).root, 'sdk', 'snow-speaks');
 
-export const outputRoot = path.resolve(toolsRoot, 'scene-preview-output');
+export const outputRoot = path.resolve(projectRoot, 'work', 'build-output');
 export const webOutput = path.join(outputRoot, 'web');
 
 const modelWorkspace = path.resolve(projectRoot, '../卡通人物/Snow Speaks');

@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:snow_speaks/core/avatar/scene/lesson_director.dart';
-import 'package:snow_speaks/core/avatar/scene/scene_runtime.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/domain/course_lexicon.dart';
 import 'package:snow_speaks/features/lesson/domain/ipa_sounds.dart';
@@ -12,67 +10,8 @@ import 'package:snow_speaks/features/lesson/domain/pronunciation_feedback.dart';
 import 'package:snow_speaks/features/lesson/presentation/ipa_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_navigation.dart';
 
-TeachingDirector course() => TeachingDirector.fruit(
-  (jsonDecode(
-        File('test/fixtures/legacy-course/adult-fruit.json').readAsStringSync(),
-      ) as Map)['stages']
-      as List,
-);
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test(
-    'navigation skips the whole exercise and leaves success counters untouched',
-    () {
-      final d = course();
-      d.index = d.stages.indexWhere((s) => s.id == 'learn_i_model');
-      d.navigate(1);
-      expect(d.stage.id, 'learn_want_model');
-      d.navigate(-1);
-      expect(d.stage.id, 'learn_i_model');
-      d.branch = [const Stage('listen', id: 'coach_word')];
-      d.navigate(1);
-      expect(d.branch, isEmpty);
-      expect(d.stage.id, 'learn_want_model');
-      expect(d.attempts, isEmpty);
-      expect(d.correct, isEmpty);
-      d.index = d.stages.indexWhere((s) => s.id == 'scene_apple');
-      d.navigate(1);
-      expect(d.stage.id, 'extension_gate');
-      d.index = 0;
-      d.navigate(-1);
-      expect(d.index, 0);
-      d.index = d.stages.indexWhere((s) => s.id == 'summary');
-      expect(d.navigate(1), isFalse);
-    },
-  );
-  test('manual navigation invalidates a pending automatic pass', () async {
-    final c = LessonController(), d = course();
-    final runtime = SceneRuntime(
-      c,
-      presentStage: (_) async {},
-      feedbackDelay: const Duration(milliseconds: 30),
-    );
-    d.index = d.stages.indexWhere((s) => s.id == 'learn_i');
-    runtime.director = d;
-    runtime.automatic.enabled = true;
-    runtime.acceptAssessment('I', {
-      'result': {
-        'PronAccuracy': 95,
-        'PronCompletion': 1,
-        'Words': [
-          {'Word': 'I', 'MatchTag': 0, 'PronAccuracy': 95},
-        ],
-      },
-    });
-    await runtime.navigateCourse(1);
-    final destination = d.index;
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(d.index, destination);
-    expect(d.stage.id, 'learn_want_model');
-    expect(d.correct, isEmpty);
-    runtime.dispose();
-    c.dispose();
-  });
   test(
     'all course and explanation IPA sounds resolve to independent recordings',
     () {

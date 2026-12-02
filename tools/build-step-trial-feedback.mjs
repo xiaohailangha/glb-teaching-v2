@@ -13,7 +13,7 @@ const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
 const save=(file,data)=>fs.writeFileSync(file,JSON.stringify(data,null,2)+'\n');
 const args=process.argv.slice(2),produce=args.includes('--produce');
 const position=args.indexOf('--output');
-const output=path.resolve(position>=0?args[position+1]:path.join(app,'work/step-trial-media-20261201'));
+const output=path.resolve(position>=0?args[position+1]:path.join(app,'work/step-candidate-media'));
 assert(output.startsWith(path.join(app,'work')+path.sep));
 const cache=path.join(output,'feedback-cache');fs.mkdirSync(cache,{recursive:true});
 const media=path.join(output,'media');fs.mkdirSync(media,{recursive:true});

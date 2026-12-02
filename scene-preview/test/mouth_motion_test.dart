@@ -7,12 +7,12 @@ import 'package:snow_speaks/core/avatar/scene/teaching_math.dart';
 void main() {
   test('real Mandarin narration and English models produce distinct mouth shapes at the audio position', () {
     final content = jsonDecode(
-      File('test/fixtures/content/teaching-pilot/current.json').readAsStringSync(),
+      File('test/fixtures/current-mouth-cues.json').readAsStringSync(),
     ) as Map;
-    final assets = (content['assets'] as Map).values.cast<Map>();
+    final assets = (content['clips'] as List).cast<Map>();
     for (final clip in [
       assets.firstWhere((a) => a['language'] == 'zh'),
-      assets.firstWhere((a) => a['text'] == 'and'),
+      assets.firstWhere((a) => a['language'] == 'en'),
     ]) {
       final cues = MouthCue.fromJson(clip['cues']);
       final motion = NaturalMotion();

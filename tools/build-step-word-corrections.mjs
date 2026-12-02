@@ -15,7 +15,7 @@ const key=text=>normalizedEnglishTokens(text).join(' ');
 // All correction content words use the same anchored, measured production as
 // lesson demonstrations. Only previously verified weak /ə/ may keep context.
 export async function buildWordCorrections(args){
-  const root=path.resolve(args[0]&&!args[0].startsWith('--')?args[0]:path.join(app,'work/step-trial-media-20261201'));
+  const root=path.resolve(args[0]&&!args[0].startsWith('--')?args[0]:path.join(app,'work/step-candidate-media'));
   assert(root.startsWith(path.join(app,'work')+path.sep),'Correction output must stay in App/work');
   const reuseFlag=args.indexOf('--reuse-from');
   const reuse=reuseFlag<0?null:path.resolve(args[reuseFlag+1]);

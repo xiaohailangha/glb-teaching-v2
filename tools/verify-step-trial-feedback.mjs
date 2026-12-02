@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
-const root=path.resolve(process.argv[2]||'work/step-trial-media-20261201');
+const root=path.resolve(process.argv[2]||'../media/step-v11');
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const report=read(path.join(root,'feedback-production-report.json'));

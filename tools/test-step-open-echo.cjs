@@ -2,8 +2,8 @@
 // Teacher speech is intentionally used as synthetic microphone input. No human-ASR claim.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync,spawnSync}=require('node:child_process');
 const args=process.argv.slice(2),option=name=>{const i=args.indexOf(name);return i<0?null:args[i+1];};
-const root=path.resolve(__dirname,'..'),media=path.resolve(root,option('--media')||'work/v9-20261202/media');
-const fixtureRoot=path.join(root,'work/step-natural-20261201/browser-inputs');fs.mkdirSync(fixtureRoot,{recursive:true});
+const root=path.resolve(__dirname,'..'),media=path.resolve(root,option('--media')||'../media/step-v11');
+const fixtureRoot=path.join(root,'work/step-browser-inputs');fs.mkdirSync(fixtureRoot,{recursive:true});
 const lesson=JSON.parse(fs.readFileSync(path.join(media,'lessons/sample-borrow-a-pen.json'))),pen=lesson.replays['pen.'];
 const ffmpeg=process.env.SNOW_FFMPEG||'D:/sdk/snow-speaks/video-tools/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe';
 const pcm=execFileSync(ffmpeg,['-nostdin','-v','error','-i',path.join(media,pen.audio.url),'-f','s16le','-ac','1','-ar','16000','pipe:1']);

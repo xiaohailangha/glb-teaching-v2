@@ -1,38 +1,29 @@
 # Snow Speaks 当前事实源
 
-更新：2026-12-02。本轮仅本地规整，不部署、不重启。
-
-## 当前发布与目录
+更新：2026-12-02。唯一项目根 D:/AI语言训练/；scene-preview、server、admin 三仓仅保留 main。原 main 已留 archive/pre-20261202-main 归档，旧历史可追溯，旧分支已删除。当前 main 同时具备723课正式目录与 V11 定型源码。
 
 | 范围 | 权威依据 | 状态 |
 | --- | --- | --- |
-| 正式目录 | server/data/guided/published-courses.json | 723 课、12 分类、78 单元；57 已发布、666 待制作 |
-| 正式网页 | records/development-live/formal-library-current.json | formal-library-20261125-v9；https://www.pillrill.com/scene/ |
-| 试课 | records/development-live/step-trial-current.json | Step Engine V11；https://www.pillrill.com/scene/step-trial/；用户已确认 iPhone 真机验收 |
-| 人物渲染 | mobile-character-current.json | 沿用已验证 Flutter Scene/WebGL2 渲染及质量红线 |
-| 正式前三课历史定版 | guided-classroom-current.json | 正式 57 课中的前三课，不是另一套目录 |
+| 正式目录 | server/data/guided/published-courses.json | 723课、12分类、78单元；57已发布、666待制作 |
+| 设计源 | server/data/guided/design-source.json | 原723课语音修订源，复制后逐字节核验 |
+| 正式入口 | App records/development-live/formal-library-current.json | /scene/，formal-library-20261125-v9 |
+| 试课入口 | App records/development-live/step-trial-current.json | /scene/step-trial/，V11，用户确认 iPhone 真机验收 |
+| 人物 | mobile-character-current.json | 沿用已验证 Flutter Scene/WebGL2 质量 |
 
-三节样板：sample-borrow-a-pen、sample-order-water、sample-ask-repeat。源稿在 docs/stage1-20261201/*.json（snow-speaks.lesson-script/1）；已发布编译包为 snow-speaks.step-lesson/1。121 个外置 MP3、154 个对齐片段；V9→V11 未换录音，V10 固定英文 ASR，V11 增加严格半双工。后续并入正式版和产课仍需另行授权，STOP 不因验收自动解除。
+## 唯一资产库
 
-## 分支实际状态
+- media/formal-57/content：正式57课完整源包；overlays/wave-timing-v8：最终时序覆盖层，读取时优先。220个课件/点读/主音频引用均已核验。
+- media/step-v11：三样板课121个发布MP3/154个片段，连同源PCM、载体句原录音、腾讯评测和切片证明。不得把证明源录音误当重复发布音频删除。
+- media/lessons：未来666课，当前保持空目录；STOP和生产暂停不因本地收口解除。
 
-正式分支的预期职责是 main，新引擎职责是 stage2/step-classroom-20261201。但清理前本地 App main=7e37719、Server main=60b0337，均是旧快照；App main 没有当前 scene-preview/ 子工程和 formal-library-current.json。当前 stage2 树包含正式目录接入和 V11。不能将分支名称当成已发布证明，也不能在清理时强行覆盖 main。原分支提交保留；后续专门做正式源码归并。本轮向两个分支同步当前说明，不改旧 main 运行实现。
+三节源稿仍在 App docs/stage1-20261201/*.json，schema snow-speaks.lesson-script/1；已编译包 snow-speaks.step-lesson/1。规范和依赖均已归入项目根，不再依赖历史聊天目录。操作系统及SDK工具链单独配置。旧外部源文件没有被删除，核验与迁移记录由本轮审计保存。
 
-## 权威顺序
+## 当前引擎与界面
 
-1. 用户最新明确约定和已报告的真机结果。
-2. 当前发布记录、723 课目录与冻结资产 SHA-256。
-3. server/data/teaching-pilot/ENGINE.md、docs/current/ASSET_ALLOWLIST.json 及本地资产校验工具。
-4. 外部通用课程制作/发布规范，仅在不与 V11 切片合同冲突时适用。
+V11使用16k_en_large、腾讯SOE、混元语义；自然载体句与静音谷/过零点提取；严格半双工预热收放音互斥；单AudioContext、本课全量缓存解码。保留V10高分弱辅音判题、精确红词、supportedPartial，以及中英板书和紧凑总结滚动。详见 server/data/teaching-pilot/ENGINE.md。
 
-555、505/B1.01、96、48 和水果试教体系均已废止。保留的历史素材只因旧分支兼容或隔离回归需要，不得作为生产教材、功能方案或验收基线。旧过程文档由 Git 历史追溯。
+正式与试课保持独立发布；本次无部署/重启。人物渲染、真实库安全、UI红线见三仓AGENTS。555、505/B101、96、48、旧水果体系、旧TeachingTrial入口与大音频夹具已退役，compatibilityExceptions已清空。当前用不到的旧来源只能从归档历史追溯，不可兜底。
 
-## 现行资料与本地检查
+## 检查与操作
 
-- 三仓 AGENTS.md：各端职责、数据/发布/渲染红线。
-- [资产白名单](ASSET_ALLOWLIST.json)：实际保留路径、用途、链接及例外。
-- [验收与本地命令](VALIDATION.md)：可重复校验，不自动发布。
-- 教学引擎：D:/AI语言训练/server/data/teaching-pilot/ENGINE.md。
-- 外部通用规范：D:/CodexData/CodexActive/2026-11-12/snow-speaks-experience/outputs/均衡版排课/课程包制作规范.md；同目录 发布流程规范.md。路径已核实，旧 C:/Users/... 路径失效时不得凭空声称文件存在。
-
-正式完整课件目前分布于仓库外 formal-library-20261125-v4-content 与本仓 wave-timing-ready-v8 覆盖层；后者不可当临时输出删除。V11 媒体沿用 work/v9-20261202/media（目录名表示来源代际，不代表运行引擎仍为 V9）。唯一引擎版本始终以 step-trial-current.json 为准。
+[资产白名单](ASSET_ALLOWLIST.json)、[验证方法](VALIDATION.md)、[课程包制作规范](课程包制作规范.md)、[发布流程规范](发布流程规范.md)。V11合同优先于通用文档中的历史连续轨道例子。素材只在全新候选目录装配，不能原地打包冻结资产。远端清理只读审计后必须经用户确认清单。

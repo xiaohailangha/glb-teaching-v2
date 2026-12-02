@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {greenTextPixels}=require('./step-trial-browser-pixels.cjs');
 process.env.PLAYWRIGHT_BROWSERS_PATH=path.join(__dirname,'../work/playwright-browsers-v3');
-const {chromium,webkit}=require('D:/CodexData/CodexActive/2026-11-21/snow-speaks-continue-20261121/work/node_modules/playwright');
+const {chromium,webkit}=require('playwright');
 const useWebkit=process.argv.includes('--webkit'),local=process.argv.includes('--local');
 const keyOnly=process.argv.includes('--key-only'),remainingOnly=process.argv.includes('--remaining-only');
 const rapidProbe=process.argv.includes('--rapid-probe');
@@ -22,7 +22,7 @@ const lessonOption=process.argv.find(arg=>arg.startsWith('--lesson='))?.slice('-
 const originArgument=option('--origin')||'https://www.pillrill.com';
 assert(/^https:\/\/www\.pillrill\.com\/?$/.test(originArgument),'Only the canonical HTTPS WWW origin is allowed');
 const origin=new URL(originArgument).origin,prefix='/scene/step-trial/',strictTls=process.argv.includes('--strict-tls');
-const build=path.resolve(option('--build')||'work/v11-20261202/web'),media=path.resolve(option('--media')||'work/v9-20261202/media');
+const build=path.resolve(option('--build')||'work/v11-20261202/web'),media=path.resolve(option('--media')||'../media/step-v11');
 if(lessonOption)assert(lessonOption.split(',').every(id=>/^sample-[a-z-]+$/.test(id)),'Unsafe lesson id');
 const output=path.join(path.resolve('work/step-remediation-20261201'),'browser-'+(useWebkit?'webkit':'chrome-mobile')+'-'+(local?'local':'online')+(interactive?'-interaction':rapidProbe?'-rapid':stressOnly?'-stress':naturalOnly?'-natural-'+(lessonOption||'key').replaceAll(',','-'):keyOnly?'-key':remainingOnly?'-remaining':'')+(origin.includes('www.pillrill.com')?'-pillrill':'')+(runLabel?'-'+runLabel:''));
 fs.mkdirSync(output,{recursive:true});
@@ -32,7 +32,7 @@ const pcm=Buffer.alloc(32000*10),wav=Buffer.alloc(44);wav.write('RIFF');wav.writ
 const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(output,'silent-capture.wav');if(!option('--mic-wav'))fs.writeFileSync(silence,Buffer.concat([wav,pcm]));
 
 (async()=>{
- const browser=await (useWebkit?webkit:chromium).launch(useWebkit?{}:{executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+silence]});
+ const browser=await (useWebkit?webkit:chromium).launch(useWebkit?{}:{...(process.env.SNOW_CHROME_EXECUTABLE?{executablePath:process.env.SNOW_CHROME_EXECUTABLE}:{channel:'chrome'}),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+silence]});
  const context=await browser.newContext({viewport:{width:844,height:interactive?.compactSummary?310:390},isMobile:true,hasTouch:true,deviceScaleFactor:1,ignoreHTTPSErrors:!strictTls,serviceWorkers:'block',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1'});
  const report={engine:useWebkit?'Playwright WebKit Windows':'Chrome with iPhone Safari UA',realSafariPhone:false,local,paidSpeechCalls:0,realAccountWrites:0,backendMocked:true,reviewMocked:true,nicknameSource:'Actual cached Tencent Leo/SOE synthetic-account fixture',humanMic:false,coverageLimits:['No real learner or phone used.','ASR and grade protocol may be fixture-driven; cloud accuracy is a separate backend report.','A software GPU draw sample does not establish actual phone FPS.'],unexpected:[],pageerrors:[],failedHttp:[],consoleErrors:[],audioGets:[],blockedAudioGets:[],sessions:[],frameSamples:[],screenshots:[],legacyLiveHttp:[],vadRequests:[],classSockets:[],reviewRequests:[],gradeRequests:[],addressRequests:[]};
  report.origin=origin;report.strictTls=strictTls;report.ignoreHTTPSErrors=!strictTls;report.ipNetworkRequests=[];report.webSocketBackendMocked=true;report.webSocketEvidence='Main classroom transport is browser-route mocked; this run does not claim a real authenticated WebSocket upgrade. Real public unauthenticated 401 and actual cloud provider evidence are checked separately.';

@@ -10,7 +10,7 @@ import {readStepAudioEvidence} from './step-audio-evidence.mjs';
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
 const {readWave}=await import(pathToFileURL(path.resolve(appRoot,'../server/services/tencent-speech.mjs')));
-const output = path.resolve(process.argv[2] || path.join(appRoot, 'work/step-trial-media-20261201'));
+const output = path.resolve(process.argv[2] || path.join(appRoot, '../media/step-v11'));
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const tokens = text => (text.toLowerCase().replaceAll('’', "'").match(/[a-z]+(?:'[a-z]+)?/g) || []).join(' ');
@@ -142,5 +142,5 @@ const report = {passed:true,lessons:stats,uniqueMedia:usedMedia.size,publicFiles
   captionEvents,mouthEvents,focusEvents,allHashesMatch:true,allSourceHashesCurrent:true,
   allTimesWithinLocalClip:true,allAudioDecodedAndCompared:true};
 report.prosody={passed:true,checks:prosodyChecks.length,policy:'SOE-phone-spans-and-word-gaps/1',measurements:prosodyChecks};
-fs.writeFileSync(path.join(output,'verification-report.json'),JSON.stringify(report,null,2)+'\n');
+if(process.argv.includes('--write-report'))fs.writeFileSync(path.join(output,'verification-report.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));
