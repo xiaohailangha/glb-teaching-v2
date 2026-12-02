@@ -274,7 +274,10 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    for(let i=0;i<=lesson.steps.length;i++){
     if(await page.getByText(targetLabel,{exact:true}).count()) {targetFound=true;break;}
     targetEntrySourceId=(await snapshot()).sources.length;
-    await click(button('跳过当前小段'));await page.waitForTimeout(60);
+    await click(button('跳过当前小段'));
+    // Flutter commits accessibility nodes after the frame. Do not click past
+    // a newly reached open turn while its semantics are still in flight.
+    await page.getByText(targetLabel,{exact:true}).last().waitFor({state:'attached',timeout:700}).catch(()=>{});
    }
    assert(targetFound,'Could not navigate to the actual target board before summary');
    console.log(JSON.stringify({stage:'target-board',stepId:targetStep.id,label:targetLabel}));
@@ -297,6 +300,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
     const brightness=samples.map(s=>s.meanRGB.reduce((sum,c)=>sum+c,0));assert(Math.max(...brightness)-Math.min(...brightness)>2,'Persistent green answer did not visibly breathe');
     const echoRequest=report.gradeRequests.find(x=>!x.held&&x.input.stepId===current.id&&x.fixture.source==='context_echo');assert(echoRequest&&echoRequest.fixture.showModelAnswer===true,'Context-echo response was not delivered');assert.equal(echoRequest.fixture.passed,false);assert.equal(echoRequest.earlyAtStart,false);assert(echoRequest.clientStart.sentAt>=promptVoice.endedAt,'Open capture began before context and Chinese prompt completed');
     report.openEcho={verified:true,fixtureDriven:true,realSafariPhone:false,primaryPrompt:promptLabel,weakContext:contextLabel,promptBox,contextBox,contextVoice,promptVoice,orderedComplete:true,echoSource:echoRequest.fixture.source,echoTranscriptFixture:echoFixture.transcript,targetedHint:echoFixture.hint,showModelAnswerReturned:true,modelAnswer:practice.modelAnswers[0],persistentGreenSamples:samples,breathingBrightnessRange:Math.max(...brightness)-Math.min(...brightness),waitedAcrossFullBreathingCycleMs:samples.at(-1).at-samples[0].at};
+    if(interactive.untilSummary)await page.evaluate(()=>window.v4SetMicrophoneFixtureEnabled(true));
    }
    if(interactive.untilSummary){await page.getByText('本次实际表现',{exact:true}).waitFor({state:'attached',timeout:interactive.durationMs??180000});await page.waitForTimeout(3500);}else await page.waitForTimeout(interactive.durationMs??25000);const state=await hotCheck(record);
    report.interaction={fixture:option('--scenario'),micWave:option('--mic-wav'),gradingCalls:report.gradeRequests.length,sources:state.sources.slice(record.firstSourceId),workerSpeechProbabilities:state.workers.map(w=>({max:w.maxProbability,frames:w.frames})),mocked:true};
@@ -314,7 +318,6 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
      const viewport=page.viewportSize();assert.equal(viewport.width,844);assert.equal(viewport.height,310);
      const before=await review.boundingBox();assert(before&&before.height>=30,'Two-sentence review has no full text height');
      // Scroll the summary itself, leaving the outer arrows in their fixed lane.
-     const arrow=await button('下一页').boundingBox().catch(()=>null);
      await page.mouse.move(before.x+Math.min(40,before.width/2),Math.min(220,before.y+10));await page.mouse.wheel(0,500);await page.waitForTimeout(400);
      const after=await review.boundingBox();assert(after&&after.y+after.height<=264,'Review final line remains clipped below the summary viewport');
      await shot('compact-summary-complete');
