@@ -25,8 +25,8 @@ rollback() { cp -a "$backup/web/." "$webroot/"; }
 trap rollback ERR
 cp -a "$stage/"* "$webroot/"
 chown -R glbapp:glbapp "$webroot"
-curl -kfsS https://49.233.179.83/scene/ | grep -Fq "${release.bootstrapFile}" 
-curl -kfsS https://49.233.179.83/scene/scene-release.json | grep -Fq "${release.mainSha256}"
+curl -fsS https://www.pillrill.com/scene/ | grep -Fq "${release.bootstrapFile}"
+curl -fsS https://www.pillrill.com/scene/scene-release.json | grep -Fq "${release.mainSha256}"
 trap - ERR
 printf 'Published scene-preview. Backup: %s\n' "$backup"
 `,'snow-scene-preview-deploy'));
