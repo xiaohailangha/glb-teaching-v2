@@ -122,7 +122,6 @@ class LessonSession extends LessonController {
   _LessonClip? _activeClip;
   Future<void>? _backgroundRelease, _release;
   String failure = '';
-  String? _earlyStep;
   final deferred = <String>{}, skipped = <String>{}, passed = <String>{};
   final _supported = <String>{};
   List<Map> get _vocabulary =>
@@ -340,7 +339,7 @@ class LessonSession extends LessonController {
   void _voice() {
     if (!_closed &&
         speaking.voiceDetected.value &&
-        (phase == LessonPhase.waiting || _earlyStep != null)) {
+        phase == LessonPhase.waiting) {
       avatar.trialReact('listening');
     }
   }
@@ -360,7 +359,6 @@ class LessonSession extends LessonController {
     if (paused != null && !paused.isCompleted) paused.complete();
     _player.stop();
     speaking.cancel();
-    _earlyStep = null;
     failure = '';
     if (nextIndex >= steps.length) {
       phase = LessonPhase.complete;
@@ -432,46 +430,9 @@ class LessonSession extends LessonController {
       }
       phase = LessonPhase.playing;
       notifyListeners();
-      final next = _stepIndex + 1 < steps.length ? steps[_stepIndex + 1] : null;
-      Future<void>? earlyReady;
-      if (next?['practice'] is Map<String, dynamic> &&
-          next?['practice']['mode'] != 'open') {
-        _earlyStep = next!['id'] as String;
-        _player.useDuplexSession();
-        earlyReady = speaking
-            .begin(
-              courseId,
-              _earlyStep!,
-              next['practice'] as Map<String, dynamic>,
-              early: true,
-            )
-            .catchError((Object _) {
-              if (!_closed && generation == _generation)
-                failure = _captureFailureMessage();
-            });
-      }
       final completed = await _playClip(current, from: from);
       if (_closed || generation != _generation || !completed) return;
-      if (_earlyStep != null && next != null) {
-        // Commit this boundary synchronously. No judgement may see the new
-        // index paired with the previous demonstration's playing phase.
-        _stepIndex++;
-        _earlyStep = null;
-        phase = LessonPhase.waiting;
-        boardState.show(next);
-        if (_closed || generation != _generation) return;
-        speaking.waitForAnswer();
-        notifyListeners();
-        if (earlyReady != null) await earlyReady;
-        if (_closed || generation != _generation) return;
-        if (failure.isNotEmpty) {
-          phase = LessonPhase.failed;
-          notifyListeners();
-          return;
-        }
-      } else {
-        await _go(_stepIndex + 1);
-      }
+      await _go(_stepIndex + 1);
     } catch (_) {
       if (!_closed && generation == _generation) {
         failure = current['practice'] != null
@@ -484,27 +445,11 @@ class LessonSession extends LessonController {
   }
 
   void _answer(SpeakingResult result) {
-    if (_closed) return;
+    if (_closed || phase != LessonPhase.waiting) return;
     if (result.lessonId != null && result.lessonId != courseId) return;
-    final expectedStep = _earlyStep ?? currentStep['id'];
-    if (result.stepId != null && result.stepId != expectedStep) return;
+    if (result.stepId != null && result.stepId != currentStep['id']) return;
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
-    var early = result.early;
-    if (phase == LessonPhase.playing && _earlyStep != null) {
-      if (!result.passed) return;
-      // A verified interruption retires the old demonstration immediately.
-      final interrupted = _activeClip?.interrupted;
-      if (interrupted != null && !interrupted.isCompleted)
-        interrupted.complete();
-      _player.stop();
-      _stepIndex++;
-      _earlyStep = null;
-      boardState.show(currentStep);
-      phase = LessonPhase.waiting;
-      early = true;
-    }
-    if (phase != LessonPhase.waiting) return;
     final id = currentStep['id'] as String;
     if (!result.passed && result.confirmed) {
       _retryPending.add(id);
@@ -536,16 +481,12 @@ class LessonSession extends LessonController {
       _pendingReaction = (
         step: id,
         generation: generation,
-        kind: recovered
-            ? 'recovered'
-            : early
-            ? 'early'
-            : 'correct',
+        kind: recovered ? 'recovered' : 'correct',
       );
     phase = LessonPhase.feedback;
     notifyListeners();
     unawaited(() async {
-      if (result.passed) _player.feedbackTone(early: early);
+      if (result.passed) _player.feedbackTone();
       if (reply is Map<String, dynamic>) {
         try {
           await _playVoice(reply);
@@ -563,20 +504,11 @@ class LessonSession extends LessonController {
           ? null
           : recovered
           ? _personal(LeoMoment.recovered, 'recovery')
-          : early
-          ? _personal(LeoMoment.early, 'early')
           : _consecutive == 2
           ? _personal(LeoMoment.streak, 'streak')
           : null;
       final encouragement =
-          personal ??
-          _nextFeedback(
-            !result.passed
-                ? 'deferred'
-                : early
-                ? 'early'
-                : 'correct',
-          );
+          personal ?? _nextFeedback(!result.passed ? 'deferred' : 'correct');
       if (encouragement != null) {
         try {
           await _playVoice(encouragement, personalized: personal != null);

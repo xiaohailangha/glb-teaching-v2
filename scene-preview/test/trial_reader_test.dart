@@ -271,45 +271,68 @@ void main() {
     expect(h.recorder.stops, 1);
     expect(h.transport.disposes, 1);
   });
-  test('real teacher end guards 180ms, while genuine barge-in during narration remains enabled', () async {
+  test('teacher playback admits no onset, cloud control or PCM and the first post-end voice starts immediately', () async {
     final h = Harness();
     await h.start();
     h.reader.setTeacherPlaying(true);
-    h.voice(2);
-    expect(h.starts, 1);
-    h.reader.target('pen', 'lesson:s2:2');
-    h.reader.resumeCapture();
+    for (var i = 0; i < 100; i++) h.vad.emit(91, .99);
+    expect(h.starts, 0);
+    expect(h.transport.controls, isEmpty);
+    expect(h.transport.packets, isEmpty);
+    expect(h.reader.neuralGate.bufferedBytes, 0);
     h.reader.setTeacherPlaying(false);
-    h.vad.emit(9, .99);
+    h.voice(1);
+    expect(h.starts, 0); // Existing two-frame neural voice requirement only.
+    h.voice(1);
     expect(h.starts, 1);
-    h.now = h.now.add(const Duration(days: 365));
-    h.quiet(4); // 160ms of PCM including the first protected frame.
-    expect(h.starts, 1); // Wall time cannot expire a sample-counted guard.
-    h.vad.emit(9, .99);
-    expect(h.starts, 1); // A lone post-guard 32ms frame is only a candidate.
-    h.vad.emit(9, .99);
-    expect(h.starts, 2);
-    await h.reader.dispose();
-  });
-  test('teacher boundaries never reset a live neural utterance; confirmed end rearms the next attempt', () async {
-    final h = Harness();
-    await h.start();
-    h.reader.setTeacherPlaying(true);
-    h.voice(4);
-    expect(h.starts, 1);
-    final before = List<String>.from(h.vad.rearms);
-    h.reader.setTeacherPlaying(false);
-    h.voice(3);
-    expect(h.vad.rearms, before);
     h.transport.asr('A pen, please.', 2);
-    h.quiet(6);
+    h.quiet(5);
     await Future<void>.delayed(Duration.zero);
     expect(h.utterances, hasLength(1));
-    expect(h.vad.rearms.last, 'utterance-ended');
-    expect(h.vad.rearms.length, before.length + 1);
+    expect(
+      (h.utterances.single['wav'] as Uint8List).sublist(44),
+      isNot(contains(91)),
+    );
+    expect(h.recorder.starts, 1);
+    expect(h.recorder.stops, 0);
+    expect(h.transport.connects, 1);
     await h.reader.dispose();
   });
-  test('soft feedback mute retains a fast learner first consonant but never starts cloud while muted', () async {
+  test('teacher start cancels an existing utterance and later playback frames cannot upload or survive into another answer', () async {
+    final h = Harness();
+    await h.start();
+    h.voice(2);
+    expect(h.starts, 1);
+    final old = {...h.transport.identity}, packets = h.transport.packets.length;
+    h.reader.setTeacherPlaying(true);
+    expect(h.transport.controls.last['type'], 'cancel');
+    for (var i = 0; i < 20; i++) h.vad.emit(88, .99);
+    expect(h.starts, 1);
+    expect(h.transport.packets.length, packets);
+    h.transport.event({
+      'type': 'asr',
+      ...old,
+      'text': 'Water.',
+      'slice_type': 2,
+    });
+    expect(h.transcripts, isNot(contains('Water.')));
+    expect(h.utterances, isEmpty);
+    h.reader.setTeacherPlaying(false);
+    h.voice(2);
+    expect(h.starts, 2);
+    h.transport.asr('A pen, please.', 2);
+    h.quiet(5);
+    await Future<void>.delayed(Duration.zero);
+    expect(h.utterances, hasLength(1));
+    expect(
+      (h.utterances.single['wav'] as Uint8List).sublist(44),
+      isNot(contains(88)),
+    );
+    expect(h.recorder.starts, 1);
+    expect(h.transport.connects, 1);
+    await h.reader.dispose();
+  });
+  test('teacher feedback drops all playback-period history before the same question resumes', () async {
     final h = Harness();
     await h.start();
     h.reader.playing = true;
@@ -332,7 +355,8 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(h.utterances, hasLength(1));
     final wav = h.utterances.single['wav'] as Uint8List;
-    expect(wav.sublist(44), contains(91));
+    expect(wav.sublist(44), isNot(contains(91)));
+    expect(wav.sublist(44), contains(92));
     await h.reader.dispose();
   });
   test(
@@ -354,29 +378,36 @@ void main() {
       await h.reader.dispose();
     },
   );
-  test(
-    'hours of wall-clock drift cannot extend a six-frame echo guard',
-    () async {
-      final h = Harness();
-      await h.start();
-      h.reader.setTeacherPlaying(true);
-      h.quiet(3);
-      h.reader.setTeacherPlaying(false);
-      h.now = h.now.subtract(const Duration(hours: 8));
-      h.voice(5);
-      expect(h.starts, 0);
-      h.now = h.now.add(const Duration(days: 60));
-      h.voice(1);
-      expect(h.starts, 0);
-      h.voice(1); // Preserve the existing minimum 64ms neural voice evidence.
-      expect(h.starts, 1);
-      h.transport.asr('A pen, please.', 2);
-      h.quiet(5);
-      await Future<void>.delayed(Duration.zero);
-      expect(h.utterances, hasLength(1));
-      await h.reader.dispose();
-    },
-  );
+  test('teacher-end sample fence excludes delayed playback inference without a time-based guard', () async {
+    final h = Harness();
+    await h.start();
+    h.reader.setTeacherPlaying(true);
+    h.vad.deferFrames = true;
+    h.reader.ingestPcm(Uint8List(8192));
+    h.reader.setTeacherPlaying(false);
+    h.now = h.now.subtract(const Duration(days: 365));
+    h.vad.frame(
+      Uint8List(1024)..fillRange(0, 1024, 88),
+      .99,
+      h.vad.serial,
+      4096,
+    );
+    expect(h.starts, 0);
+    expect(h.reader.neuralGate.bufferedBytes, 0);
+    h.vad.deferFrames = false;
+    h.voice(2);
+    expect(h.starts, 1);
+    h.now = h.now.add(const Duration(days: 730));
+    h.transport.asr('A pen, please.', 2);
+    h.quiet(5);
+    await Future<void>.delayed(Duration.zero);
+    expect(h.utterances, hasLength(1));
+    expect(
+      (h.utterances.single['wav'] as Uint8List).sublist(44),
+      isNot(contains(88)),
+    );
+    await h.reader.dispose();
+  });
   test('pending old samples are excluded by the submitted-sample question boundary', () async {
     final h = Harness();
     await h.start();

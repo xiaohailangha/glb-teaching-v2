@@ -77,9 +77,7 @@ class TrialReader extends AutomaticReader {
   void setTrialEarly(bool early) => _earlyAnswer = early;
   final _history = NeuralPcmHistory();
   int _submittedSamples = 0, _lastFrameSamples = 0;
-  int _historyFloorSample = 0,
-      _onsetAfterSample = 0,
-      _echoGuardThroughSample = 0;
+  int _historyFloorSample = 0, _onsetAfterSample = 0;
   TrialNeuralVad? _vad;
   TrialSpeechTransport? _transport;
   StreamSubscription<Uint8List>? _microphone;
@@ -130,20 +128,16 @@ class TrialReader extends AutomaticReader {
   void setTeacherPlaying(bool value) {
     if (_teacherPlaying == value) return;
     _teacherPlaying = value;
-    if (value && !neuralGate.speaking && !_finishing) {
-      _historyFloorSample = _submittedSamples;
-      _history.clear();
+    // Playback owns the input boundary, even for an already open utterance.
+    // Sample fences also reject late Worker results from the teacher's audio.
+    _historyFloorSample = _onsetAfterSample = _submittedSamples;
+    _history.clear();
+    _vad?.protectThrough(_sampleGeneration, _submittedSamples);
+    if (value) {
+      _retireTurn(reason: 'teacher-start');
+    } else {
       _resetNeural();
-      _rearmModel('teacher-start');
-    }
-    // AEC remains enabled during narration: a real learner can still barge in.
-    if (!value) {
-      _echoGuardThroughSample = _submittedSamples + 2880;
-      if (!neuralGate.speaking && !_finishing) {
-        _resetNeural();
-        _vad?.protectThrough(_sampleGeneration, _echoGuardThroughSample);
-        _rearmModel('teacher-end');
-      }
+      _rearmModel('teacher-end');
     }
   }
 
@@ -462,6 +456,13 @@ class TrialReader extends AutomaticReader {
     final endSample = capturedEndSamples ?? _lastFrameSamples + pcm.length ~/ 2;
     if (endSample <= _lastFrameSamples) return;
     _lastInferenceArrivalMs = _healthClock.elapsedMilliseconds;
+    if (_teacherPlaying) {
+      _lastFrameSamples = endSample;
+      if (_submittedSamples < endSample) _submittedSamples = endSample;
+      _historyFloorSample = _submittedSamples;
+      _history.clear();
+      return;
+    }
     final missingSamples = endSample - _lastFrameSamples - pcm.length ~/ 2;
     if (_lastFrameSamples > 0 && missingSamples > 1600) {
       _lastFrameSamples = endSample;
@@ -474,24 +475,20 @@ class TrialReader extends AutomaticReader {
     _lastFrameSamples = endSample;
     if (_submittedSamples < endSample) _submittedSamples = endSample;
     final endMs = endSample / 16;
-    _history.add(pcm, endMs);
-    if (_muted || busy || text.isEmpty || acceptsFrame?.call() == false) return;
-    if (_transport?.connected != true) {
-      unawaited(_ensureConnection().catchError((Object _) {}));
-      return;
-    }
     final usable = NeuralPcmHistory.afterFloor(
       pcm,
       endMs,
       _historyFloorSample / 16,
     );
     if (usable.isEmpty) return;
-    // Keep the 500 ms lead even during the echo guard, so a learner replying
-    // quickly cannot lose their first p/t/th. Only onset detection is inhibited.
-    final protected =
-        !neuralGate.speaking &&
-        (endSample <= _echoGuardThroughSample ||
-            endSample <= _onsetAfterSample);
+    _history.add(usable, endMs);
+    if (_muted || busy || text.isEmpty || acceptsFrame?.call() == false) return;
+    if (_transport?.connected != true) {
+      unawaited(_ensureConnection().catchError((Object _) {}));
+      return;
+    }
+    // Only samples captured after the listening boundary may start an answer.
+    final protected = !neuralGate.speaking && endSample <= _onsetAfterSample;
     final onset = neuralGate.add(usable, protected ? 0 : probability);
     if (onset) {
       onSpeechStart?.call();
@@ -736,7 +733,7 @@ class TrialReader extends AutomaticReader {
     _sampleGeneration++;
     _lastRearmGeneration = _lastRearmBoundary = -1;
     _submittedSamples = _lastFrameSamples = 0;
-    _historyFloorSample = _onsetAfterSample = _echoGuardThroughSample = 0;
+    _historyFloorSample = _onsetAfterSample = 0;
     _history.clear();
     enabled = false;
     _flushTimer?.cancel();

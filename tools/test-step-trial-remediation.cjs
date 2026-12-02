@@ -307,6 +307,17 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    assert(report.gradeRequests.length>0,'Real neural VAD / fixture microphone did not reach a grading request');
    if(interactive.expectedPlayedHashes)for(const hash of interactive.expectedPlayedHashes)assert(report.interaction.sources.some(source=>source.sha===hash),'Expected cached feedback was not actually played: '+hash);
    const consumed=report.gradeRequests.filter(request=>!request.held);report.interaction.consumedTurns=consumed.map(request=>({stepId:request.input.stepId,transcript:request.fixture.transcript,passed:request.fixture.passed,confirmed:request.fixture.confirmed??true,earlyAtStart:request.earlyAtStart,at:request.at}));
+   if(interactive.halfDuplex){
+    const starts=report.classSockets.flatMap(s=>s.controls).filter(c=>c.type==='start');
+    assert(starts.length>0&&consumed.some(g=>g.fixture.passed),'No post-demo answer was observed');
+    const clientStarts=state.webSockets.flatMap(s=>s.controls??[]).filter(c=>c.type==='start');
+    assert(starts.every(c=>c.early===false)&&clientStarts.length===starts.length&&clientStarts.every(c=>c.activeSources.length===0),'Capture started during teacher playback');
+    assert(consumed.every(g=>g.earlyAtStart===false),'Teacher playback gained a passing response');
+    const demo=lesson.steps.find(s=>s.id===interactive.finalDemoStepId),first=consumed.find(g=>g.input.stepId===interactive.answerStepId);
+    const played=state.sources.filter(s=>s.sha===demo.audio.sha256&&s.endedAt&&s.startAt+state.timeOrigin<first.at).at(-1);
+    assert(played&&first.clientStart.sentAt>=played.endedAt,'Answer began before the final demonstration ended');
+    report.halfDuplex={verified:true,fixtureDriven:true,realSafariPhone:false,teacherAudioUsedAsSyntheticMicrophone:true,cloudStarts:starts.length,cloudStartsDuringTeacher:0,allEarlyFlagsFalse:true,finalDemoEndedAt:played.endedAt,firstAnswerStartedAt:first.clientStart.sentAt,passedAfterDemo:true,residentMicrophoneStarts:state.microphones.length-record.micBefore};
+   }
    report.interaction.actualEarlyPasses=consumed.filter(request=>request.fixture.passed&&request.earlyAtStart===true).length;
    if(interactive.minEarlyPassed)assert(report.interaction.actualEarlyPasses>=interactive.minEarlyPassed,'Actual VAD onset during teacher playback was not observed for enough passing responses');
    for(const expected of interactive.expectedGradeOutcomes??[])assert(consumed.some(request=>request.input.stepId===expected.stepId&&request.fixture.passed===expected.passed&&(expected.confirmed===undefined||(request.fixture.confirmed??true)===expected.confirmed)&&(!expected.redWords||expected.redWords.every(word=>request.fixture.redWords?.includes(word)))),'Scripted grading outcome was not reached: '+JSON.stringify(expected));

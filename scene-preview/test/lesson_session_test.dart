@@ -584,7 +584,7 @@ void main() {
     );
   }
 
-  test('demo end commits one practice boundary when verdict arrives on the same board notification', () async {
+  test('board notification before capture cannot accept a verdict; waiting accepts exactly once', () async {
     final rig = _Rig([_audio('demo'), _practice('turn'), _audio('after')]);
     addTearDown(rig.dispose);
     unawaited(rig.session.start());
@@ -593,7 +593,7 @@ void main() {
     rig.session.boardState.board.addListener(() {
       if (injected || rig.session.stepIndex != 1) return;
       injected = true;
-      expect(rig.session.phase, LessonPhase.waiting);
+      expect(rig.session.phase, LessonPhase.playing);
       rig.speaking.answer(
         const SpeakingResult(
           passed: true,
@@ -609,6 +609,20 @@ void main() {
     await _flush();
     expect(injected, isTrue);
     expect(rig.session.stepIndex, 1);
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.session.passed, isEmpty);
+    expect(rig.speaking.began.single, (step: 'turn', early: false));
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: true,
+        confirmed: true,
+        lessonId: 'trial-pen',
+        stepId: 'turn',
+        attemptId: 'same-beat',
+        replyKey: 'ok',
+      ),
+    );
+    await _flush();
     expect(rig.session.passed, {'turn'});
     expect(rig.session.phase, LessonPhase.feedback);
     expect(rig.player.plays.last.id, 'reply-ok');
@@ -1280,59 +1294,81 @@ void main() {
     await _flush();
     expect(rig.player.prepared, isTrue);
     expect(rig.player.plays.single.id, 'demo');
-    expect(rig.speaking.began.single, (step: 'turn', early: true));
+    expect(rig.speaking.began, isEmpty);
     expect(rig.session.phase, LessonPhase.playing);
+    rig.player.plays.single.finish();
+    await _flush();
+    expect(rig.speaking.began.single, (step: 'turn', early: false));
+    expect(rig.session.phase, LessonPhase.waiting);
   });
 
-  test(
-    'verified early answer retires the demonstration and replies immediately',
-    () async {
-      final rig = _Rig([
-        _audio('demo'),
-        _practice('turn'),
-        _audio('next-demo'),
-      ]);
-      addTearDown(rig.dispose);
-      unawaited(rig.session.start());
-      await _flush();
-      expect(rig.speaking.began.single, (step: 'turn', early: true));
-      rig.speaking.answer(
-        const SpeakingResult(passed: true, confirmed: true, replyKey: 'ok'),
-      );
-      await _flush();
-      expect(rig.session.passed, {'turn'});
-      expect(rig.session.stepIndex, 1);
-      expect(rig.session.phase, LessonPhase.feedback);
-      expect(rig.player.plays.last.id, 'reply-ok');
-      rig.player.plays.first.finish();
-      await _flush();
-      expect(rig.session.phase, LessonPhase.feedback);
-      expect(rig.session.stepIndex, 1);
-      rig.player.plays.last.finish();
-      await _flush();
-      expect(rig.session.stepIndex, 2);
-      expect(rig.player.plays.last.id, 'next-demo');
-    },
-  );
+  test('teacher demo cannot open capture or accept its own echo; normal completion opens the answer', () async {
+    final rig = _Rig([_audio('demo'), _practice('turn'), _audio('next-demo')]);
+    addTearDown(rig.dispose);
+    unawaited(rig.session.start());
+    await _flush();
+    final demo = rig.player.plays.single;
+    expect(rig.speaking.began, isEmpty);
+    expect(rig.speaking.active.value, isFalse);
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: true,
+        confirmed: true,
+        early: true,
+        lessonId: 'trial-pen',
+        stepId: 'turn',
+        attemptId: 'echo',
+        replyKey: 'ok',
+      ),
+    );
+    await _flush();
+    expect(rig.session.phase, LessonPhase.playing);
+    expect(rig.session.stepIndex, 0);
+    expect(rig.session.passed, isEmpty);
+    expect(rig.player.plays, [demo]);
+    expect(demo.completed.isCompleted, isFalse);
+    demo.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.speaking.began.single, (step: 'turn', early: false));
+    expect(rig.speaking.active.value, isTrue);
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: true,
+        confirmed: true,
+        lessonId: 'trial-pen',
+        stepId: 'turn',
+        attemptId: 'learner',
+        replyKey: 'ok',
+      ),
+    );
+    await _flush();
+    expect(rig.session.passed, {'turn'});
+    expect(rig.player.plays.last.id, 'reply-ok');
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.stepIndex, 2);
+    expect(rig.player.plays.last.id, 'next-demo');
+  });
 
-  test(
-    'early incorrect answer does not pass, defer or skip the answer turn',
-    () async {
-      final rig = _Rig([_audio('demo'), _practice('turn')]);
-      addTearDown(rig.dispose);
-      unawaited(rig.session.start());
-      await _flush();
-      rig.speaking.answer(const SpeakingResult(passed: false, confirmed: true));
-      rig.player.plays.single.finish();
-      await _flush();
-      expect(rig.session.phase, LessonPhase.waiting);
-      expect(rig.session.stepIndex, 1);
-      expect(rig.session.passed, isEmpty);
-      expect(rig.session.deferred, isEmpty);
-      expect(rig.session.skipped, isEmpty);
-      expect(rig.speaking.waits, 1);
-    },
-  );
+  test('both correct and incorrect late verdicts during demo leave the answer window untouched', () async {
+    final rig = _Rig([_audio('demo'), _practice('turn')]);
+    addTearDown(rig.dispose);
+    unawaited(rig.session.start());
+    await _flush();
+    for (final passed in [false, true]) {
+      rig.speaking.answer(SpeakingResult(passed: passed, confirmed: true));
+    }
+    expect(rig.speaking.began, isEmpty);
+    expect(rig.session.passed, isEmpty);
+    expect(rig.session.deferred, isEmpty);
+    expect(rig.session.skipped, isEmpty);
+    rig.player.plays.single.finish();
+    await _flush();
+    expect(rig.session.phase, LessonPhase.waiting);
+    expect(rig.session.stepIndex, 1);
+    expect(rig.speaking.began.single, (step: 'turn', early: false));
+  });
 
   test(
     'overlay pause resumes the same step at its held audio position',
