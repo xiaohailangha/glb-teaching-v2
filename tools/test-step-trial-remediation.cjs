@@ -1,7 +1,7 @@
 // Isolated real-browser regression. ASR/grading are explicit fixtures; no real learner/cloud writes.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {greenTextPixels}=require('./step-trial-browser-pixels.cjs');
-process.env.PLAYWRIGHT_BROWSERS_PATH=path.join(__dirname,'playwright-browsers-v3');
+process.env.PLAYWRIGHT_BROWSERS_PATH=path.join(__dirname,'../work/playwright-browsers-v3');
 const {chromium,webkit}=require('D:/CodexData/CodexActive/2026-11-21/snow-speaks-continue-20261121/work/node_modules/playwright');
 const useWebkit=process.argv.includes('--webkit'),local=process.argv.includes('--local');
 const keyOnly=process.argv.includes('--key-only'),remainingOnly=process.argv.includes('--remaining-only');
@@ -22,7 +22,7 @@ const lessonOption=process.argv.find(arg=>arg.startsWith('--lesson='))?.slice('-
 const originArgument=option('--origin')||'https://www.pillrill.com';
 assert(/^https:\/\/www\.pillrill\.com\/?$/.test(originArgument),'Only the canonical HTTPS WWW origin is allowed');
 const origin=new URL(originArgument).origin,prefix='/scene/step-trial/',strictTls=process.argv.includes('--strict-tls');
-const build=path.resolve(option('--build')||'work/step-remediation-20261201/batch-b-web'),media=path.resolve(option('--media')||'work/step-trial-media-20261201');
+const build=path.resolve(option('--build')||'work/v11-20261202/web'),media=path.resolve(option('--media')||'work/v9-20261202/media');
 if(lessonOption)assert(lessonOption.split(',').every(id=>/^sample-[a-z-]+$/.test(id)),'Unsafe lesson id');
 const output=path.join(path.resolve('work/step-remediation-20261201'),'browser-'+(useWebkit?'webkit':'chrome-mobile')+'-'+(local?'local':'online')+(interactive?'-interaction':rapidProbe?'-rapid':stressOnly?'-stress':naturalOnly?'-natural-'+(lessonOption||'key').replaceAll(',','-'):keyOnly?'-key':remainingOnly?'-remaining':'')+(origin.includes('www.pillrill.com')?'-pillrill':'')+(runLabel?'-'+runLabel:''));
 fs.mkdirSync(output,{recursive:true});

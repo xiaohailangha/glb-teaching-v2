@@ -1,8 +1,8 @@
 {
   "revision": "formal-library-20261125-v9",
   "status": "live",
-  "entry": "https://49.233.179.83/scene/",
-  "managementEntry": "https://49.233.179.83/admin/",
+  "entry": "https://www.pillrill.com/scene/",
+  "managementEntry": "https://www.pillrill.com/admin/",
   "releasedAt": "2026-11-25T07:43:01Z",
   "catalog": {
     "sha256": "8f75f7261a3bc302a2f68c821bf810fe9dc20818d828655b4363fea98d9ea3ad",
@@ -27,7 +27,10 @@
     "pickerTitleRemovalOnlineViewportChecked": "844x390",
     "focusedFlutterTestsPassed": 5,
     "homeLayoutOnlineBrowserBaseline": "formal-library-20261125-v5",
-    "onlineBrowserViewportsChecked": ["844x390", "1280x720"],
+    "onlineBrowserViewportsChecked": [
+      "844x390",
+      "1280x720"
+    ],
     "onlineBrowserUsedIsolatedAccountFixture": true
   },
   "classroomNavigation": {

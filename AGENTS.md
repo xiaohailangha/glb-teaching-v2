@@ -1,33 +1,29 @@
-# 项目工作规则（仅保留当前约定）
+# Snow Speaks App 开发入口
 
-## 当前人物渲染
+当前唯一 App 仓库为 D:/AI语言训练/scene-preview，Flutter 工程在 scene-preview/。API 在 ../server，管理端在 ../admin，不导入其他仓库实现代码。
 
-- 用户授权清理被否决的方案与冗余代码，不再追溯30帧历史。无需因旧试验记录反复申请修改许可。
-- 使用 Flutter Scene 的 SceneView 和其内置 WebGL2 网页后端；不得另建 HtmlElementView 人物显示层或 CPU 像素复制回退。
-- gpu_context.dart 的绘制与呈现流程以 flutter_scene-0.24.3 正式源码为基准；只保留首帧通知、人物自身上下文丢失通知两个应用生命周期接点。不得按 iOS 名称分流，也不以帧数/超时猜测显示失败。背景通道必须用 CustomRenderPass.enabled 禁用，不得在 execute 中直接返回而占用最后输出。
-- 官网资料与可复现结果优先。代码分析、浏览器模拟和真实手机验收分别报告；桌面正常不代表手机正常。
-- 当前人物修复已在连接的 iPhone Safari 持续验证并发布；状态以 records/development-live/mobile-character-current.json 为准。
-- 不保留 R1/R2/R3 等失败方案作为运行时选项；保留一份当前状态即可。
+本地检查：tools/flutter-scene.ps1 pub get；tools/flutter-scene.ps1 test；node --test tools/*.test.mjs；npm test。Flutter SDK/缓存在 D:/sdk/snow-speaks。运行测试不代表 iPhone 真机验收；当前 V11 的真机验收来自用户报告。
 
-## 数据与操作边界
+已验收音频可能共享硬链接，不能就地改写；新录音写新文件。正式 57 课源资产和 wave-timing-ready-v8 覆盖层、V11 媒体证明必须保留。构建缓存可重建，源资产不属于缓存。
 
-- 人物与板书使用统一边距，人物在区域内居中，头发不得贴边裁切。
+## 共同事实与边界（2026-12-02）
 
-- 唯一项目根目录为 D:/AI语言训练/scene-preview；当前应用源码为 scene-preview。源码、测试、构建和发布只使用本仓库，禁止另建 C 盘维护副本。
-- 真实学习进度、线上已发布课程及合格声音/口型时序必须保留。测试使用隔离数据，不清库、不恢复旧数据、不伪造掌握或解锁。
-- productionPaused、automationPaused 和两个 STOP 保持，不启动批量制作或自动化；本次渲染工作不调用付费语音服务。
-- 人物模型在资源加载页完整加载，保留现有加载顺序和缓存。
-- 已验收音频可能共享硬链接，不就地改写；必要的新音频写新文件再更换引用。
-- 仅保留当前源码、当前有效资产和简明验证结果，不堆积旧试验分支、发布副本与冗长记录。
-- 发布须核验实际构建资产；出现测试失败应明确说明，不能把编译成功当作实际显示成功。
-- 三套独立仓库：App 为本目录，接口为 ../server，管理端为 ../admin。App 测试课程样例在 scene-preview/test/fixtures/content；不要导入接口源码。
+- 唯一现行课程体系：723 课正式目录，12 分类、78 单元；57 节已发布、666 节待制作。目录以 D:/AI语言训练/server/data/guided/published-courses.json 为准。555、505（B1.01）、96、48、旧水果课程均已退役，不得用于新开发、选课或生产。少量历史夹具和旧 main 兼容资产的保留理由见资产白名单，它们不构成另一套现行课程。
+- 正式入口：https://www.pillrill.com/scene/ ，发布记录 D:/AI语言训练/scene-preview/records/development-live/formal-library-current.json。试课入口：https://www.pillrill.com/scene/step-trial/ ，记录 step-trial-current.json。只使用 WWW，不把旧 IP 当作入口。
+- Step Engine V11 位于 stage2/step-classroom-20261201；用户于 2026-12-02 明确确认 iPhone 真机验收，作为后续并入正式版、制作剩余 666 课的定型基线。源稿 schema 为 snow-speaks.lesson-script/1，编译媒体包为 snow-speaks.step-lesson/1；不要混淆。
+- V11 使用 16k_en_large 英文实时 ASR、腾讯 SOE 发音评测与混元开放语义判断。通过载体句自然合成、真实静音谷/过零点提取独立词，保留已验收声音字节、口型和对齐。当前三样板课为借笔、要水、请重说，121 个音频文件、154 个对齐片段。
+- V11 严格半双工：Leo 播音期间不打开答题窗口、不起音、不上传 PCM、不保留播音期 pre-roll；结束时按采样边界清历史，排除迟到帧。麦克风硬件与 WebSocket 预热保活。不得重新引入抢答收音或用 300–500ms 延迟猜测回声结束。
+- 正式服务 5296、管理端 5297、独立试课 5298。三仓独立；试课与正式路由、发布及数据写入隔离。真实账号、学习记录、.secrets 和密钥不清理、不覆盖。测试使用隔离临时库；不得伪造学习进度或验收结果。
+- 保持 productionPaused、automationPaused 及 STOP。没有新的明确授权不启动批量产课、付费 TTS 或自动化。清理任务不部署、不重启任何线上服务。
+- 人物使用 Flutter Scene SceneView/WebGL2。保持网格、贴图、Morph Target、材质、口型、画质和帧率；不增设 HtmlElementView/CPU 拷贝回退，不按 iOS 名称分流，不以超时或帧数猜测渲染失败。gpu_context.dart 以 flutter_scene-0.24.3 为基准；背景通道通过 CustomRenderPass.enabled 禁用，不以 execute 提前返回替代。
+- 字幕单行且不越界；左人物、右极简灰底板书；右上仅课程/设置，保留箭头、波浪线、烟花和绿色参考表达，不加教学图片。
 
-## 全项目课程规范
+## 单一事实源与分支警示
 
-以下三份是 Snow Speaks 唯一有效的课程规范。课程设计、制作、验收、课堂引擎和发布均以它们为准，以定版的新三课和新七课为规则基准。旧规范及其副本全部废止，旧试教、旧课表及历史验收记录仅供追溯。
+先读 D:/AI语言训练/scene-preview/docs/current/PROJECT_STATE.md、ASSET_ALLOWLIST.json 和 D:/AI语言训练/server/data/teaching-pilot/ENGINE.md，再读当前发布记录。源代码/测试合同与用户最新明确要求优先于历史报告。
 
-- [课程包制作规范](<D:/CodexData/CodexActive/2026-11-12/snow-speaks-experience/outputs/均衡版排课/课程包制作规范.md>)统一规定设计、语音与对齐、装包、候选、逐课实测及验收。
-- [教学引擎规范](<D:/AI语言训练/server/data/teaching-pilot/ENGINE.md>)规定运行、呈现、收音、判题、反馈及学习记录合同。
-- [发布流程规范](<D:/CodexData/CodexActive/2026-11-12/snow-speaks-experience/outputs/均衡版排课/发布流程规范.md>)规定线上入口、部署、核对及回滚。
+分支意图为 main 承载正式版、stage2 承载新引擎；但本地 main 的实际旧指针尚未完成正式基线归并。清理前 App main=7e37719、Server main=60b0337，仍含旧工程/555 路由，不能误写成当前已发布 57 课的源码基线，更不能拿旧 main 直接发布。有效正式目录和发布记录已在当前 stage2 源树，正式资产还包含白名单中的外部源目录。保留两个分支及原提交；将正式基线整理进 main 是后续单独的合并工作，本轮不重指、不覆盖运行源码。
 
-前三课的验收基线、合格资源和线上引擎版本见 records/development-live/guided-classroom-current.json。此记录的 design 字段保留 2026-11-21 当次验收的来源信息。发布前核对 activeEngineRelease 与实际入口。
+任何清理前必须同时检查 main 和 stage2 的源码、打包工具、当前记录、NTFS 硬链接及 Junction。严禁 work/* 等盲删。按 ASSET_ALLOWLIST.json 保护仍需的输入；先验证 SHA-256，再删除明确无引用的生成垃圾。不得跟随链接递归删除。
+
+外部通用参考已核实为 D:/CodexData/CodexActive/2026-11-12/snow-speaks-experience/outputs/均衡版排课/课程包制作规范.md 和同目录 发布流程规范.md；不再使用 C:/Users/dyw/Documents/... 的旧路径。与 V11 切片/半双工冲突的历史连续轨道条款不能覆盖当前引擎合同。

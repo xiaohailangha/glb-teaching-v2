@@ -8,9 +8,11 @@ import {trialVadAssets} from './trial-vad-assets.mjs';
 import {stepLessonContract} from './step-lesson-contract.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const build=path.resolve(process.argv[3]||path.join(root,'work/step-trial-web-20261201'));
-const media=path.resolve(process.argv[4]||path.join(root,'work/step-trial-media-20261201'));
-const revision=process.argv[2]||'step-trial-20261201-v1';
+if(!process.argv[2]||!process.argv[3]||!process.argv[4])throw Error('Provide revision, a fresh mutable build directory and an explicit verified media directory. Never package in a frozen published baseline.');
+const build=path.resolve(process.argv[3]);
+const media=path.resolve(process.argv[4]);
+const revision=process.argv[2];
+if(/[/\\]work[/\\](?:v(?:9|10|11)-20261202|formal-classroom-web-v9|step-natural-20261201)(?:[/\\]|$)/.test(build))throw Error('Published baseline is immutable; copy the frontend to a fresh candidate directory first.');
 if(!/^step-trial-20261201-v[1-9]\d*$/.test(revision))throw Error('Unexpected trial revision');
 const neuralUpgrade=Number(revision.split('-v').at(-1))>=4;
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');

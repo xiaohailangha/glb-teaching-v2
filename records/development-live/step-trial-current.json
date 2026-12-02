@@ -213,11 +213,14 @@
     "browserUsesSyntheticMicAndAsrFixtures": true,
     "bulkProductionPaused": true,
     "automationPaused": true,
-    "next": "User iPhone Safari V11 speakerphone live-microphone retest; ASR remains 16k_en_large.",
+    "next": "V11 is the accepted baseline. Formal integration and bulk lesson production require separate authorization; STOP retained.",
     "v9RealPhoneFeedback": "Bilingual ASR unusable for short English; user requested precise English-engine rollback.",
     "v10RealPhoneAcceptance": false,
     "v10RealPhoneFeedback": "User observed Leo demonstration audio captured and passed as learner speech; requested strict half-duplex frontend fix.",
-    "v11RealPhoneAcceptance": false
+    "v11RealPhoneAcceptance": true,
+    "acceptedBy": "user",
+    "acceptedOn": "2026-12-02",
+    "acceptanceEvidence": "User explicitly reported V11 passed iPhone acceptance in the local repository cleanup request."
   },
   "releaseBasis": "V10 with only trial frontend half-duplex coordination and capture admission changed.",
   "halfDuplex": {
@@ -242,5 +245,11 @@
     "asrEngine": "16k_en_large",
     "soeAndGradingUnchanged": true,
     "vadWorkerAssetsUnchanged": true
+  },
+  "localBaseline": {
+    "frontend": "work/v11-20261202/web",
+    "media": "work/v9-20261202/media",
+    "server": "D:/AI语言训练/server/work/v11-20261202",
+    "assetAllowlist": "docs/current/ASSET_ALLOWLIST.json"
   }
 }
