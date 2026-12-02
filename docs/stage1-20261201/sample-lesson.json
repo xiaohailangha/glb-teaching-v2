@@ -670,8 +670,8 @@
       "id": "s43",
       "stage": "dialogue",
       "board": {
-        "prompt": "轮到你回应",
-        "zh": "向我开口借一支笔"
+        "zh": "向我开口借一支笔",
+        "en": "You: \"… pen …\""
       },
       "practice": {
         "mode": "open",
@@ -699,13 +699,13 @@
       "id": "s45",
       "stage": "dialogue",
       "board": {
-        "prompt": "轮到你回应",
-        "zh": "接过笔，向对方道谢",
+        "zh": "接过笔，用英文向我道谢",
         "context": {
           "speaker": "Leo",
           "en": "Here you are.",
           "zh": "给你。"
-        }
+        },
+        "en": "You: \"…\""
       },
       "practice": {
         "mode": "open",

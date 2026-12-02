@@ -341,6 +341,40 @@ void main() {
   );
 
   testWidgets(
+    'English repeat hides a single bilingual Han hypothesis until server normalization',
+    (tester) async {
+      final h = ReceiptHarness(
+        (request) async => reply(request, {
+          'asrTranscript': 'I',
+          'asrStatus': 'final',
+          'judgement': {
+            'passed': true,
+            'confirmed': true,
+            'redWords': [],
+            'hint': '',
+          },
+        }),
+      );
+      try {
+        await h.session.begin('sample-borrow-a-pen', 'turn', {
+          ...repeat,
+          'target': 'I',
+        });
+        h.reader.onTranscript?.call('哎');
+        expect(h.session.transcript.value, isEmpty);
+        await h.speak(h.utterance(display: '哎'));
+        expect(h.session.transcript.value, 'I');
+        expect(h.results.single.passed, isTrue);
+        await h.begin(fixed: false);
+        h.reader.onTranscript?.call('哎');
+        expect(h.session.transcript.value, '哎');
+      } finally {
+        h.dispose();
+      }
+    },
+  );
+
+  testWidgets(
     'V2 delayed old receipt cannot bind a new question or replace its server session',
     (tester) async {
       final requests = <Map>[];

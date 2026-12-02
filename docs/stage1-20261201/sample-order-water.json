@@ -676,8 +676,8 @@
       "id": "s39",
       "stage": "dialogue",
       "board": {
-        "prompt": "轮到你回应",
-        "zh": "向我开口要一些水"
+        "zh": "向我礼貌要杯水",
+        "en": "You: \"… water …\""
       },
       "practice": {
         "mode": "open",
@@ -706,13 +706,13 @@
       "id": "s41",
       "stage": "dialogue",
       "board": {
-        "prompt": "轮到你回应",
         "zh": "接过水，向对方道谢",
         "context": {
           "speaker": "Leo",
           "en": "Here you are.",
           "zh": "给你。"
-        }
+        },
+        "en": "You: \"…\""
       },
       "practice": {
         "mode": "open",

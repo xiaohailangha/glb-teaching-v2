@@ -113,7 +113,7 @@ export function lintLessonScript(input) {
       }
       if (board && (board.picture || board.image || board.imageUrl)) add('error', 'BOARD_IMAGE', lesson.id, step, 'Teaching images are forbidden');
       if (!legacy && board) {
-        const allowedBoard = step.practice?.mode === 'open' ? ['prompt','zh','context'] : ['en','zh','ipa','pos'];
+        const allowedBoard = step.practice?.mode === 'open' ? ['en','zh','context'] : ['en','zh','ipa','pos'];
         const unknown = Object.keys(board).filter(key => !allowedBoard.includes(key));
         if (unknown.length) add('error', 'BOARD_FIELDS', lesson.id, step, 'Unexpected board fields', {fields: unknown});
         if (board.pos && !positions.has(board.pos)) add('error', 'WORD_CLASS', lesson.id, step, 'Use a standard word-class label');
@@ -151,7 +151,7 @@ export function lintLessonScript(input) {
         if (!['repeat', 'open'].includes(step.practice.mode)) add('error', 'PRACTICE_MODE', lesson.id, step, 'Practice mode must be repeat or open');
         if (step.practice.mode === 'open') {
           openTurns++;
-          if (!legacy) for(const code of openDialogueErrors(step,input)) add('error',code,lesson.id,step,'Open dialogue requires a Chinese action prompt and cached spoken context/prompt.');
+          if (!legacy) for(const code of openDialogueErrors(step,input)) add('error',code,lesson.id,step,'Open dialogue requires an English response slot, Chinese task and cached spoken context/prompt.');
           if (!legacy && (!hasText(step.practice.taskIntent) || !Array.isArray(step.practice.modelAnswers) ||
               !step.practice.modelAnswers.length || step.practice.modelAnswers.some(answer => !hasText(answer) || hanCount(answer)))) {
             add('error', 'OPEN_TASK', lesson.id, step, 'Open turn needs an intent and English model answers');

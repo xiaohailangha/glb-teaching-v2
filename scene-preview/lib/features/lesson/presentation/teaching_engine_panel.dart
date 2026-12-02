@@ -914,50 +914,71 @@ class _Summary extends StatelessWidget {
     final counts = s['counts'] as Map? ?? {},
         sentences = List<String>.from(s['sentences'] ?? []),
         review = List<String>.from(s['review'] ?? []);
-    Widget copy(String value, {Color color = Colors.white70}) => Text(
-      value,
-      style: TextStyle(
-        fontFamily: 'NotoSansSC',
-        fontSize: t.body,
-        color: color,
-        height: 1.35,
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        copy('本次实际表现', color: _mint),
-        SizedBox(height: t.gap),
-        if (sentences.isNotEmpty) ...[
-          LearningText(
-            sentences.last,
-            controller: c,
-            size: t.sentence,
-            animate: false,
-          ),
-          SizedBox(height: t.gap),
-        ],
-        copy(
-          counts.isEmpty
-              ? '正在整理本次实际记录。'
-              : '跟读 ${counts['follow'] ?? 0} · 提示表达 ${counts['supported'] ?? 0} · 变式 ${counts['transfer'] ?? 0}',
-        ),
-        SizedBox(height: t.gap),
-        if (review.isNotEmpty) copy('待复习：${review.join('、')}', color: _amber),
-        if ((s['skipped'] ?? 0) > 0) copy('跳过 ${s['skipped']} 段，未记作完成。'),
-        if (reviewContent != null)
-          Expanded(child: SingleChildScrollView(child: reviewContent))
-        else
-          const Spacer(),
-        Text(
-          '完整 ${c.courseReviewWords.length} 词词表 · 用右箭头查看',
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 280;
+        final gap = compact ? 4.0 : t.gap;
+        Widget copy(String value, {Color color = Colors.white70}) => Text(
+          value,
           style: TextStyle(
             fontFamily: 'NotoSansSC',
-            fontSize: t.caption,
-            color: Colors.white54,
+            fontSize: compact ? 13 : t.body,
+            color: color,
+            height: 1.35,
           ),
-        ),
-      ],
+        );
+        final countsText = counts.isEmpty
+            ? '正在整理本次实际记录。'
+            : '跟读 ${counts['follow'] ?? 0} · 提示表达 ${counts['supported'] ?? 0} · 变式 ${counts['transfer'] ?? 0}';
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            copy('本次实际表现', color: _mint),
+            SizedBox(height: gap),
+            if (sentences.isNotEmpty) ...[
+              LearningText(
+                sentences.last,
+                controller: c,
+                size: compact ? 22 : t.sentence,
+                animate: false,
+              ),
+              SizedBox(height: gap),
+            ],
+            Wrap(
+              spacing: 12,
+              runSpacing: compact ? 2 : gap,
+              children: [
+                copy(countsText),
+                if (review.isNotEmpty)
+                  copy('待复习：${review.join('、')}', color: _amber),
+              ],
+            ),
+            SizedBox(height: gap),
+            if ((s['skipped'] ?? 0) > 0) copy('跳过 ${s['skipped']} 段，未记作完成。'),
+            if (reviewContent != null) reviewContent!,
+          ],
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                key: const ValueKey('lesson-summary-scroll'),
+                child: content,
+              ),
+            ),
+            SizedBox(height: gap),
+            Text(
+              '完整 ${c.courseReviewWords.length} 词词表 · 用右箭头查看',
+              style: TextStyle(
+                fontFamily: 'NotoSansSC',
+                fontSize: t.caption,
+                color: Colors.white54,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -33,7 +33,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
 
 (async()=>{
  const browser=await (useWebkit?webkit:chromium).launch(useWebkit?{}:{executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+silence]});
- const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1,ignoreHTTPSErrors:!strictTls,serviceWorkers:'block',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1'});
+ const context=await browser.newContext({viewport:{width:844,height:interactive?.compactSummary?310:390},isMobile:true,hasTouch:true,deviceScaleFactor:1,ignoreHTTPSErrors:!strictTls,serviceWorkers:'block',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1'});
  const report={engine:useWebkit?'Playwright WebKit Windows':'Chrome with iPhone Safari UA',realSafariPhone:false,local,paidSpeechCalls:0,realAccountWrites:0,backendMocked:true,reviewMocked:true,nicknameSource:'Actual cached Tencent Leo/SOE synthetic-account fixture',humanMic:false,coverageLimits:['No real learner or phone used.','ASR and grade protocol may be fixture-driven; cloud accuracy is a separate backend report.','A software GPU draw sample does not establish actual phone FPS.'],unexpected:[],pageerrors:[],failedHttp:[],consoleErrors:[],audioGets:[],blockedAudioGets:[],sessions:[],frameSamples:[],screenshots:[],legacyLiveHttp:[],vadRequests:[],classSockets:[],reviewRequests:[],gradeRequests:[],addressRequests:[]};
  report.origin=origin;report.strictTls=strictTls;report.ignoreHTTPSErrors=!strictTls;report.ipNetworkRequests=[];report.webSocketBackendMocked=true;report.webSocketEvidence='Main classroom transport is browser-route mocked; this run does not claim a real authenticated WebSocket upgrade. Real public unauthenticated 401 and actual cloud provider evidence are checked separately.';
  const release=fs.existsSync(path.join(build,'scene-release.json'))?JSON.parse(fs.readFileSync(path.join(build,'scene-release.json'))):{revision:'unpublished-local-remediation',mainSha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(build,'main.dart.js'))).digest('hex')};report.revision=release.revision;report.mainSha256=release.mainSha256;report.mediaManifestFiles=JSON.parse(fs.readFileSync(path.join(media,'asset-manifest.json'))).files.length;assert(report.mediaManifestFiles>=125);
@@ -220,7 +220,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
   await page.goto(origin+prefix,{waitUntil:'domcontentloaded'});await page.locator('flutter-view').waitFor({state:'attached',timeout:60000});const placeholder=page.locator('flt-semantics-placeholder');if(await placeholder.count())await placeholder.evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true})));
   report.capabilities=await page.evaluate(()=>({webgl2:!!document.createElement('canvas').getContext('webgl2'),audioContext:!!window.AudioContext,audioWorklet:!!window.AudioWorkletNode}));
   await page.getByText('hello',{exact:true}).waitFor({state:'attached',timeout:180000});await shot('home-mobile');await frames('welcome original quality',60);
-  slow=true;if(!useWebkit){const cdp=await context.newCDPSession(page);await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:220,downloadThroughput:65536,uploadThroughput:32768,connectionType:'cellular3g'});report.network='CDP slow 3G after model ready; local audio fulfillment also delayed';}else report.network='Delayed local audio responses after model ready; WebKit has no Chrome CDP';
+  slow=!interactive?.uiOnly;if(slow&&!useWebkit){const cdp=await context.newCDPSession(page);await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:220,downloadThroughput:65536,uploadThroughput:32768,connectionType:'cellular3g'});report.network='CDP slow 3G after model ready; local audio fulfillment also delayed';}else report.network=slow?'Delayed local audio responses after model ready; WebKit has no Chrome CDP':'Unthrottled isolated layout probe';
   if(rapidProbe){
    const {record}=await select(lessons[0]);
    const right=await button('跳过当前小段').boundingBox(),left=await button('返回上一小段').boundingBox();assert(right&&left);
@@ -268,7 +268,13 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    const lesson=lessons.find(lesson=>lesson.id===interactive.lessonId);assert(lesson);assert(option('--mic-wav'),'An interaction test needs an explicitly named microphone WAV fixture');
    const {record}=await select(lesson);const targetIndex=lesson.steps.findIndex(step=>step.id===interactive.startStepId);assert(targetIndex>=0);
    let targetEntrySourceId=(await snapshot()).sources.length;
-   for(let i=0;i<targetIndex;i++){if(i===targetIndex-1)targetEntrySourceId=(await snapshot()).sources.length;await click(button('跳过当前小段'));await page.waitForTimeout(90);}
+   const targetStep=lesson.steps[targetIndex];let targetFound=false;
+   for(let i=0;i<=lesson.steps.length;i++){
+    if(await page.getByText(targetStep.board.zh,{exact:true}).last().isVisible().catch(()=>false)) {targetFound=true;break;}
+    targetEntrySourceId=(await snapshot()).sources.length;
+    await click(button('跳过当前小段'));await page.waitForTimeout(60);
+   }
+   assert(targetFound,'Could not navigate to the actual target board before summary');
    scenarioArmed=true;
    if(gateMicrophoneUntilPrompt&&!interactive.openEcho){const hash=lesson.steps[targetIndex].audio?.sha256;assert(hash,'Gated microphone fixture must enter a teacher audio step');await waitSource(hash,record.firstSourceId);await page.evaluate(hash=>window.v4ArmMicrophoneFixture(hash),hash);}
    if(interactive.openEcho){
@@ -276,14 +282,14 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
     const contextClip=lesson.replyClips[practice.contextClipId],promptClip=lesson.replyClips[practice.promptClipId];assert(contextClip&&promptClip);
     const contextVoice=await waitSource(contextClip.audio.sha256,targetEntrySourceId,true),promptVoice=await waitSource(promptClip.audio.sha256,contextVoice.id+1,true);
     assert(contextVoice.endedAt&&!contextVoice.stoppedAt&&promptVoice.endedAt&&!promptVoice.stoppedAt,'Dialogue context and Chinese prompt must play completely');assert(promptVoice.audioTime>=contextVoice.audioTime+contextClip.audio.duration-1/48000,'Chinese handoff interrupted context voice on the actual AudioContext sample clock');
-    const promptLabel=current.board.prompt,contextLabel=`${current.board.context.speaker}: “${current.board.context.en}”（${current.board.context.zh}）`;
+    const promptLabel=current.board.en,contextLabel=`${current.board.context.speaker}: "${current.board.context.en}" · ${current.board.context.zh}`;
     await page.getByText(promptLabel,{exact:true}).last().waitFor({state:'attached'});await page.getByText(contextLabel,{exact:true}).last().waitFor({state:'attached'});await shot('open-before-answer');
     const promptBox=await page.getByText(promptLabel,{exact:true}).last().boundingBox(),contextBox=await page.getByText(contextLabel,{exact:true}).last().boundingBox();assert(promptBox&&contextBox);assert(promptBox.height>contextBox.height*1.2,'Chinese prompt is not visually more prominent than context');
     assert.equal(report.gradeRequests.filter(x=>!x.held).length,0,'Synthetic learner spoke before complete open-turn context');
     await page.evaluate(()=>window.v4SetMicrophoneFixtureEnabled(true));
     const echoFixture=interactive.turns[current.id][0];await page.getByText(echoFixture.hint,{exact:true}).waitFor({state:'attached',timeout:25000});
     await page.evaluate(()=>window.v4SetMicrophoneFixtureEnabled(false));
-    const answer=page.locator('[flt-semantics-identifier="guided-model-answer"]');await answer.waitFor({state:'attached',timeout:5000});assert.equal((await answer.innerText()).trim(),practice.modelAnswers[0]);await page.waitForTimeout(400);
+    const answer=page.locator('[flt-semantics-identifier="guided-model-answer"]');await answer.waitFor({state:'attached',timeout:5000});assert.equal((await answer.innerText()).trim(),`Try: "${practice.modelAnswers[0]}"`);await page.waitForTimeout(400);
     const samples=[];for(let i=0;i<6;i++){const box=await answer.boundingBox();assert(box);const name='open-echo-green-'+i+'.png',png=await page.screenshot({path:path.join(output,name)});report.screenshots.push(name);const pixels=greenTextPixels(png,box);assert(pixels.count>=8,'Model answer has no rendered green text');samples.push({at:Date.now(),...pixels});if(i<5)await page.waitForTimeout(650);}
     const brightness=samples.map(s=>s.meanRGB.reduce((sum,c)=>sum+c,0));assert(Math.max(...brightness)-Math.min(...brightness)>2,'Persistent green answer did not visibly breathe');
     const echoRequest=report.gradeRequests.find(x=>!x.held&&x.input.stepId===current.id&&x.fixture.source==='context_echo');assert(echoRequest&&echoRequest.fixture.showModelAnswer===true,'Context-echo response was not delivered');assert.equal(echoRequest.fixture.passed,false);assert.equal(echoRequest.earlyAtStart,false);assert(echoRequest.clientStart.sentAt>=promptVoice.endedAt,'Open capture began before context and Chinese prompt completed');
@@ -298,7 +304,20 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    if(interactive.minEarlyPassed)assert(report.interaction.actualEarlyPasses>=interactive.minEarlyPassed,'Actual VAD onset during teacher playback was not observed for enough passing responses');
    for(const expected of interactive.expectedGradeOutcomes??[])assert(consumed.some(request=>request.input.stepId===expected.stepId&&request.fixture.passed===expected.passed&&(expected.confirmed===undefined||(request.fixture.confirmed??true)===expected.confirmed)&&(!expected.redWords||expected.redWords.every(word=>request.fixture.redWords?.includes(word)))),'Scripted grading outcome was not reached: '+JSON.stringify(expected));
    const correction=consumed.find(request=>request.fixture.redWords?.includes('pen'));if(correction){const start=correction.at-state.timeOrigin,guideHashes=new Set((lesson.feedback.wordCorrection??[]).map(clip=>clip.audio.sha256)),guide=state.sources.find(source=>source.startAt>=start&&guideHashes.has(source.sha)),example=guide&&state.sources.find(source=>source.id===guide.id+1);assert(guide&&guide.endedAt&&!guide.stoppedAt,'Pen correction guide did not play to completion');assert(example?.sha===lesson.replays['pen.'].audio.sha256&&example.endedAt&&!example.stoppedAt,'Correction did not seamlessly follow with cached isolated pen voice');report.interaction.penCorrection={guide,example,orderedComplete:true};}
-   if(interactive.untilSummary){await page.getByText(interactive.review,{exact:true}).waitFor({state:'attached',timeout:5000});report.interaction.summaryReviewVisible=true;}
+   if(interactive.untilSummary){
+    const review=page.getByText(interactive.review,{exact:true});await review.waitFor({state:'attached',timeout:5000});report.interaction.summaryReviewVisible=true;
+    if(interactive.compactSummary){
+     const pending=page.getByText(/待复习：/);await pending.waitFor({state:'attached'});
+     const viewport=page.viewportSize();assert.equal(viewport.width,844);assert.equal(viewport.height,310);
+     const before=await review.boundingBox();assert(before&&before.height>=30,'Two-sentence review has no full text height');
+     // Scroll the summary itself, leaving the outer arrows in their fixed lane.
+     const arrow=await button('下一页').boundingBox().catch(()=>null);
+     await page.mouse.move(before.x+Math.min(40,before.width/2),Math.min(220,before.y+10));await page.mouse.wheel(0,500);await page.waitForTimeout(400);
+     const after=await review.boundingBox();assert(after&&after.y+after.height<=264,'Review final line remains clipped below the summary viewport');
+     await shot('compact-summary-complete');
+     report.compactSummary={verified:true,viewport,reviewBefore:before,reviewAfter:after,pendingReviewPresent:true,wholeSummaryScroll:true,realSafariPhone:false};
+    }
+   }
    if(interactive.expectedCorrection){
      const wanted=interactive.expectedCorrection,correction=consumed.find(x=>x.input.stepId===wanted.stepId&&x.fixture.redWords?.includes(wanted.word));assert(correction,'No target word correction reached');
      const after=correction.at-state.timeOrigin,guideHashes=[...(lesson.feedback.wordFocus??[]),...(lesson.feedback.wordCorrection??[])].map(x=>x.audio.sha256);
@@ -328,7 +347,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    for(let i=0;i<lesson.steps.length;i++){
     const step=lesson.steps[i];
     if(step.speech){const source=await waitSource(step.audio.sha256,next,true);next=source.id+1;cursor=next;record.naturalClips.push({stepId:step.id,...source});if(record.naturalClips.length%10===0)console.log(JSON.stringify({stage:'natural-memory-play',id:lesson.id,played:record.naturalClips.length}));}
-    else if(step.practice){if(step.practice.mode==='open'){await page.getByText(step.practice.modelAnswers[0],{exact:true}).last().waitFor({state:'attached',timeout:10000});if(li===0&&step.id===lesson.steps.find(item=>item.practice?.mode==='open').id)await frames('waiting keeps original animation budget',60,700);}await click(button('跳过当前小段'));}
+    else if(step.practice){if(step.practice.mode==='open'){await page.getByText(`Try: "${step.practice.modelAnswers[0]}"`,{exact:true}).last().waitFor({state:'attached',timeout:10000});if(li===0&&step.id===lesson.steps.find(item=>item.practice?.mode==='open').id)await frames('waiting keeps original animation budget',60,700);}await click(button('跳过当前小段'));}
    }
    await page.getByText('本次实际表现',{exact:true}).waitFor({state:'attached',timeout:10000});
    const closing=[...(lesson.feedback?.closing??[]),...(addressPack.clips.closing??[])].map(clip=>clip.audio.sha256),lastNatural=record.naturalClips.at(-1).id;

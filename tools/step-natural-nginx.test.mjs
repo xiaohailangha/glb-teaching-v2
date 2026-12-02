@@ -71,3 +71,12 @@ test('ambiguous or unexpected production layout is rejected',()=>{
   assert.throws(()=>rewriteTrialSnippet(original+'\n# END isolated Step trial'));
   assert.throws(()=>rewriteTrialSnippet(original.replace('location = /api/auth/guided/live','location /api/auth/guided/live')));
 });
+test('V8 upgrade keeps routed Nginx identical and rollback closes existing trial-only routes',()=>{
+  const live=rewriteTrialSnippet(original);
+  assert.equal(rewriteTrialSnippet(live),live);
+  const closed=rewriteTrialSnippet(live,{closed:true});
+  for(const route of trialExactRoutes)assert(closed.includes(`location = ${route} { return 503; }`));
+  for(const [modifier,route]of trialAddedRoutes)assert(closed.includes(`location ${modifier} ${route} { return 503; }`));
+  assert.equal(splitTrialSnippet(closed)[0],splitTrialSnippet(live)[0]);
+  assert.equal(splitTrialSnippet(closed)[2],splitTrialSnippet(live)[2]);
+});

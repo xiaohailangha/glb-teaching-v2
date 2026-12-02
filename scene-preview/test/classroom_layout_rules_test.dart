@@ -194,7 +194,11 @@ void main() {
                   '$id ${f.c.currentCard['id']} $size after=$after: $error',
                 );
               }
-              expect(find.byType(Scrollable), findsNothing);
+              if (f.c.currentCard['summary'] == true) {
+                expect(find.byKey(const ValueKey('lesson-summary-scroll')), findsOneWidget);
+              } else {
+                expect(find.byType(Scrollable), findsNothing);
+              }
               // SVG uses a FittedBox internally to fit its illustration. No
               // enclosing board, text or interactive control may be scaled.
               final imageFitters = find.descendant(

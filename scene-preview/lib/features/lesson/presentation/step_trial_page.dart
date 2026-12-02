@@ -631,9 +631,9 @@ class StepTrialPanel extends StatelessWidget {
         if (open) ...[
           if (contextLine != null)
             Padding(
-              padding: EdgeInsets.only(bottom: compact ? 7 : 12),
+              padding: EdgeInsets.only(bottom: compact ? 4 : 12),
               child: Text(
-                '${contextLine['speaker'] ?? 'Leo'}: “${contextLine['en'] ?? ''}”（${contextLine['zh'] ?? ''}）',
+                '${contextLine['speaker'] ?? 'Leo'}: "${contextLine['en'] ?? ''}" · ${contextLine['zh'] ?? ''}',
                 key: const ValueKey('open-dialogue-context'),
                 maxLines: 2,
                 style: TextStyle(
@@ -642,12 +642,20 @@ class StepTrialPanel extends StatelessWidget {
                   height: 1.3,
                 ),
               ),
+            )
+          else
+            Padding(
+              padding: EdgeInsets.only(bottom: compact ? 4 : 12),
+              child: Text(
+                'Your turn · 自由表达',
+                style: TextStyle(fontSize: type.caption, color: Colors.white60),
+              ),
             ),
           Text(
-            board['prompt'] as String? ?? '轮到你回应',
+            board['en'] as String? ?? 'You: "…"',
             key: const ValueKey('open-dialogue-prompt'),
             style: TextStyle(
-              fontSize: compact ? 25 : 34,
+              fontSize: compact ? 24 : 34,
               fontWeight: FontWeight.w500,
               color: Colors.white,
             ),
@@ -707,11 +715,15 @@ class StepTrialPanel extends StatelessWidget {
             ),
           ),
         Padding(
-          padding: EdgeInsets.only(top: compact ? 5 : 12),
+          padding: EdgeInsets.only(top: compact ? 3 : 12),
           child: ValueListenableBuilder<String>(
             valueListenable: session.speaking.modelAnswer,
             builder: (context, answer, _) => GuidedModelAnswerText(
-              answer: answer.isEmpty ? _sampleAnswer() : answer,
+              answer: open
+                  ? 'Try: "${answer.isEmpty ? _sampleAnswer() : answer}"'
+                  : answer.isEmpty
+                  ? _sampleAnswer()
+                  : answer,
               fontSize: compact ? 17 : type.body,
               visible: answer.isNotEmpty,
             ),
@@ -746,7 +758,10 @@ class _LessonReview extends StatelessWidget {
         builder: (context, opacity, child) =>
             Opacity(opacity: opacity, child: child),
         child: Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 6),
+          padding: EdgeInsets.only(
+            top: compact ? 2 : 8,
+            bottom: compact ? 0 : 6,
+          ),
           child: Text(
             review,
             style: TextStyle(

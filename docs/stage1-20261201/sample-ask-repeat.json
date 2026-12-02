@@ -663,13 +663,13 @@
       "id": "s39",
       "stage": "dialogue",
       "board": {
-        "prompt": "轮到你回应",
         "zh": "没听清名字，请对方再说一遍",
         "context": {
-          "speaker": "Leo",
+          "speaker": "Ben",
           "en": "I'm Ben.",
           "zh": "我叫本。"
-        }
+        },
+        "en": "You: \"…\""
       },
       "practice": {
         "mode": "open",
@@ -695,7 +695,7 @@
         "promptClipId": "prompt_s39",
         "contextClipId": "context_name",
         "context": {
-          "speaker": "Leo",
+          "speaker": "Ben",
           "text": "I'm Ben.",
           "zh": "我叫本。",
           "echoHint": "这是我刚才报的名字，试着请我再说一遍。"
@@ -706,13 +706,13 @@
       "id": "s41",
       "stage": "dialogue",
       "board": {
-        "prompt": "轮到你回应",
         "zh": "这次听清名字了，向对方道谢",
         "context": {
-          "speaker": "Leo",
+          "speaker": "Ben",
           "en": "I'm Ben.",
           "zh": "我叫本。"
-        }
+        },
+        "en": "You: \"…\""
       },
       "practice": {
         "mode": "open",
@@ -735,7 +735,7 @@
         "promptClipId": "prompt_s41",
         "contextClipId": "repeat_name",
         "context": {
-          "speaker": "Leo",
+          "speaker": "Ben",
           "text": "I'm Ben.",
           "zh": "我叫本。",
           "echoHint": "这是我刚才报的名字，试着向我道谢。"

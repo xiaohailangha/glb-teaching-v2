@@ -75,9 +75,7 @@ class SpeakingSession {
   String? _trialSessionId;
   String? get trialSessionId =>
       _trialSessionId ??
-      (_reader is TrialReader
-          ? _reader.serverSessionId
-          : null);
+      (_reader is TrialReader ? _reader.serverSessionId : null);
   final transcript = ValueNotifier<String>('');
   final modelAnswer = ValueNotifier<String>('');
   final feedback = ValueNotifier<String>('');
@@ -89,7 +87,15 @@ class SpeakingSession {
   late final AutomaticReader _reader = _createReader();
   AutomaticReader _createReader() {
     void onTranscript(String text) {
-      if (!_closed && active.value) transcript.value = text;
+      if (!_closed && active.value) {
+        // Keep raw capture evidence in TrialReader. A bilingual single-Han
+        // hypothesis is hidden only from the English repeat caption until
+        // the server can confirm its pronunciation and normalize the reply.
+        final singleHan =
+            _practice?['mode'] == 'repeat' &&
+            RegExp(r'^[\u3400-\u9fff][。！？.!?\s]*$').hasMatch(text.trim());
+        transcript.value = singleHan ? '' : text;
+      }
     }
 
     void onSpeechStart() {

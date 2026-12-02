@@ -39,14 +39,18 @@ export function rewriteTrialSnippet(original,{closed=false}={}) {
     const matches=[...next.matchAll(pattern)];
     if(matches.length!==1)throw Error('Expected one trial location: '+route);
     const old=matches[0][0];
-    if(!old.includes('proxy_pass http://127.0.0.1:5296;'))throw Error('Unexpected existing trial upstream');
+    if(!old.includes('proxy_pass http://127.0.0.1:5296;')&&!old.includes('proxy_pass http://127.0.0.1:5298;'))throw Error('Unexpected existing trial upstream');
     let replacement=closed?`  location = ${route} { return 503; }`:old.replace('proxy_pass http://127.0.0.1:5296;','proxy_pass http://127.0.0.1:5298;');
     if(!closed) replacement=replacement.replace(/proxy_read_timeout \d+s;/g,`proxy_read_timeout ${route.endsWith('/live')?'65':'15'}s;`).replace(/proxy_send_timeout \d+s;/g,'proxy_send_timeout 8s;');
     next=next.replace(old,replacement);
   }
   for(const [modifier,route]of trialAddedRoutes) {
-    if(next.includes(`location ${modifier} ${route} `))throw Error('Trial route already exists: '+route);
-    next+='\n'+addedBlock(modifier,route,closed);
+    if(next.includes(`location ${modifier} ${route} `)) {
+      const pattern=new RegExp('^  location '+escape(modifier)+' '+escape(route)+' \\{\\n[\\s\\S]*?^  \\}', 'gm');
+      const matches=[...next.matchAll(pattern)];
+      if(matches.length!==1||!matches[0][0].includes('proxy_pass http://127.0.0.1:5298;'))throw Error('Unexpected existing trial route: '+route);
+      if(closed)next=next.replace(matches[0][0],addedBlock(modifier,route,true).trimEnd());
+    } else next+='\n'+addedBlock(modifier,route,closed);
   }
   const result=prefix+next+suffix;
   const [newPrefix,,newSuffix]=splitTrialSnippet(result);

@@ -10,7 +10,7 @@ process.chdir(root);
 const args=process.argv.slice(2),options={};
 for(let i=0;i<args.length;i++){
   if(args[i]==='--apply')options.apply=true;
-  else if(['--build','--backend','--media','--verification'].includes(args[i]))options[args[i].slice(2)]=path.resolve(args[++i]);
+  else if(['--build','--backend','--media','--verification','--baseline-dir'].includes(args[i]))options[args[i].slice(2)]=path.resolve(args[++i]);
   else throw Error('Unknown publisher option: '+args[i]);
 }
 for(const name of ['build','backend','media','verification'])if(!options[name])throw Error('Required --'+name);
@@ -46,11 +46,12 @@ for(const entry of neural.files){
  const bytes=await fs.readFile(path.join(options.build,'trial-vad',neural.key,entry.name));
  if(bytes.length!==entry.bytes||sha(bytes)!==entry.sha256)throw Error('VAD resource integrity failure');
 }
-const folder=path.join(root,'work/step-natural-20261201/deploy'),baseline=await readJSON(path.join(folder,'remote-baseline.json'));
+const folder=options['baseline-dir']??path.join(root,'work/step-natural-20261201/deploy'),baseline=await readJSON(path.join(folder,'remote-baseline.json'));
 const protection=await readJSON(path.join(folder,'protection-baseline.json'));
 const legacy=await readJSON(path.join(root,'work/step-v6-baseline.json'));
 const snippet='/etc/nginx/snippets/pillrill-glb-teaching.conf';
-const nginx=rewriteTrialSnippet(baseline.nginx[snippet]),closed=rewriteTrialSnippet(baseline.nginx[snippet],{closed:true});
+const nginx=baseline.trialUpgrade?baseline.nginx[snippet]:rewriteTrialSnippet(baseline.nginx[snippet]);
+const closed=rewriteTrialSnippet(baseline.nginx[snippet],{closed:true});
 const inventory=[];
 async function walk(directory,relative=''){
   for(const entry of (await fs.readdir(directory,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))){
@@ -65,9 +66,10 @@ await walk(options.build);
 const webArchive=path.join(folder,'web.tar.gz');
 await command('tar',['-czf',webArchive,'-C',options.build,'.']);
 const manifest={schema:'snow-speaks.step-natural-publication/1',release,backend,media:media.files,neural,
+  trialUpgrade:baseline.trialUpgrade??null,
   verification,webFiles:inventory,webArchiveSha256:sha(await fs.readFile(webArchive)),
   baseline:{...protection,formalTree:baseline.formalTree,trialRelease:baseline.trialRelease,
-    certificates:legacy.certificates,dataTree:legacy.dataTree,dependencies:legacy.dependencies,modelCors:legacy.modelCors},
+    certificates:baseline.protection?.certificates??legacy.certificates,dataTree:legacy.dataTree,dependencies:legacy.dependencies,modelCors:legacy.modelCors},
   snippetPath:snippet,nginxOriginal:baseline.nginx[snippet],nginxCandidate:nginx,nginxClosed:closed,
   intentionalConfigurationChanges:[snippet],formalStaticAndBackendChangesAllowed:false};
 await fs.writeFile(path.join(folder,'publication-manifest.json'),JSON.stringify(manifest,null,2)+'\n');

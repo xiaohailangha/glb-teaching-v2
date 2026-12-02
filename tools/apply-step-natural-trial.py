@@ -213,13 +213,23 @@ def main(upload):
         require(parts[0] == old_parts[0] and parts[1].split(MARKERS[1], 1)[1] == old_parts[1].split(MARKERS[1], 1)[1], 'Non-trial Nginx mutation')
     protect(base, snippet, manifest['nginxOriginal'])
     require(json.loads((TRIAL / 'scene-release.json').read_text()) == base['trialRelease'], 'Current trial changed concurrently')
-    require(not UNIT.exists(), 'Trial systemd unit already exists; require an explicit upgrade plan')
-    require(':5298 ' not in run(['ss', '-ltnp']), 'Independent trial port is busy')
+    upgrade = manifest.get('trialUpgrade')
+    previous_current = None
+    if upgrade:
+        require(UNIT.is_file() and digest(UNIT) == upgrade['unitSha256'], 'Trial unit changed concurrently')
+        require((INSTALL / 'current').is_symlink(), 'Expected existing trial link')
+        previous_current = (INSTALL / 'current').resolve()
+        require(str(previous_current) == upgrade['current'] and previous_current.parent == INSTALL / 'releases', 'Unexpected current trial')
+        require(json.loads((previous_current / 'backend-manifest.json').read_text())['contentSha256'] == upgrade['backendContentSha256'], 'Previous trial backend differs')
+        require(':5298 ' in run(['ss', '-ltnp']) and run(['systemctl', 'is-active', SERVICE]).strip() == 'active', 'Previous trial unavailable')
+    else:
+        require(not UNIT.exists(), 'Trial systemd unit already exists; require an explicit upgrade plan')
+        require(':5298 ' not in run(['ss', '-ltnp']), 'Independent trial port is busy')
     require(digest(upload / 'web.tar.gz') == manifest['webArchiveSha256'], 'Web upload mismatch')
     require(digest(upload / 'backend.tar.gz') == backend['archiveSha256'], 'Backend upload mismatch')
     identifier = release['revision'] + '-' + backend['contentSha256'][:12]
     destination = INSTALL / 'releases' / identifier
-    require(not destination.exists() and not (INSTALL / 'current').exists(), 'Immutable candidate path already exists')
+    require(not destination.exists() and (bool(upgrade) or not (INSTALL / 'current').exists()), 'Immutable candidate path already exists')
     destination.parent.mkdir(parents=True, exist_ok=True)
     extract(upload / 'backend.tar.gz', destination)
     validate_inventory(destination, backend['files'], ['backend-manifest.json'])
@@ -252,11 +262,13 @@ def main(upload):
     (destination / 'node_modules').symlink_to(FORMAL / 'node_modules', target_is_directory=True)
     (destination / '.secrets').mkdir(mode=0o700)
     (destination / '.secrets/tencent.json').symlink_to(FORMAL / '.secrets/tencent.json')
-    (INSTALL / 'current').symlink_to(destination, target_is_directory=True)
     cache = pathlib.Path('/var/cache/snow-speaks-step-trial')
     cache.mkdir(mode=0o700, exist_ok=True)
     rollback = INSTALL / 'rollback' / identifier
     rollback.mkdir(parents=True)
+    if upgrade:
+        shutil.copy2(UNIT, rollback / 'unit.previous.conf')
+        (rollback / 'current.previous.txt').write_text(str(previous_current))
     (rollback / 'nginx.original.conf').write_text(manifest['nginxOriginal'])
     (rollback / 'nginx.closed.conf').write_text(manifest['nginxClosed'])
     unit = f'''[Unit]
@@ -289,10 +301,19 @@ TasksMax=128
 WantedBy=multi-user.target
 '''
     (rollback / 'unit.conf').write_text(unit)
-    atomic_text(UNIT, unit)
     routed, swapped = False, False
+    service_switched = False
     continuity = FormalContinuity()
     try:
+        continuity.start()
+        service_switched = True
+        if upgrade:
+            run(['systemctl', 'stop', SERVICE])
+        link = INSTALL / '.current-candidate'
+        require(not link.exists() and not link.is_symlink(), 'Concurrent trial link switch')
+        link.symlink_to(destination, target_is_directory=True)
+        os.replace(link, INSTALL / 'current')
+        atomic_text(UNIT, unit)
         run(['systemctl', 'daemon-reload'])
         run(['systemctl', 'start', SERVICE])
         for attempt in range(30):
@@ -312,15 +333,17 @@ WantedBy=multi-user.target
         require(status == 401, 'Read-only shared login store is unavailable')
         require(http('/api/auth/learning/progress', 5298)[0] == 404, 'Trial process exposes formal learning route')
         require(processes() == base['processes'], 'Formal/admin process changed before cutover')
-        continuity.start()
-        atomic_text(snippet, manifest['nginxCandidate'])
-        try:
-            run(['nginx', '-t'])
-        except BaseException:
-            atomic_text(snippet, manifest['nginxOriginal'])
-            raise
-        routed = True
-        run(['systemctl', 'reload', 'nginx'])
+        if upgrade:
+            require(manifest['nginxCandidate'] == manifest['nginxOriginal'], 'Upgrade must preserve Nginx bytes')
+        else:
+            atomic_text(snippet, manifest['nginxCandidate'])
+            try:
+                run(['nginx', '-t'])
+            except BaseException:
+                atomic_text(snippet, manifest['nginxOriginal'])
+                raise
+            routed = True
+            run(['systemctl', 'reload', 'nginx'])
         os.rename(TRIAL, rollback / 'web-v6')
         try:
             os.rename(candidate, TRIAL)
@@ -363,7 +386,8 @@ WantedBy=multi-user.target
                       formalAndAdminProcesses=base['processes'], formalApiRestarts=0, formalAdminRestarts=0,
                       formalPublicContinuity=continuity_report,
                       modelContractUnchanged=True, modelCorsUnchanged=True, tlsUnchanged=True,
-                      intentionalNginxChanges=[str(snippet)], nonTrialNginxBytesUnchanged=True,
+                      intentionalNginxChanges=[] if upgrade else [str(snippet)], nonTrialNginxBytesUnchanged=True,
+                      trialUpgrade=bool(upgrade), previousTrialRestorable=bool(upgrade),
                       nicknameCacheIndependent=True, loginDatabaseReadOnly=True, productionLearningWrites=0,
                       previousClientAssetsRetained=True, registryVersions={pathlib.Path(e['path']).stem: e['sha256'] for e in lessons},
                       neuralMimeChecks=checks, rollbackDirectory=str(rollback), trialHealth=health)
@@ -372,13 +396,22 @@ WantedBy=multi-user.target
     except BaseException as original:
         continuity.stop()
         if routed:
-            atomic_text(snippet, manifest['nginxClosed'])
+            atomic_text(snippet, manifest['nginxOriginal'] if upgrade else manifest['nginxClosed'])
             run(['nginx', '-t'])
             run(['systemctl', 'reload', 'nginx'])
         if swapped:
             os.rename(TRIAL, rollback / 'failed-web')
             os.rename(rollback / 'web-v6', TRIAL)
-        subprocess.run(['systemctl', 'stop', SERVICE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if service_switched:
+            subprocess.run(['systemctl', 'stop', SERVICE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if upgrade and service_switched:
+            atomic_text(UNIT, (rollback / 'unit.previous.conf').read_text())
+            link = INSTALL / '.current-rollback'
+            require(not link.exists() and not link.is_symlink(), 'Concurrent trial rollback')
+            link.symlink_to(previous_current, target_is_directory=True)
+            os.replace(link, INSTALL / 'current')
+            run(['systemctl', 'daemon-reload'])
+            run(['systemctl', 'start', SERVICE])
         require(processes() == base['processes'], 'Formal process protection failed during rollback')
         # No raw provider error, token, env or recording bytes enter the report.
         raise RuntimeError('Publication failed; trial ' + ('APIs closed and prior frontend restored' if routed else 'routing unchanged') + '; formal/admin processes unchanged: ' + type(original).__name__ + ': ' + str(original)[:250]) from None
