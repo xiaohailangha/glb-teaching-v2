@@ -268,13 +268,16 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    const lesson=lessons.find(lesson=>lesson.id===interactive.lessonId);assert(lesson);assert(option('--mic-wav'),'An interaction test needs an explicitly named microphone WAV fixture');
    const {record}=await select(lesson);const targetIndex=lesson.steps.findIndex(step=>step.id===interactive.startStepId);assert(targetIndex>=0);
    let targetEntrySourceId=(await snapshot()).sources.length;
-   const targetStep=lesson.steps[targetIndex];let targetFound=false;
+   const targetStep=lesson.steps[targetIndex],targetContext=targetStep.board.context;
+   const targetLabel=targetContext?`${targetContext.speaker}: "${targetContext.en}" · ${targetContext.zh}`:targetStep.board.en;
+   let targetFound=false;
    for(let i=0;i<=lesson.steps.length;i++){
-    if(await page.getByText(targetStep.board.zh,{exact:true}).last().isVisible().catch(()=>false)) {targetFound=true;break;}
+    if(await page.getByText(targetLabel,{exact:true}).count()) {targetFound=true;break;}
     targetEntrySourceId=(await snapshot()).sources.length;
     await click(button('跳过当前小段'));await page.waitForTimeout(60);
    }
    assert(targetFound,'Could not navigate to the actual target board before summary');
+   console.log(JSON.stringify({stage:'target-board',stepId:targetStep.id,label:targetLabel}));
    scenarioArmed=true;
    if(gateMicrophoneUntilPrompt&&!interactive.openEcho){const hash=lesson.steps[targetIndex].audio?.sha256;assert(hash,'Gated microphone fixture must enter a teacher audio step');await waitSource(hash,record.firstSourceId);await page.evaluate(hash=>window.v4ArmMicrophoneFixture(hash),hash);}
    if(interactive.openEcho){

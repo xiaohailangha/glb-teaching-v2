@@ -916,7 +916,8 @@ class _Summary extends StatelessWidget {
         review = List<String>.from(s['review'] ?? []);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxHeight < 280;
+        final compact = MediaQuery.sizeOf(context).height < 440 ||
+            constraints.maxHeight < 280;
         final gap = compact ? 4.0 : t.gap;
         Widget copy(String value, {Color color = Colors.white70}) => Text(
           value,

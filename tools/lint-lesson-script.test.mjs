@@ -28,6 +28,11 @@ test('open dialogue rejects a large English target and requires performed contex
  assert(has(check(draft=>{delete draft.steps.find(s=>s.id==='s45').practice.promptClipId;}),'OPEN_SPOKEN_PROMPT_REQUIRED'));
  assert(has(check(draft=>{draft.steps.find(s=>s.id==='s45').board.context.en="I'm Ben.";}),'OPEN_CONTEXT_BOARD'));
 });
+test('open boards require a cue-only initiating slot and an empty response slot',()=>{
+ assert(has(check(draft=>{draft.steps.find(s=>s.id==='s43').board.en='You: "…"';}),'OPEN_INITIATION_SLOT'));
+ assert(has(check(draft=>{draft.steps.find(s=>s.id==='s43').board.en='You: "… water …"';}),'OPEN_INITIATION_SLOT'));
+ assert(has(check(draft=>{draft.steps.find(s=>s.id==='s45').board.en='You: "… pen …"';}),'OPEN_RESPONSE_SLOT'));
+});
 test('adjacent identical English demonstration is rejected before production', () => {
   const report=check(draft=>{
     const first=draft.steps.findIndex(step=>step.speech?.lang==='en');
