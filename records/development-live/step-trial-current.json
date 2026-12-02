@@ -1,128 +1,137 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-01T15:08:09.664Z",
-  "status": "released-awaiting-real-phone-acceptance",
+  "verifiedAt": "2026-12-02T01:49:51.703Z",
+  "status": "v9-released-awaiting-real-phone-retest",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v8",
-    "mainSha256": "3d4ae1921d212001662a9388260d06aa7c9f89e192d36d3acf8bcae6d34b6d8e",
-    "mainFile": "main.3d4ae1921d212001.dart.js",
-    "bootstrapFile": "flutter_bootstrap.124c5ace79228090.js",
-    "indexFile": "index.40f63ee00401f363.html"
+    "revision": "step-trial-20261201-v9",
+    "mainSha256": "a9fc9328aef20ff5633ee67a7f9d3182b54cf8cad6d4a79ffe10652e521cd87b",
+    "mainFile": "main.a9fc9328aef20ff5.dart.js",
+    "bootstrapFile": "flutter_bootstrap.ed89edbeb34fae48.js",
+    "indexFile": "index.3b286e1c3113b941.html"
   },
   "appBranch": "stage2/step-classroom-20261201",
   "serverBranch": "stage2/step-classroom-20261201",
-  "engineBasis": "Complete local V7 remediation plus targeted natural-English, open-dialogue and acoustic-gate fixes; packaged as V8.",
   "source": {
-    "app": "92ecba2975b715c5cb37907e14966d1f41c5631c",
-    "backendArtifact": "44f5870633d7e48f052632cafacf96a8f55bc102",
-    "backendTestSource": "41e39d3069f311e7e169348d52abe0bea5547234"
+    "app": "f673c7eb709e4279d6709dbce4be9ec6bdfd8be8",
+    "server": "c7bdeb039b9b104500af95835d045d93cacdaf0f"
   },
   "lessons": [
     {
       "id": "sample-borrow-a-pen",
       "title": "向身边的人借一支笔",
-      "lessonVersion": "85cc3ec6bc7644d7c507a49315392395a24aef2e2774b18425b113abbdf018b1",
+      "lessonVersion": "5dfbb67ae1d254b51096f6899932ea49b29b7a2b119f4956ef28b0189e1385cf",
       "steps": 43
     },
     {
       "id": "sample-order-water",
       "title": "口渴时自然地要杯水",
-      "lessonVersion": "c7d8655a0a1a659f2584c7a634cdb8e4b9edfdab943fd837afc541752d1aa409",
+      "lessonVersion": "3167d9892ee168e18671efb14d715c18306f557ea1c0a9433416f9d27cd86b4d",
       "steps": 43
     },
     {
       "id": "sample-ask-repeat",
       "title": "没听清名字时请对方重说",
-      "lessonVersion": "d24de1aa255155dff92aee881a70c58e3e0f9b0d1c7bd97e0a9b334a9e8aa6e2",
+      "lessonVersion": "af5e9e09ae10e08dd6b1f4c3f4d6f17c20882fb146922593d57e6c1c1b1e2ffa",
       "steps": 42
     }
   ],
-  "media": {
-    "clipsChecked": 154,
-    "prosodyChecks": 94,
-    "publicFiles": 125,
-    "publicBytes": 2727415,
-    "acceptedNewRecordings": 13,
-    "contextWords": 8,
-    "commaNormalizedPhrases": 5,
-    "preservedChecks": 86,
-    "voice": 403008,
-    "speed": 0,
-    "exactSourcePcmSlices": true,
-    "sayCorrectionVerified": true,
-    "manifestSha256": "4992a6a4e776c87adef0f35ef243f012055cb733bbce7900653dd68553938eda",
-    "displayPunctuationPreserved": true,
-    "teachingContextForNewIsolatedWords": true,
-    "losslessSourcePcmSlices": true,
-    "noAdjacentIdenticalEnglishAudio": true,
-    "weakArticleAIsOnlyContextualContentSlice": true,
-    "allOriginalChineseAndQualifiedEnglishRetained": true
+  "asr": {
+    "engine": "16k_zh_en_2.0",
+    "hanRescue": {
+      "words": [
+        "I",
+        "a",
+        "hi"
+      ],
+      "wordMinimum": 82,
+      "overallMinimum": 82,
+      "phoneMinimum": 70,
+      "exactPhoneSequences": true
+    },
+    "fixedExactPartialRequiresPassingSoe": true
   },
   "openDialogue": {
+    "mixedEnglishChineseBoard": true,
+    "initiatingSlots": [
+      "You: \"… pen …\"",
+      "You: \"… water …\""
+    ],
+    "responseSlot": "You: \"…\"",
+    "counterpartyContextSmall": true,
+    "referencePrefix": "Try:",
     "cachedContextThenChinesePrompt": true,
-    "largeEnglishCounterpartyLineForbidden": true,
-    "contextEchoDeterministicallyRejected": true,
-    "echoImmediatelyRevealsModelAnswer": true,
-    "greenAnswerKeepsBreathing": true
+    "contextEchoRejected": true,
+    "persistentGreenReference": true
   },
   "grading": {
-    "phrases": {
+    "highWord": {
+      "overall": 70,
+      "completion": 0.98,
+      "contentWord": 68,
+      "functionWord": 50,
+      "isolatedWord": 70,
+      "individualPhoneVetoDisabled": true
+    },
+    "fastMinimum": {
       "overall": 70,
       "contentWord": 65,
       "functionWord": 50,
-      "corePhone": 40
+      "isolatedWord": 70
     },
-    "isolated": {
-      "overall": 70,
-      "word": 70,
-      "everyPhone": 50
+    "reviewMinimum": {
+      "contentWord": 60
     },
-    "grayReview": {
-      "contentWord": 60,
-      "corePhone": 38
-    },
-    "severeWordOrPhoneErrorsCannotBeOverriddenByModel": true,
-    "missingContentWordsRejected": true,
-    "exactTranscriptCannotOverrideWeakPronunciation": true,
-    "preciseCorrectionPositions": true,
-    "openConfidenceMinimumWhenPresent": 0.75,
-    "openVoicedDurationMinimumMs": 120
+    "borderlinePhones": "Multiple collapsed phones or severe core-vowel errors only; supported linked p/b/t/d/k/g before stops or y/w.",
+    "exactPartialRequiresLiteralTargetAndPassingSoe": true,
+    "redPositionsMatchFailedWords": true,
+    "missingAndWrongWordsRemainRejected": true
+  },
+  "summary": {
+    "compactViewport": [
+      844,
+      310
+    ],
+    "wholeMiddleContentScrollable": true,
+    "statsAndPendingReviewFlowTogether": true,
+    "completeTwoSentenceReviewVerified": true
+  },
+  "media": {
+    "audioFilesPreserved": 121,
+    "alignedSpeechClipsPreserved": 154,
+    "allAudioAndTimingUnchanged": true,
+    "newRecordings": 0,
+    "voice": 403008,
+    "speed": 0,
+    "publicFiles": 125,
+    "publicBytes": 2727394
   },
   "tests": {
     "flutter": {
-      "passed": 372,
+      "passed": 375,
       "skipped": 1,
       "failed": 0
     },
-    "dartAnalysis": {
-      "errors": 0,
-      "warnings": 0,
-      "existingStyleInfo": 191
-    },
     "backend": {
-      "total": 163,
-      "passed": 163,
+      "passed": 171,
       "failed": 0
     },
     "tools": {
-      "total": 36,
-      "passed": 36,
+      "passed": 50,
       "failed": 0
     }
   },
   "backend": {
-    "contentSha256": "b1ae4e2fb32cd48b95132f6f080c60ae5ab6465481273dec389851a1469a0d0a",
-    "archiveSha256": "79cce4f53d3fc5dc14fdf7efef70ceff2f51cf1557e305fc6af07748797bc1b2",
-    "independentEntry": "step-trial-server.mjs",
+    "contentSha256": "50f9f1e730172cfd8104573bf1521cef549a6b1ce3e6bde5c24f106a36e83996",
     "listen": "127.0.0.1:5298",
+    "independentEntry": "step-trial-server.mjs",
     "readonlyExistingLoginDatabase": true,
     "productionLearningWrites": 0,
     "exactRegistryVersions": {
-      "sample-borrow-a-pen": "85cc3ec6bc7644d7c507a49315392395a24aef2e2774b18425b113abbdf018b1",
-      "sample-order-water": "c7d8655a0a1a659f2584c7a634cdb8e4b9edfdab943fd837afc541752d1aa409",
-      "sample-ask-repeat": "d24de1aa255155dff92aee881a70c58e3e0f9b0d1c7bd97e0a9b334a9e8aa6e2"
+      "sample-borrow-a-pen": "5dfbb67ae1d254b51096f6899932ea49b29b7a2b119f4956ef28b0189e1385cf",
+      "sample-order-water": "3167d9892ee168e18671efb14d715c18306f557ea1c0a9433416f9d27cd86b4d",
+      "sample-ask-repeat": "af5e9e09ae10e08dd6b1f4c3f4d6f17c20882fb146922593d57e6c1c1b1e2ffa"
     }
   },
   "protection": {
@@ -134,6 +143,16 @@
     "formalBackendAndConfigHashesProtected": 61,
     "formalApiRestarts": 0,
     "formalAdminRestarts": 0,
+    "formalAndAdminProcesses": {
+      "5296": {
+        "pid": 2286614,
+        "startTicks": "279293088"
+      },
+      "5297": {
+        "pid": 234212,
+        "startTicks": "225531060"
+      }
+    },
     "formalPublicContinuity": {
       "intervalMs": 500,
       "probes": 12,
@@ -143,40 +162,44 @@
       ],
       "failed": 0
     },
+    "nginxBytesUnchanged": true,
+    "nginxReloads": 0,
+    "tlsUnchanged": true,
     "modelContractUnchanged": true,
     "modelCorsUnchanged": true,
-    "nonTrialNginxBytesUnchanged": true,
-    "tlsUnchanged": true,
-    "intentionalNginxChanges": [
-      "/etc/nginx/snippets/pillrill-glb-teaching.conf"
-    ],
     "previousClientAssetsRetained": true
   },
   "evidence": {
     "aggregate": {
-      "path": "work/step-natural-20261201/verification.json",
-      "sha256": "b22e33022c217d8411f6b156ad63af962cfc059d5db604df160838998e7f1231"
+      "path": "work/v9-20261202/verification.json",
+      "sha256": "d422ac2fca31aefb0097f4dc68b19786f93de021825a36cc7adcc754e14067c9"
     },
     "publication": {
-      "path": "work/step-natural-20261201/deploy/published.json",
-      "sha256": "15360d9b894b5cef61a9bb5f1ddb8daa662fb088acfaae8459ad20a87d36840f"
+      "path": "work/v9-20261202/deploy/published.json",
+      "sha256": "e2fc1d072ea9b11531fb1ccc0c72e4f1ad58434c9e7d688ee59c5aa412d7f0ec"
+    },
+    "publicAssets": {
+      "path": "work/v9-20261202/deploy/public-asset-verification.json",
+      "sha256": "0afdeaef31975ada8aa646bd80b32b65653d94c9bc47c396711bfcfbd4076d2c"
     },
     "browser": [
       {
-        "path": "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-natural-v8-open-echo-verified/report.json",
-        "sha256": "e81d241181aed0cb48d209c23de83b8cc1f5c5af448edd9bbb873bd0293ed84a",
+        "path": "work/step-remediation-20261201/browser-chrome-mobile-local-interaction-pillrill-v9-final-summary2/report.json",
+        "sha256": "81a671e71810a46c2b18aae53977a088e7a9e12787d50d380075627db6ec07cf",
         "passed": true
       }
     ],
     "artifactIsolation": {
-      "path": "../server/work/step-natural-20261201/artifact-isolation.json",
-      "sha256": "852f8134722fe1b626af1e3d211dc2108fb31ce254364661f7ee077eb61072e3"
+      "path": "../server/work/v9-20261202/artifact-isolation.json",
+      "sha256": "d5879835325b83c00e1425a9be40a19e2c67fbe79cd9fc8f1d11c8bf8091bc10"
     }
   },
   "rollout": {
-    "realPhoneAcceptance": false,
+    "v8IphoneFeedbackAddressed": true,
+    "v9RealPhoneAcceptance": false,
+    "browserUsesSyntheticMicAndAsrFixtures": true,
     "bulkProductionPaused": true,
     "automationPaused": true,
-    "next": "User iPhone Safari live-microphone and listening acceptance; browser evidence uses explicit fixtures."
+    "next": "User iPhone Safari V9 real-microphone and listening retest."
   }
 }
