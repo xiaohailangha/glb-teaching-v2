@@ -1,76 +1,146 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-03T04:03:59.275Z",
-  "status": "v15-lightweight-u01-released-iphone-review-pending",
+  "verifiedAt": "2026-12-03T06:15:21.836Z",
+  "status": "v16-three-lightweight-lessons-with-nickname-synthesis",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v15",
-    "mainSha256": "2e8d295918c860fbd46da41285c8a482087362cefde3d800b8856bd554ce2d8c",
-    "mainFile": "main.2e8d295918c860fb.dart.js",
-    "bootstrapFile": "flutter_bootstrap.e7d9a8088f8a1c37.js",
-    "indexFile": "index.6d5c52ca7d791b20.html"
+    "revision": "step-trial-20261201-v16",
+    "mainSha256": "8a474317fcf59a3a79cc2e27c2c2a0687c62c3c3f1fbcfbc569eaa1823c73623",
+    "mainFile": "main.8a474317fcf59a3a.dart.js",
+    "bootstrapFile": "flutter_bootstrap.4edb44cd093e30b0.js",
+    "indexFile": "index.5305795f12e6c0c1.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "89d2c854c93b65e2b50d11e66de2d5da7963671b",
-    "server": "dac7c50d72dacbc0efd534b97f9c721307005450"
+    "app": "bc78948c55a5032d1709aa160d5d1566c559b715",
+    "server": "adff53d9175e9aac8c230ef19269f88b3211e782"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v14",
-      "mainSha256": "ec569e49ba211cc51cef0d956e18c71db58cbcc51474eeb2810e8c1f7d1ff5f6",
-      "mainFile": "main.ec569e49ba211cc5.dart.js",
-      "bootstrapFile": "flutter_bootstrap.32dd9b6d2ed1642a.js",
-      "indexFile": "index.07372856acc8d09f.html"
+      "revision": "step-trial-20261201-v15",
+      "mainSha256": "2e8d295918c860fbd46da41285c8a482087362cefde3d800b8856bd554ce2d8c",
+      "mainFile": "main.2e8d295918c860fb.dart.js",
+      "bootstrapFile": "flutter_bootstrap.e7d9a8088f8a1c37.js",
+      "indexFile": "index.6d5c52ca7d791b20.html"
     },
-    "backendContentSha256": "c0c608ba564a8cae740c135e366f8ea1df33b44362480a1eb2fd47d3cb72f818",
-    "historicalV14Evidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/evidence/previous-v14-status.json",
-      "sha256": "54e946c9e9fdc4ad9b4b6e04f19cdfe5696e6b4246562aa6b8caa32b5906bbd9"
+    "backendContentSha256": "770ee613d754243172372d4e159c898aa107d2801ae5a190e237d146862fb16b",
+    "evidence": {
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/previous-v15-status.json",
+      "sha256": "f962cd2c6383d687cf4d036b580bc1e4c5ab484a95d41c35ee58cdcb0fdf0bee"
     },
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v15-770ee613d754"
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v16-93712eaa6b5e"
   },
   "lessons": [
     {
       "id": "U01-01",
       "title": "第一次见面，互相问到名字",
       "registrySha256": "85c9a2882dcb973d601f221663add1b7df8f258b6afc5472b194f510edbca5f0",
-      "archive": "media/lessons/U01-01",
-      "archiveManifestSha256": "e33bf5ace5fc66596817883657e2cc4b4aa243fcee7b82b1385378548857d4c0",
       "steps": 29,
-      "repeatSteps": 7,
-      "openTurns": 2,
+      "speech": 20,
+      "repeat": 7,
+      "open": 2,
+      "vocabulary": [
+        "hi",
+        "i'm",
+        "name",
+        "your"
+      ],
+      "ordinaryAudioSeconds": 42.695,
+      "mp3": 51,
+      "reusedMp3": 51,
+      "newMp3": 0,
+      "newByLanguage": {
+        "zh": 0,
+        "en": 0
+      },
+      "clipsChecked": 47,
+      "prosodyChecks": 32,
+      "drySpeech": true,
+      "archiveManifestSha256": "e33bf5ace5fc66596817883657e2cc4b4aa243fcee7b82b1385378548857d4c0",
+      "sourceSha256": "5e4778684321c373a0aad3e1758af543b0b2e480f011f34833389c78b0ce99ca",
       "lintErrors": 0,
-      "lintWarnings": 0
+      "lintWarnings": 0,
+      "archive": "media/lessons/U01-01"
+    },
+    {
+      "id": "U02-01",
+      "title": "完全没听清时，请对方重说",
+      "registrySha256": "f5c96c052bd3d4aa380633e34bbf6b1d12f244e5632cd1e4b683cc01586e535c",
+      "steps": 29,
+      "speech": 20,
+      "repeat": 7,
+      "open": 2,
+      "vocabulary": [
+        "sorry",
+        "again",
+        "say",
+        "could"
+      ],
+      "ordinaryAudioSeconds": 47.355,
+      "mp3": 49,
+      "reusedMp3": 39,
+      "newMp3": 10,
+      "newByLanguage": {
+        "zh": 7,
+        "en": 3
+      },
+      "clipsChecked": 45,
+      "prosodyChecks": 30,
+      "drySpeech": true,
+      "archiveManifestSha256": "2637c93bb2aeb5208be9c498f9f1e517acba2112f92204669fc09724f35e12db",
+      "sourceSha256": "9967ca5b26f9b7363150e62db3b1d06061d10a4a5663aabf6f3b2180c400bec1",
+      "lintErrors": 0,
+      "lintWarnings": 0,
+      "archive": "media/lessons/U02-01"
+    },
+    {
+      "id": "U02-02",
+      "title": "只听清一部分时，把猜测说出来",
+      "registrySha256": "21aea6f9bd3a1d7511dfe4bc99cf0c48f1c80e9f6c38d445bd3002a6441c7ec0",
+      "steps": 29,
+      "speech": 21,
+      "repeat": 6,
+      "open": 2,
+      "vocabulary": [
+        "was",
+        "that",
+        "no",
+        "thanks"
+      ],
+      "ordinaryAudioSeconds": 44.938,
+      "mp3": 51,
+      "reusedMp3": 38,
+      "newMp3": 13,
+      "newByLanguage": {
+        "zh": 9,
+        "en": 4
+      },
+      "clipsChecked": 50,
+      "prosodyChecks": 36,
+      "drySpeech": true,
+      "archiveManifestSha256": "c55bd9b145834a0f2164260b78c0caa3c29d20e76d3309a6bbd309ba2306fa14",
+      "sourceSha256": "d04442906ec10e733ab5cfed06439804dc509b944723597a0f4a56804e8330ad",
+      "lintErrors": 0,
+      "lintWarnings": 0,
+      "archive": "media/lessons/U02-02"
     }
   ],
   "media": {
-    "uniqueMp3": 51,
-    "files": 53,
-    "prosodyChecks": 32,
-    "alignedClips": 47,
-    "generated": 13,
-    "reused": 15,
+    "uniqueMp3": 102,
+    "files": 106,
     "drySpeech": true,
-    "publishedBytes": 1029922,
-    "combinedManifestSha256": "06537f4461ff51ccca91693c3c3f89ae085b9179697054e3b720afe7bbbe6481",
+    "publicBytes": 2282512,
+    "combinedManifestSha256": "3d8a552f295aa8eaf3f88d78b391a713ae599137c527ed61152eca032f83f40a",
     "voice": 403008,
     "speed": 0,
-    "publishedMp3ReusedByExactHash": 38,
-    "publishedNewEnglishMp3": 4,
-    "publishedNewChineseMp3": 9,
-    "synthesisEvidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/evidence/audio-reuse.json",
-      "sha256": "7f41873efcf0b00de1ccaee7062f4ae8d176429e54fa1e666c678dee41d7cb74"
-    },
-    "frozenLocalCourses": [
-      "U02-01",
-      "U02-02"
-    ]
+    "archiveProof": {
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/course-archives.json",
+      "sha256": "ed824e0078401814d240b610bff5e172f475cda1c504b88ec143141b4cb7ed92"
+    }
   },
   "asr": {
     "engine": "16k_en_large",
@@ -91,32 +161,63 @@
     "halfDuplexPreserved": true
   },
   "backend": {
-    "contentSha256": "770ee613d754243172372d4e159c898aa107d2801ae5a190e237d146862fb16b",
+    "contentSha256": "93712eaa6b5e12db2dfef95b0fdf4237cd453c5f2124a161404d8f0b28016e1a",
     "listen": "127.0.0.1:5298",
     "exactRegistryVersions": {
-      "U01-01": "85c9a2882dcb973d601f221663add1b7df8f258b6afc5472b194f510edbca5f0"
+      "U01-01": "85c9a2882dcb973d601f221663add1b7df8f258b6afc5472b194f510edbca5f0",
+      "U02-01": "f5c96c052bd3d4aa380633e34bbf6b1d12f244e5632cd1e4b683cc01586e535c",
+      "U02-02": "21aea6f9bd3a1d7511dfe4bc99cf0c48f1c80e9f6c38d445bd3002a6441c7ec0"
     },
     "loginDatabaseReadOnly": true,
     "productionLearningWrites": 0,
     "trialArtifact": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/artifact-isolation.json",
-      "sha256": "55e4ac8a67e6e5c53273dff6cd4690c6b3a588b3778f05eb5a07ebb1cdbdc423"
+      "path": "../media/trial-releases/step-trial-20261201-v16/artifact-isolation.json",
+      "sha256": "a11bc7afbd79f18067e9282b1303e364d976c2659cebaade893768a0e4d2962b"
+    }
+  },
+  "nickname": {
+    "synthesisEnabled": true,
+    "ttlMs": 86400000,
+    "clips": 5,
+    "playbackMoments": [
+      "opening",
+      "streak",
+      "recovery",
+      "closing"
+    ],
+    "protectedTrialCache": true,
+    "realTencentIsolatedEndpoint": {
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/nickname-cloud/report.json",
+      "sha256": "6106adfcac12754189ed9905cd303db655d9032efd38529f513aab9e1c90face"
+    },
+    "browserPlayback": {
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/nickname-playback-two-scenarios.json",
+      "sha256": "e4a2f967d61ced54c7aa30c3ea7e59ba098dc75c3c0623456b229b726e2a9783"
+    },
+    "focusedBrowserPlayback": {
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/browser-nickname/playback-evidence.json",
+      "sha256": "489d1f43413fa68db059ca09f9d39ce8fbd555c0ababd8bea0be9f455d7b4f0d"
+    },
+    "genericProbeReviewFixturePassed": false,
+    "publicAccessControl": {
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/probes/nickname-public.json",
+      "sha256": "e4377f854096526fc38899445898bd8cde5ba7036214b44378465f19596087e6"
     }
   },
   "localVerification": {
-    "flutterPassed": 309,
+    "flutterPassed": 311,
     "flutterTrialModePassed": 3,
     "serverPassed": 169,
     "appPassed": 7,
     "toolsPassed": 80,
     "adminPassed": 9,
     "releaseEvidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/evidence/verification.json",
-      "sha256": "efc3412f427bf5d7333d012095847b92ce77f31fcb869359bf0b0cbf03bbd170"
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/verification.json",
+      "sha256": "d8135da1f896a5849833bbb677987d701c2f8a7c4fdbd30ea2fbc8be8cd4d782"
     },
-    "dryBrowser": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/evidence/browser/report.json",
-      "sha256": "ad4feb693008a75fd887c770e91ebdaa6b6dd6b4ea9be9dac7d8a754aa9b7cbe"
+    "browser": {
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/browser-natural/report.json",
+      "sha256": "f850cfc98aa775d083d11a3618d4085e70e9a2783bdc06f20e2a3e592f641c5a"
     }
   },
   "publicVerification": {
@@ -151,20 +252,20 @@
     "modelParts": 89,
     "modelSha256": "b8af9ea92ea8c156272010987f5fdae1c5fa8c2d9dd9a1cf769c325443ae93a0",
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/deploy/published.json",
-      "sha256": "44757b4770eab99d756a2f711c4a7fe9c969d46355d7774c763f7aff1ce79a88"
+      "path": "../media/trial-releases/step-trial-20261201-v16/deploy/published.json",
+      "sha256": "0897bcc8872d5604c7381c59f5071c68229b6443d8dab728b9e07e4455445411"
     },
     "releaseProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/evidence/probes/release-post.json",
-      "sha256": "d081308187e575e8c1e7449df294703110141ae31e83f5c73d13036aec2ccd05"
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/probes/release-post.json",
+      "sha256": "d5e91b7ee70b044191f38cfc6da7e0ddb0294135c45494a90f5ed9bf1d48e562"
     },
     "modelProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/evidence/probes/model-post.json",
-      "sha256": "b86a7dd05dc06dfa677ca89d484b4209138d1801f388abdcd85a7a4714c90e07"
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/probes/model-post.json",
+      "sha256": "b6e2478d4bb114e1cfd262fab33c76fd6bfcd9f5acc1fbf59ea095ffd1fccba6"
     },
     "coldBrowser": {
-      "path": "../media/trial-releases/step-trial-20261201-v15/evidence/probes/cold-browser-post.json",
-      "sha256": "ce02c04c3ec9be3719e18e3dc4e22d4d2a29713207eef2c7deebc79dccfab4bf"
+      "path": "../media/trial-releases/step-trial-20261201-v16/evidence/probes/cold-browser-post.json",
+      "sha256": "bd80580890b009a60181ccc2799ae46640c97c037373056dc26455c8d43256f6"
     }
   },
   "rollout": {
@@ -172,12 +273,14 @@
     "automationPaused": true,
     "productionLock": "STOP",
     "authorizedCourseIds": [
-      "U01-01"
+      "U01-01",
+      "U02-01",
+      "U02-02"
     ],
     "browserUsesSyntheticMicAndAsrFixtures": true,
     "formalPilotRealPhoneAcceptance": false,
-    "next": "V15 U01-01 awaits iPhone lesson and repeat-grading review.",
+    "next": "V16 lightweight U02 and personalized playback await iPhone review.",
     "iphoneAcceptancePending": true,
-    "realIphoneV15Verified": false
+    "realIphoneV16Verified": false
   }
 }

@@ -10,13 +10,13 @@
 | --- | --- | --- |
 | 正式目录与设计源 | `server/data/guided/published-courses.json`、`server/data/guided/design-source.json` | 723 课、12 分类、78 单元，57 课当前已发布，666 课待制作。 |
 | 正式入口 | [正式发布记录](../../records/development-live/formal-library-current.json) | `/scene/` 现运行 `formal-library-20261125-v9`，57 课尚未切换。正式 API 5296，管理端 5297。 |
-| 过渡试课 | [试课发布记录](../../records/development-live/step-trial-current.json) | `/scene/step-trial/`、独立 5298。V15 沿用 V11 引擎，仅开放轻快版 `U01-01`，等待 iPhone 真机体验。 |
+| 过渡试课 | [试课发布记录](../../records/development-live/step-trial-current.json) | `/scene/step-trial/`、独立 5298。V16 开放轻快版 `U01-01 / U02-01 / U02-02`，按注册昵称生成称呼语音并缓存 24 小时。 |
 | 人物 | [人物发布记录](../../records/development-live/mobile-character-current.json) | Flutter Scene / WebGL2，沿用已验证的渲染质量及 89 分片模型。 |
 
 ## 执行顺序
 
-1. V15 按新单课模板重做 `U01-01`，采用纯净人声、四个核心新词和两轮直接开口对话。审稿材料在该课资产归档的 `source/`。继续保持 `STOP`、`productionPaused`（试课记录字段为 `bulkProductionPaused`）和 `automationPaused`。
-2. 下一步用 iPhone 验收 `U01-01` 的听感、课程节奏和跟读判题。`U02-01 / U02-02` 保留原归档，待另行授权按现行干声规范重做。正式综合接入及账号落库另行验收。其余课程重做保持暂停。
+1. V16 三课均采用纯净人声，每课 29 步、四个核心新词和两轮直接开口对话。审稿材料在各课资产归档的 `source/`。继续保持 `STOP`、`productionPaused`（试课记录字段为 `bulkProductionPaused`）和 `automationPaused`。
+2. `U01-01` 的轻快版与友好判题已取得用户反馈。两节 U02 和昵称播放已完成 V16 本地及浏览器核验，等待 iPhone 真机体验。正式综合接入及账号落库另行验收。其余课程重做保持暂停。
 3. 前三课通过后，按同一规范重做其余 54 课。全部 57 课与正式运行合同验收通过后，按授权切换唯一正式入口 `https://www.pillrill.com/scene/`。切换探针、真机与回滚窗口均通过后退役原引擎与临时试课。后续 666 课沿相同主线生产。
 
 ## 资产与文档
