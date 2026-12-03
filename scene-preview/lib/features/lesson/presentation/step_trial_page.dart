@@ -94,7 +94,9 @@ class _StepTrialPageState extends State<StepTrialPage>
       final entries = (index['lessons'] as List)
           .map((value) => Map<String, dynamic>.from(value as Map))
           .toList();
-      if (entries.length != 3) throw const FormatException();
+      if (entries.isEmpty || entries.length > 3) {
+        throw const FormatException();
+      }
       final loaded = <String, Map<String, dynamic>>{};
       await Future.wait(
         entries.map((entry) async {
