@@ -1,7 +1,7 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-03T03:18:09.535Z",
-  "status": "v14-page-vad-released-awaiting-iphone-refresh",
+  "verifiedAt": "2026-12-03T03:33:49.711Z",
+  "status": "v14-page-vad-released-iphone-refresh-verified",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
@@ -145,12 +145,66 @@
     "hotPathDecodeCalls": null,
     "syntheticMicrophoneAndAssessment": true,
     "realIphoneAcceptance": false,
-    "realIphoneRefreshAcceptance": false
+    "realIphoneRefreshAcceptance": true
   },
   "iphoneRefresh": {
-    "status": "pending",
+    "status": "passed",
     "scope": "V14 original-tab VAD refresh regression",
-    "expectedRefreshes": 3
+    "expectedRefreshes": 3,
+    "completedRefreshes": 3,
+    "sameOriginalTab": true,
+    "observedWasmOutOfMemory": 0,
+    "rounds": [
+      {
+        "number": 1,
+        "lessons": [
+          "U01-01",
+          "U02-01",
+          "U02-02"
+        ],
+        "workerCount": 1,
+        "inference": {
+          "count": 215,
+          "p50ms": 1,
+          "p95ms": 1,
+          "maxMs": 3
+        }
+      },
+      {
+        "number": 2,
+        "lessons": [
+          "U02-01",
+          "U02-02",
+          "U01-01"
+        ],
+        "workerCount": 1,
+        "inference": {
+          "count": 354,
+          "p50ms": 1,
+          "p95ms": 1,
+          "maxMs": 2
+        }
+      },
+      {
+        "number": 3,
+        "lessons": [
+          "U02-02",
+          "U01-01",
+          "U02-01"
+        ],
+        "workerCount": 1,
+        "inference": {
+          "count": 206,
+          "p50ms": 1,
+          "p95ms": 1,
+          "maxMs": 2
+        }
+      }
+    ],
+    "evidence": {
+      "path": "../media/trial-releases/step-trial-20261201-v14/evidence/probes/iphone-refreshes.json",
+      "sha256": "7a3710ac98ecaa206e5c98a9219adb498dfd4b140eadca69b3094806c9f3f3bc"
+    }
   },
   "backend": {
     "contentSha256": "c0c608ba564a8cae740c135e366f8ea1df33b44362480a1eb2fd47d3cb72f818",
@@ -229,6 +283,10 @@
     "coldBrowser": {
       "path": "../media/trial-releases/step-trial-20261201-v14/evidence/probes/cold-browser-post.json",
       "sha256": "26f017d86234aa6dda64bf9fa58123b3df80231b107d27f746157ec818c0392a"
+    },
+    "iphoneRefreshes": {
+      "path": "../media/trial-releases/step-trial-20261201-v14/evidence/probes/iphone-refreshes.json",
+      "sha256": "7a3710ac98ecaa206e5c98a9219adb498dfd4b140eadca69b3094806c9f3f3bc"
     }
   },
   "rollout": {
@@ -242,6 +300,6 @@
     ],
     "browserUsesSyntheticMicAndAsrFixtures": true,
     "formalPilotRealPhoneAcceptance": false,
-    "next": "Verify the VAD recovery on the original iPhone Safari tab. Other lessons remain paused."
+    "next": "Original-tab VAD refresh regression is verified. Broader lesson production remains paused."
   }
 }
