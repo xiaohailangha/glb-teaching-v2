@@ -43,7 +43,10 @@ class _Speaking extends Fake implements SpeakingSession {
 }
 
 class _Session extends LessonController implements LessonSession {
-  _Session({this.words = const ['pen', 'please', 'thank', 'you']}) {
+  _Session({
+    this.words = const ['pen', 'please', 'thank', 'you'],
+    this.answerFixture = 'Could I borrow a pen, please?',
+  }) {
     boardState.board.value = {
       'en': 'You: "…"',
       'zh': '向我开口借一支笔',
@@ -72,6 +75,7 @@ class _Session extends LessonController implements LessonSession {
   @override
   List<String> get courseReviewWords => words;
   final List<String> words;
+  final String answerFixture;
   int vocabularyLookups = 0;
   @override
   String reviewIpa(String word) {
@@ -105,7 +109,7 @@ class _Session extends LessonController implements LessonSession {
   Map<String, dynamic> get currentStep => {
     'practice': {
       'mode': 'open',
-      'modelAnswers': ['Could I borrow a pen, please?'],
+      'modelAnswers': [answerFixture],
     },
   };
   @override
@@ -140,9 +144,18 @@ class _Session extends LessonController implements LessonSession {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Widget _frame(_Session session, Size size, EdgeInsets safe) => MaterialApp(
+Widget _frame(
+  _Session session,
+  Size size,
+  EdgeInsets safe, {
+  bool reduceMotion = false,
+}) => MaterialApp(
   home: MediaQuery(
-    data: MediaQueryData(size: size, padding: safe),
+    data: MediaQueryData(
+      size: size,
+      padding: safe,
+      disableAnimations: reduceMotion,
+    ),
     child: Scaffold(
       backgroundColor: const Color(0xFF484A49),
       body: StepTrialPanel(
@@ -155,7 +168,7 @@ Widget _frame(_Session session, Size size, EdgeInsets safe) => MaterialApp(
 
 void main() {
   testWidgets(
-    'compact initiating turns show English slots and delayed Try reference',
+    'compact initiating turns show English slots and delayed answer reference',
     (tester) async {
       await loadTrialFonts();
       tester.view.devicePixelRatio = 1;
@@ -188,7 +201,7 @@ void main() {
         session.speaking.modelAnswer.value = 'Could I borrow a pen, please?';
         await tester.pump(const Duration(milliseconds: 300));
         expect(
-          find.text('Try: "Could I borrow a pen, please?"'),
+          find.text('正确答案: "Could I borrow a pen, please?"'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -256,8 +269,70 @@ void main() {
     );
   }
 
+  for (final size in [const Size(832, 322), const Size(844, 310)]) {
+    testWidgets('open dialogue rows have equal gaps at $size', (tester) async {
+      await loadTrialFonts();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final session = _Session(answerFixture: "Hi, I'm Kai. What's your name?");
+      session.boardState.board.value = {
+        'en': 'You: "…"',
+        'zh': '报上你的名字，再问问她叫什么',
+        'context': {
+          'speaker': 'Leo',
+          'en': "Hi! I'm Leo. What's your name?",
+          'zh': '嗨！我是利奥。你叫什么名字？',
+        },
+      };
+      const safe = EdgeInsets.fromLTRB(47, 0, 47, 21);
+      final contextLine = find.byKey(const ValueKey('open-dialogue-context'));
+      final prompt = find.byKey(const ValueKey('open-dialogue-prompt'));
+      final task = find.byKey(const ValueKey('open-dialogue-task'));
+      final answer = find.byKey(const ValueKey('guided-model-answer'));
+      await tester.pumpWidget(_frame(session, size, safe));
+      expect(answer, findsNothing);
+      final duringWait = [
+        contextLine,
+        prompt,
+        task,
+      ].map(tester.getRect).toList();
+      session.speaking.modelAnswer.value = session.answerFixture;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final rows = [
+        contextLine,
+        prompt,
+        task,
+        answer,
+      ].map(tester.getRect).toList();
+      final gaps = [
+        for (var row = 1; row < rows.length; row++)
+          rows[row].top - rows[row - 1].bottom,
+      ];
+      expect(gaps.first, greaterThan(0));
+      for (final gap in gaps.skip(1)) {
+        expect(gap, closeTo(gaps.first, .01));
+      }
+      expect(rows.take(3), orderedEquals(duringWait));
+      final lane = LessonLayout(size, safe: safe).reading;
+      for (final row in rows) {
+        expect(row.left, closeTo(lane.left, .01));
+      }
+      expect(rows.last.bottom, lessThanOrEqualTo(lane.bottom));
+      expect(tester.takeException(), isNull);
+      debugPrint(
+        'V21 open board $size row gaps: '
+        '${gaps.map((gap) => gap.toStringAsFixed(2)).join(", ")} px',
+      );
+      await tester.pumpWidget(const SizedBox());
+      session.dispose();
+    });
+  }
+
   testWidgets(
-    'two second answer appears green and keeps breathing after learner starts speaking',
+    'two second neon answer keeps breathing and honors reduced motion',
     (tester) async {
       await loadTrialFonts();
       tester.view.devicePixelRatio = 1;
@@ -285,15 +360,39 @@ void main() {
       final answer = find.byKey(const ValueKey('guided-model-answer'));
       expect(answer, findsOneWidget);
       expect(find.text('可以这样说'), findsNothing);
-      final first = tester.widget<Text>(answer).style!.color!;
-      expect(first.g, greaterThan(first.r));
+      final first = tester.widget<Text>(answer).style!;
+      expect(first.color!.g, greaterThan(first.color!.r));
+      expect(first.shadows, hasLength(3));
       session.speaking.transcript.value = 'Could I borrow';
       session.speaking.active.value = true;
       await tester.pump(const Duration(milliseconds: 750));
-      final second = tester.widget<Text>(answer).style!.color!;
-      expect(second, isNot(first));
+      final second = tester.widget<Text>(answer).style!;
+      expect(second.color, isNot(first.color));
+      for (var layer = 0; layer < 3; layer++) {
+        expect(
+          second.shadows![layer].color.a,
+          greaterThan(first.shadows![layer].color.a),
+        );
+        expect(
+          second.shadows![layer].blurRadius,
+          greaterThan(first.shadows![layer].blurRadius),
+        );
+      }
       await tester.pump(const Duration(seconds: 4));
       expect(answer, findsOneWidget);
+      await tester.pumpWidget(
+        _frame(
+          session,
+          const Size(844, 390),
+          const EdgeInsets.fromLTRB(47, 0, 47, 21),
+          reduceMotion: true,
+        ),
+      );
+      final still = tester.widget<Text>(answer).style!;
+      expect(still.shadows, hasLength(3));
+      expect(still.shadows!.every((shadow) => shadow.color.a > 0), isTrue);
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.widget<Text>(answer).style, still);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       session.dispose();
@@ -304,6 +403,14 @@ void main() {
       '莉莉，今天你把 A pen, please. 用在借笔的对话里，还愿意耐心听清楚，再开口说出自己的需要。'
       '你已经把想借什么说得很明确了，下次可以把 Thank you. 也接在后面，等对方递笔时再自然说出来。'
       '平时想借纸或者借橡皮时，也可以先用这句开头试一次，把要借的东西换成手边的东西。';
+  const multilineReview =
+      '$longReview\n\n'
+      '在教室里借文具时，可以先等对方抬头，再说出你想借的东西。'
+      '对方递过来后再道谢，把借笔和感谢连成两句自然的回应。'
+      '如果在家练习，就请家人拿着一支笔，等你开口借了再递给你。\n\n'
+      '下一轮把笔换成纸，先听同伴的回应，再说下一句。'
+      '也可以把问句分成两个意思清楚的小段，重点说清物品名称，用合适的语调讲完。'
+      '练完借纸，再换一次角色，从听对方开口开始，把这一轮对话完整做完。';
   for (final size in [const Size(844, 310), const Size(832, 322)]) {
     testWidgets(
       '$size compact summary shows the full growing review before vocabulary measurement',
@@ -332,10 +439,10 @@ void main() {
         );
         expect(find.text('AI点评'), findsOneWidget);
         expect(find.text(session.lessonTitle), findsNothing);
-        expect(
-          find.byKey(const ValueKey('trial-course-progress')),
-          findsOneWidget,
+        final courseProgress = find.byKey(
+          const ValueKey('trial-course-progress'),
         );
+        expect(courseProgress, findsOneWidget);
         final footer = find.text('完整 4 词词表 · 用右箭头查看');
         final footerPosition = tester.getTopLeft(footer);
         expect(session.vocabularyLookups, 0);
@@ -346,6 +453,12 @@ void main() {
         session.lessonReview.value = longReview;
         await tester.pump();
         expect(find.text(longReview), findsOneWidget);
+        final reviewText = find.text(longReview);
+        final reviewGap =
+            tester.getTopLeft(reviewText).dy -
+            tester.getBottomRight(courseProgress).dy;
+        expect(reviewGap, inInclusiveRange(16, 20));
+        expect(tester.widget<Text>(reviewText).style!.height, 1.58);
         final summaryScroll = find.byKey(
           const ValueKey('lesson-summary-scroll'),
         );
@@ -366,7 +479,7 @@ void main() {
           matching: find.byType(Scrollable),
         );
         final position = tester.state<ScrollableState>(scrollable).position;
-        expect(position.viewportDimension, greaterThan(125));
+        expect(position.viewportDimension, greaterThan(110));
         expect(
           tester.getRect(find.text(longReview)).bottom,
           lessThanOrEqualTo(tester.getRect(summaryScroll).bottom + 1),
@@ -381,6 +494,18 @@ void main() {
         expect(find.text('本课完整词表 · 4 词'), findsOneWidget);
         expect(find.text('AI点评'), findsNothing);
         expect(find.text(session.lessonTitle), findsOneWidget);
+        final fourWords = tester.widgetList<LearningText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('lesson-vocabulary-grid')),
+            matching: find.byType(LearningText),
+          ),
+        );
+        final fourRows = <double, int>{};
+        for (final word in fourWords) {
+          final top = tester.getTopLeft(find.byWidget(word)).dy;
+          fourRows[top] = (fourRows[top] ?? 0) + 1;
+        }
+        expect(fourRows.values, [2, 2]);
         expect(session.vocabularyLookups, greaterThan(0));
         expect(find.text(longReview), findsNothing);
         expect(find.byIcon(Icons.east_rounded), findsOneWidget);
@@ -393,6 +518,29 @@ void main() {
         expect(find.text('AI点评'), findsOneWidget);
         expect(find.text(longReview), findsOneWidget);
         expect(session.vocabularyLookups, measuredLookups);
+        session.lessonReview.value = multilineReview;
+        await tester.pump();
+        final multiline = find.text(multilineReview);
+        final scrollState = tester.state<ScrollableState>(scrollable).position;
+        final painted = tester.renderObject<RenderParagraph>(multiline);
+        expect(painted.text.toPlainText(), multilineReview);
+        expect(painted.didExceedMaxLines, isFalse);
+        expect(scrollState.maxScrollExtent, greaterThan(70));
+        await tester.drag(summaryScroll, const Offset(0, -500));
+        await tester.pumpAndSettle();
+        expect(scrollState.pixels, scrollState.maxScrollExtent);
+        expect(
+          tester.getRect(summaryScroll).bottom -
+              tester.getRect(multiline).bottom,
+          closeTo(14, .5),
+        );
+        expect(tester.getTopLeft(footer), footerPosition);
+        debugPrint(
+          'V21 summary ${size.width}x${size.height}: '
+          'review gap ${reviewGap.toStringAsFixed(1)}, '
+          'scroll extent ${scrollState.maxScrollExtent.toStringAsFixed(1)}, '
+          'last line padding 14, four-word rows ${fourRows.values.toList()}',
+        );
         await tester.pumpWidget(const SizedBox());
         session.dispose();
       },
@@ -475,6 +623,10 @@ void main() {
       await tester.pumpAndSettle();
       final next = find.byIcon(Icons.east_rounded);
       final previous = find.byIcon(Icons.west_rounded);
+      final courseProgress = find.byKey(
+        const ValueKey('trial-course-progress'),
+      );
+      final heading = find.text('本课完整词表 · 13 词');
       final grid = find.byKey(const ValueKey('lesson-vocabulary-grid'));
       final progress = find.byKey(
         const ValueKey('trial-vocabulary-page-progress'),
@@ -487,6 +639,14 @@ void main() {
       final capacity = session.reviewPageSize;
       expect(capacity, size.width == 600 ? inInclusiveRange(1, 5) : 6);
       final pages = session.reviewPageCount - 1;
+      final titleGap =
+          tester.getTopLeft(heading).dy -
+          tester.getBottomRight(courseProgress).dy;
+      expect(titleGap, inInclusiveRange(12, 16));
+      expect(
+        tester.getCenter(progress).dy,
+        closeTo(tester.getCenter(next).dy, .5),
+      );
       for (var page = 1; page <= pages; page++) {
         if (page > 1) {
           await tester.tap(next);
@@ -509,6 +669,33 @@ void main() {
         );
         expect(words.evaluate().length, inInclusiveRange(1, 6));
         expect(phonetics.evaluate().length, words.evaluate().length);
+        if (page == 1 && capacity == 6) {
+          final wordBoxes = tester
+              .widgetList<LearningText>(words)
+              .map((word) => tester.getRect(find.byWidget(word)))
+              .toList();
+          final ipaBoxes = tester
+              .widgetList<IpaText>(phonetics)
+              .map((ipa) => tester.getRect(find.byWidget(ipa)))
+              .toList();
+          final wordIpaGap = ipaBoxes.first.top - wordBoxes.first.bottom;
+          final rowGap = wordBoxes[3].top - ipaBoxes.first.bottom;
+          expect(wordBoxes[3].top, greaterThan(wordBoxes.first.top));
+          expect(wordIpaGap, greaterThanOrEqualTo(3));
+          expect(rowGap, greaterThanOrEqualTo(4));
+          expect(
+            (tester.getRect(grid).top - tester.getRect(heading).bottom) -
+                (lane.bottom - tester.getRect(grid).bottom),
+            closeTo(0, 4),
+          );
+          debugPrint(
+            'V21 vocabulary ${size.width}x${size.height}: '
+            'title gap ${titleGap.toStringAsFixed(1)}, '
+            'word to IPA ${wordIpaGap.toStringAsFixed(1)}, '
+            'row gap ${rowGap.toStringAsFixed(1)}, '
+            'capacity $capacity',
+          );
+        }
         for (final word in tester.widgetList<LearningText>(words)) {
           rendered.add(word.text);
           final wordBox = tester.getRect(find.byWidget(word));

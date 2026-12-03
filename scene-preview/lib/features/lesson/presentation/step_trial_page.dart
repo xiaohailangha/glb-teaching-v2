@@ -558,7 +558,7 @@ class StepTrialPanel extends StatelessWidget {
                             child: ValueListenableBuilder<Map<String, dynamic>>(
                               valueListenable: session.boardState.board,
                               builder: (context, board, _) =>
-                                  _board(context, board, type, compact),
+                                  _board(board, type, compact),
                             ),
                           ),
                         ),
@@ -631,6 +631,14 @@ class StepTrialPanel extends StatelessWidget {
                               ),
                             ),
                           )
+                        : complete
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: VocabularyFooter(
+                              controller: session,
+                              fontSize: type.caption,
+                            ),
+                          )
                         : Padding(
                             padding: EdgeInsets.only(top: footerTop, right: 8),
                             child: ValueListenableBuilder<String>(
@@ -660,79 +668,41 @@ class StepTrialPanel extends StatelessWidget {
     );
   }
 
-  Widget _board(
-    BuildContext context,
-    Map<String, dynamic> board,
-    LessonType type,
-    bool compact,
-  ) {
+  Widget _board(Map<String, dynamic> board, LessonType type, bool compact) {
     final en = board['en'] as String? ?? '', zh = board['zh'] as String? ?? '';
+    if (session.currentStep['practice']?['mode'] == 'open') {
+      return _openBoard(board, zh, type, compact);
+    }
     final ipa = board['ipa'] as String? ?? '', pos = board['pos'] as String?;
     final wordType = TrialType(layout.reading.size);
-    final open = session.currentStep['practice']?['mode'] == 'open';
-    final contextLine = board['context'] as Map?;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (open) ...[
-          if (contextLine != null)
-            Padding(
-              padding: EdgeInsets.only(bottom: compact ? 4 : 12),
-              child: Text(
-                '${contextLine['speaker'] ?? 'Leo'}: "${contextLine['en'] ?? ''}" · ${contextLine['zh'] ?? ''}',
-                key: const ValueKey('open-dialogue-context'),
-                maxLines: 2,
-                style: TextStyle(
-                  fontSize: type.caption,
-                  color: Colors.white60,
-                  height: 1.3,
-                ),
-              ),
-            )
-          else
-            Padding(
-              padding: EdgeInsets.only(bottom: compact ? 4 : 12),
-              child: Text(
-                'Your turn · 自由表达',
-                style: TextStyle(fontSize: type.caption, color: Colors.white60),
-              ),
-            ),
-          Text(
-            board['en'] as String? ?? 'You: "…"',
-            key: const ValueKey('open-dialogue-prompt'),
-            style: TextStyle(
-              fontSize: compact ? 24 : 34,
-              fontWeight: FontWeight.w500,
-              color: Colors.white,
-            ),
-          ),
-        ],
-        if (!open)
-          ValueListenableBuilder<(String, int?)>(
-            valueListenable: session.boardState.focus,
-            builder: (context, focus, _) =>
-                ValueListenableBuilder<List<Map<String, dynamic>>>(
-                  valueListenable: session.speaking.wordFeedback,
-                  builder: (context, _, _) => LearningText(
-                    en,
-                    controller: session,
-                    size: math.min(compact ? 28.0 : 44.0, type.main(en)),
-                    trailing: TeachingEnginePanel.wordClassTag(pos, wordType),
-                    trailingWidth: TeachingEnginePanel.wordClassWidth(
-                      pos,
-                      wordType,
-                    ),
-                    focusPhrase: focus.$1,
-                    focusOccurrence: focus.$2,
-                    animateFocus: true,
-                    waveWordMarks: true,
-                    redCorrections: true,
-                    animate: false,
+        ValueListenableBuilder<(String, int?)>(
+          valueListenable: session.boardState.focus,
+          builder: (context, focus, _) =>
+              ValueListenableBuilder<List<Map<String, dynamic>>>(
+                valueListenable: session.speaking.wordFeedback,
+                builder: (context, _, _) => LearningText(
+                  en,
+                  controller: session,
+                  size: math.min(compact ? 28.0 : 44.0, type.main(en)),
+                  trailing: TeachingEnginePanel.wordClassTag(pos, wordType),
+                  trailingWidth: TeachingEnginePanel.wordClassWidth(
+                    pos,
+                    wordType,
                   ),
+                  focusPhrase: focus.$1,
+                  focusOccurrence: focus.$2,
+                  animateFocus: true,
+                  waveWordMarks: true,
+                  redCorrections: true,
+                  animate: false,
                 ),
-          ),
-        if (!open && ipa.isNotEmpty)
+              ),
+        ),
+        if (ipa.isNotEmpty)
           IpaText(
             ipa,
             controller: session,
@@ -766,17 +736,92 @@ class StepTrialPanel extends StatelessWidget {
           child: ValueListenableBuilder<String>(
             valueListenable: session.speaking.modelAnswer,
             builder: (context, answer, _) => GuidedModelAnswerText(
-              answer: open
-                  ? 'Try: "${answer.isEmpty ? _sampleAnswer() : answer}"'
-                  : answer.isEmpty
-                  ? _sampleAnswer()
-                  : answer,
+              answer: answer.isEmpty ? _sampleAnswer() : answer,
               fontSize: compact ? 17 : type.body,
               visible: answer.isNotEmpty,
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _openBoard(
+    Map<String, dynamic> board,
+    String task,
+    LessonType type,
+    bool compact,
+  ) {
+    final dialogue = board['context'] as Map?;
+    final rows = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: compact ? 8 : 14,
+      children: [
+        Semantics(
+          identifier: 'open-dialogue-context',
+          child: Text(
+            dialogue == null
+                ? 'Your turn · 自由表达'
+                : '${dialogue['speaker'] ?? 'Leo'}: "${dialogue['en'] ?? ''}" · ${dialogue['zh'] ?? ''}',
+            key: dialogue == null
+                ? null
+                : const ValueKey('open-dialogue-context'),
+            maxLines: 2,
+            style: TextStyle(
+              fontSize: type.caption,
+              color: Colors.white60,
+              height: 1.3,
+            ),
+          ),
+        ),
+        Semantics(
+          identifier: 'open-dialogue-prompt',
+          child: Text(
+            board['en'] as String? ?? 'You: "…"',
+            key: const ValueKey('open-dialogue-prompt'),
+            style: TextStyle(
+              fontSize: compact ? 24 : 34,
+              fontWeight: FontWeight.w500,
+              color: Colors.white,
+              height: 1.3,
+            ),
+          ),
+        ),
+        if (task.isNotEmpty)
+          Semantics(
+            key: const ValueKey('open-dialogue-task'),
+            identifier: 'open-dialogue-task',
+            child: LearningText(
+              task,
+              controller: session,
+              size: type.body,
+              animate: false,
+              showWordFeedback: false,
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w400,
+                height: 1.3,
+                color: Color(0xFFBDE5DD),
+              ),
+            ),
+          ),
+        ValueListenableBuilder<String>(
+          valueListenable: session.speaking.modelAnswer,
+          builder: (context, answer, _) => GuidedModelAnswerText(
+            answer: '正确答案: "${answer.isEmpty ? _sampleAnswer() : answer}"',
+            fontSize: compact ? 17 : type.body,
+            visible: answer.isNotEmpty,
+            neonGlow: true,
+          ),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) => FittedBox(
+        alignment: Alignment.centerLeft,
+        fit: BoxFit.scaleDown,
+        child: SizedBox(width: bounds.maxWidth, child: rows),
+      ),
     );
   }
 
@@ -803,7 +848,7 @@ class _LessonReview extends StatelessWidget {
           style: TextStyle(
             fontFamily: 'NotoSansSC',
             fontSize: compact ? 13 : 16,
-            height: 1.4,
+            height: 1.58,
             color: const Color(0xFFBDE5DD),
           ),
         ),

@@ -502,6 +502,9 @@ class TeachingEnginePanel extends StatelessWidget {
       final stepSummary = c is LessonSession && c.phase == LessonPhase.complete;
       final card = stepSummary ? null : c.teachingCard!;
       final summary = stepSummary || card!['summary'] == true;
+      final headerHeight = stepSummary
+          ? t.headerRow + t.gap + 1.5 + (c.reviewPage == 0 ? 16 : 13)
+          : t.header;
       final board = card?['board'] as List? ?? const [];
       final objectScene =
           card?['repair'] == null &&
@@ -513,7 +516,7 @@ class TeachingEnginePanel extends StatelessWidget {
         children: [
           SizedBox(
             key: const ValueKey('trial-course-header'),
-            height: t.header,
+            height: headerHeight,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -549,6 +552,7 @@ class TeachingEnginePanel extends StatelessWidget {
                 SizedBox(height: t.gap),
                 LinearProgressIndicator(
                   key: const ValueKey('trial-course-progress'),
+                  semanticsLabel: stepSummary ? '课程进度' : null,
                   value: c.courseProgress,
                   minHeight: 1.5,
                   color: _mint.withValues(alpha: .75),
@@ -659,11 +663,12 @@ class _VocabularyLayout {
     this.geometry,
     this.words,
   ) {
-    final compactTrial = c is LessonSession && t.compact;
+    final stepVocabulary = c is LessonSession;
+    final compactTrial = stepVocabulary && t.compact;
     final scaler = MediaQuery.textScalerOf(context);
     final columnGap = compactTrial ? 10.0 : t.sectionGap;
     final chromeHeight =
-        scaler.scale(t.caption) * 1.4 + (compactTrial ? 0.0 : t.gap);
+        scaler.scale(t.caption) * 1.4 + (stepVocabulary ? 0.0 : t.gap);
     final ipaTargetHeight = compactTrial ? 24.0 : 44.0;
     final wordSize = math.max(17.0, 22 * t.scale);
     final ipaSize = math.max(16.0, 19 * t.scale);
@@ -717,26 +722,32 @@ class _VocabularyLayout {
       0.0,
       (ipaTargetHeight - (ipaLine * 1.15 + 2)) / 2,
     );
-    final ipaGap = compactTrial ? 1.0 : math.max(0.0, t.gap - ipaInset);
+    final ipaGap = compactTrial
+        ? 3.5
+        : math.max(stepVocabulary ? 3.5 : 0.0, t.gap - ipaInset);
     final wordHeight = math.max(
       scaler.scale(wordSize) * LearningText.lineHeight,
       scaler.scale(t.tag) * 1.35 + 4,
     );
+    final rowGap = stepVocabulary ? (compactTrial ? 5.0 : t.gap) : 0.0;
     final rowHeight =
         wordHeight +
         ipaGap +
         math.max(ipaTargetHeight, ipaLine * 1.3 + 2) +
-        (compactTrial ? 1.0 : t.sectionGap - ipaInset);
-    final rows = ((box.maxHeight - 2 * chromeHeight) / rowHeight).floor().clamp(
-      1,
-      6 ~/ columns,
-    );
+        (stepVocabulary ? 0.0 : t.sectionGap - ipaInset);
+    final footerHeight = stepVocabulary ? 0.0 : chromeHeight;
+    final rows =
+        ((box.maxHeight - chromeHeight - footerHeight + rowGap) /
+                (rowHeight + rowGap))
+            .floor()
+            .clamp(1, 6 ~/ columns);
 
     this.columns = columns;
     this.rows = rows;
     this.rowHeight = rowHeight;
+    this.rowGap = rowGap;
     this.titleHeight = chromeHeight;
-    this.footerHeight = chromeHeight;
+    this.footerHeight = footerHeight;
     this.wordSize = wordSize;
     this.ipaSize = ipaSize;
     this.ipaGap = ipaGap;
@@ -749,6 +760,7 @@ class _VocabularyLayout {
   final (double, double, double, TextScaler, TextDirection) geometry;
   final List<String> words;
   late final double rowHeight,
+      rowGap,
       titleHeight,
       footerHeight,
       wordSize,
@@ -800,8 +812,10 @@ class _Vocabulary extends StatelessWidget {
       final pages = (words.length / size).ceil().clamp(1, 100),
           page = (c.reviewPage - 1).clamp(0, pages - 1);
       final current = words.skip(page * size).take(size).toList();
-      final counts =
-          c.teachingCard?['learningSummary']?['counts'] as Map? ?? {};
+      final pageColumns =
+          c is LessonSession && columns == 3 && rows >= 2 && current.length == 4
+          ? 2
+          : columns;
       final title = SizedBox(
         height: titleHeight,
         child: Row(
@@ -827,29 +841,35 @@ class _Vocabulary extends StatelessWidget {
       );
       final grid = Column(
         key: const ValueKey('lesson-vocabulary-grid'),
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (var row = 0; row < rows && row * columns < current.length; row++)
+          for (
+            var row = 0;
+            row < rows && row * pageColumns < current.length;
+            row++
+          ) ...[
+            if (row > 0 && layout.rowGap > 0) SizedBox(height: layout.rowGap),
             ConstrainedBox(
               constraints: BoxConstraints(minHeight: rowHeight),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (var col = 0; col < columns; col++) ...[
+                  for (var col = 0; col < pageColumns; col++) ...[
                     if (col > 0) SizedBox(width: layout.columnGap),
                     Expanded(
-                      child: col + row * columns >= current.length
+                      child: col + row * pageColumns >= current.length
                           ? const SizedBox()
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 TeachingEnginePanel(controller: c).english(
-                                  current[row * columns + col],
+                                  current[row * pageColumns + col],
                                   t,
                                   size: wordSize,
                                 ),
                                 SizedBox(height: ipaGap),
                                 IpaText(
-                                  c.reviewIpa(current[row * columns + col]),
+                                  c.reviewIpa(current[row * pageColumns + col]),
                                   controller: c,
                                   compact: true,
                                   singleLine: true,
@@ -867,48 +887,26 @@ class _Vocabulary extends StatelessWidget {
                 ],
               ),
             ),
+          ],
         ],
       );
+      final accessibleGrid = c is LessonSession
+          ? Semantics(identifier: 'lesson-vocabulary-grid', child: grid)
+          : grid;
       final gridContent = box.maxWidth >= layout.minimumWidth
-          ? grid
+          ? accessibleGrid
           : SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: SizedBox(width: layout.minimumWidth, child: grid),
+              child: SizedBox(
+                width: layout.minimumWidth,
+                child: accessibleGrid,
+              ),
             );
       final footer = SizedBox(
         height: footerHeight,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                counts.isEmpty
-                    ? '支持级别按实际表现记录'
-                    : '跟读 ${counts['follow'] ?? 0} · 提示表达 ${counts['supported'] ?? 0} · 变式 ${counts['transfer'] ?? 0}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'NotoSansSC',
-                  fontSize: t.caption,
-                  color: Colors.white54,
-                ),
-              ),
-            ),
-            if (c is LessonSession) ...[
-              SizedBox(width: t.gap),
-              SizedBox(
-                width: math.min(64.0, box.maxWidth * .2),
-                child: LinearProgressIndicator(
-                  key: const ValueKey('trial-vocabulary-page-progress'),
-                  semanticsLabel: '词表页进度，第 ${page + 1} 页，共 $pages 页',
-                  value: (page + 1) / pages,
-                  minHeight: 1.5,
-                  color: _mint.withValues(alpha: .75),
-                  backgroundColor: Colors.white12,
-                ),
-              ),
-            ],
-          ],
-        ),
+        child: c is LessonSession
+            ? null
+            : VocabularyFooter(controller: c, fontSize: t.caption),
       );
       if (box.maxHeight <= titleHeight + footerHeight) {
         return SingleChildScrollView(
@@ -919,12 +917,80 @@ class _Vocabulary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           title,
-          Expanded(child: SingleChildScrollView(child: gridContent)),
+          Expanded(
+            child: c is LessonSession
+                ? LayoutBuilder(
+                    builder: (context, viewport) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: viewport.maxHeight,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: gridContent,
+                        ),
+                      ),
+                    ),
+                  )
+                : SingleChildScrollView(child: gridContent),
+          ),
           footer,
         ],
       );
     },
   );
+}
+
+class VocabularyFooter extends StatelessWidget {
+  const VocabularyFooter({
+    super.key,
+    required this.controller,
+    required this.fontSize,
+  });
+
+  final LessonController controller;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts =
+        controller.teachingCard?['learningSummary']?['counts'] as Map? ?? {};
+    final label = Text(
+      counts.isEmpty
+          ? '支持级别按实际表现记录'
+          : '跟读 ${counts['follow'] ?? 0} · 提示表达 ${counts['supported'] ?? 0} · 变式 ${counts['transfer'] ?? 0}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: 'NotoSansSC',
+        fontSize: fontSize,
+        color: Colors.white54,
+      ),
+    );
+    if (controller is! LessonSession)
+      return Align(alignment: Alignment.centerLeft, child: label);
+    final pages = (controller.reviewPageCount - 1).clamp(1, 100);
+    final page = controller.reviewPage.clamp(1, pages);
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(child: label),
+          const SizedBox(width: 7),
+          SizedBox(
+            width: math.min(64.0, box.maxWidth * .2),
+            child: LinearProgressIndicator(
+              key: const ValueKey('trial-vocabulary-page-progress'),
+              semanticsLabel: '词表页进度，第 $page 页，共 $pages 页',
+              value: page / pages,
+              minHeight: 1.5,
+              color: _mint.withValues(alpha: .75),
+              backgroundColor: Colors.white12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Listening extends StatelessWidget {
@@ -1004,7 +1070,7 @@ class _Summary extends StatelessWidget {
             child: SingleChildScrollView(
               key: const ValueKey('lesson-summary-scroll'),
               primary: false,
-              padding: EdgeInsets.only(bottom: gap),
+              padding: EdgeInsets.only(bottom: wordCount == null ? 14 : gap),
               child: reviewContent ?? const SizedBox.shrink(),
             ),
           ),

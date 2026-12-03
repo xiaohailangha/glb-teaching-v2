@@ -752,15 +752,14 @@ void main() {
       accepted: false,
     ),
     (
-      name: 'a short AI review',
+      name: 'a concise AI review without a character floor',
       text: '这次练过了借笔。下次试着对同学说一遍。',
       source: 'llm',
-      accepted: false,
+      accepted: true,
     ),
     (
       name: 'a review over the limit',
-      text:
-          '$longReview 如果有同学愿意陪练，可以请对方先递出一支笔，你说出需要的东西，再接一句礼貌的感谢。也可以试着和同学换一个物品，再完成同样的两句对话。',
+      text: '${longReview * 4}请再说一遍。',
       source: 'llm',
       accepted: false,
     ),
@@ -1495,8 +1494,8 @@ void main() {
   for (final completesBeforeDeadline in [true, false]) {
     testWidgets(
       completesBeforeDeadline
-          ? 'review accepts a response at 6999ms leaving server processing and return budget'
-          : 'review begins typing fallback at the 7000ms overall deadline',
+          ? 'review accepts a response at 11999ms leaving server processing and return budget'
+          : 'review begins typing fallback at the 12000ms overall deadline',
       (tester) async {
         final pending = Completer<http.Response>();
         final rig = _Rig(
@@ -1520,7 +1519,7 @@ void main() {
         await tester.pump();
         expect(rig.session.phase, LessonPhase.complete);
         expect(rig.session.lessonReview.value, isEmpty);
-        await tester.pump(const Duration(milliseconds: 6999));
+        await tester.pump(const Duration(milliseconds: 11999));
         expect(rig.session.lessonReview.value, isEmpty);
         if (!completesBeforeDeadline) {
           await tester.pump(const Duration(milliseconds: 1));

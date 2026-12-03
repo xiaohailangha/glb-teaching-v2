@@ -17,9 +17,9 @@ class LessonReviewStream extends ValueNotifier<String> {
     r'对着镜子|心里(?:先)?过一遍|多听[、，, ]*多读|(?:留|给自己)[^。！？]{0,6}准备时间|慢慢来|'
     r'百分之|\d+(?:\.\d+)?\s*(?:分(?!钟)|%|％)|[零〇一二两三四五六七八九十百千万点]+分(?!钟)',
   );
-  static const _minimumLength = 90, _maximumLength = 170;
+  static const _maximumLength = 450;
   static final _whitespace = RegExp(r'\s+', unicode: true);
-  static const _deadline = Duration(seconds: 7);
+  static const _deadline = Duration(seconds: 12);
   Completer<void>? _abort;
   var _target = <int>[];
   int _shown = 0;
@@ -48,15 +48,12 @@ class LessonReviewStream extends ValueNotifier<String> {
     value = '';
   }
 
-  String? _accepted(Map payload, {required bool streaming}) {
+  String? _accepted(Map payload) {
     final raw = payload['review'];
     if (raw is! String) return null;
     final review = raw.trim();
     final length = _length(review);
-    final minimum = !streaming && payload['source'] == 'deterministic'
-        ? 1
-        : _minimumLength;
-    return length >= minimum &&
+    return length > 0 &&
             length <= _maximumLength &&
             !_forbidden.hasMatch(review)
         ? review
@@ -141,7 +138,7 @@ class LessonReviewStream extends ValueNotifier<String> {
         final body = await response.stream.bytesToString().timeout(
           _deadline - clock.elapsed,
         );
-        final review = _accepted(jsonDecode(body) as Map, streaming: false);
+        final review = _accepted(jsonDecode(body) as Map);
         if (current()) {
           if (review == null) {
             _reveal(offlineReview());
@@ -168,7 +165,7 @@ class LessonReviewStream extends ValueNotifier<String> {
         if (!line.startsWith('data:')) continue;
         final payload = jsonDecode(line.substring(5)) as Map;
         if (payload.containsKey('review')) {
-          final review = _accepted(payload, streaming: true);
+          final review = _accepted(payload);
           if (review != null) {
             _reveal(review);
             return;
