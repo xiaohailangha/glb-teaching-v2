@@ -312,10 +312,18 @@ class SpeakingSession {
     final generation = _generation;
     _hintTimer = Timer(const Duration(seconds: 2), () {
       if (!_closed && generation == _generation && active.value) {
-        modelAnswer.value = answers!.first as String;
-        _supported = true;
+        showModelAnswer();
       }
     });
+  }
+
+  void showModelAnswer() {
+    final answers = _practice?['modelAnswers'] as List?;
+    if (_closed || _practice?['mode'] != 'open' || answers?.isNotEmpty != true)
+      return;
+    _supported = true;
+    _hintTimer?.cancel();
+    modelAnswer.value = answers!.first as String;
   }
 
   Future<Map<String, dynamic>> _request(
@@ -448,12 +456,7 @@ class SpeakingSession {
           if (!_currentScore(generation)) return;
           transcript.value = finalTranscript;
           if (!pass && response['showModelAnswer'] == true) {
-            final answers = practice['modelAnswers'] as List?;
-            if (answers?.isNotEmpty == true) {
-              modelAnswer.value = answers!.first as String;
-              _supported = true;
-              _hintTimer?.cancel();
-            }
+            showModelAnswer();
           }
           result = SpeakingResult(
             passed: pass,

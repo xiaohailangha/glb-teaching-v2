@@ -12,6 +12,7 @@ import '../application/lesson_controller.dart';
 import '../application/lesson_session.dart';
 import '../application/leo_classroom_address.dart';
 import '../application/trial_address_cache.dart';
+import '../application/trial_feedback_deck.dart';
 import 'guided_classroom_panel.dart' show GuidedModelAnswerText;
 import 'ipa_text.dart';
 import 'landscape_classroom.dart';
@@ -56,6 +57,8 @@ class _StepTrialPageState extends State<StepTrialPage>
         ),
       );
   List<Map<String, dynamic>> _catalog = [];
+  Map<String, dynamic> _openRetryPools = const {};
+  TrialFeedbackDeck? _openRetryDeck;
   final _lessons = <String, Map<String, dynamic>>{};
   final _addressPacks = <String, Map<String, dynamic>>{};
   late TrialAddressCache _addressCache = TrialAddressCache(widget.auth);
@@ -116,9 +119,14 @@ class _StepTrialPageState extends State<StepTrialPage>
         }),
       );
       if (!mounted) return;
+      final retryPools = Map<String, dynamic>.from(
+        index['openRetryFeedback'] as Map? ?? {},
+      );
       setState(() {
         _catalog = entries;
         _lessons.addAll(loaded);
+        _openRetryPools = retryPools;
+        _openRetryDeck = TrialFeedbackDeck(retryPools);
       });
       for (final entry in entries) {
         unawaited(_prefetchAddress(entry['id'] as String));
@@ -197,6 +205,7 @@ class _StepTrialPageState extends State<StepTrialPage>
       _session?.dispose();
       _session = null;
       _leoAddress = LeoClassroomAddress(trialMode: true);
+      _openRetryDeck = TrialFeedbackDeck(_openRetryPools);
     }
     if (oldWidget.account?.nickname != widget.account?.nickname ||
         oldWidget.account?.id != widget.account?.id) {
@@ -227,6 +236,8 @@ class _StepTrialPageState extends State<StepTrialPage>
       },
       nickname: widget.account?.nickname ?? '',
       leoAddress: _leoAddress,
+      openRetryPools: _openRetryPools,
+      openRetryDeck: _openRetryDeck,
     );
     setState(() => _session = next);
     old?.dispose();
@@ -504,15 +515,14 @@ class StepTrialPanel extends StatelessWidget {
     return AnimatedBuilder(
       animation: session,
       builder: (context, _) {
-        if (session.courseReviewWords.isNotEmpty) {
-          TeachingEnginePanel.configureVocabulary(context, lane.size, session);
-        }
+        final complete = session.phase == LessonPhase.complete;
+        final summary = complete && session.reviewPage == 0;
         return Stack(
           fit: StackFit.expand,
           children: [
             Positioned.fromRect(
               rect: lane,
-              child: session.phase == LessonPhase.complete
+              child: complete
                   ? TeachingEnginePanel(
                       controller: session,
                       summaryReview: _LessonReview(
@@ -607,24 +617,38 @@ class StepTrialPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(top: footerTop, right: 8),
-                      child: ValueListenableBuilder<String>(
-                        valueListenable: session.speaking.transcript,
-                        builder: (context, transcript, _) =>
-                            ValueListenableBuilder<bool>(
-                              valueListenable: session.speaking.active,
-                              builder: (context, active, _) =>
-                                  LiveSpeechCaption(
-                                    text: transcript,
-                                    active: active,
-                                    incremental: true,
-                                    fontSize: type.caption,
-                                    maxLines: 1,
+                    child: summary
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '完整 ${session.courseReviewWords.length} 词词表 · 用右箭头查看',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'NotoSansSC',
+                                fontSize: type.caption,
+                                color: Colors.white54,
+                              ),
+                            ),
+                          )
+                        : Padding(
+                            padding: EdgeInsets.only(top: footerTop, right: 8),
+                            child: ValueListenableBuilder<String>(
+                              valueListenable: session.speaking.transcript,
+                              builder: (context, transcript, _) =>
+                                  ValueListenableBuilder<bool>(
+                                    valueListenable: session.speaking.active,
+                                    builder: (context, active, _) =>
+                                        LiveSpeechCaption(
+                                          text: transcript,
+                                          active: active,
+                                          incremental: true,
+                                          fontSize: type.caption,
+                                          maxLines: 1,
+                                        ),
                                   ),
                             ),
-                      ),
-                    ),
+                          ),
                   ),
                   LessonNavigation(controller: session),
                 ],
@@ -772,30 +796,15 @@ class _LessonReview extends StatelessWidget {
     valueListenable: session.lessonReview,
     builder: (context, review, _) {
       if (review.isEmpty) return const SizedBox.shrink();
-      return TweenAnimationBuilder<double>(
-        key: ValueKey(review),
-        tween: Tween(begin: 0, end: 1),
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 280),
-        builder: (context, opacity, child) =>
-            Opacity(opacity: opacity, child: child),
-        child: Padding(
-          padding: EdgeInsets.only(
-            top: compact ? 2 : 8,
-            bottom: compact ? 0 : 6,
-          ),
-          child: Semantics(
-            identifier: 'lesson-review-copy',
-            child: Text(
-              review,
-              style: TextStyle(
-                fontFamily: 'NotoSansSC',
-                fontSize: compact ? 13 : 16,
-                height: 1.4,
-                color: const Color(0xFFBDE5DD),
-              ),
-            ),
+      return Semantics(
+        identifier: 'lesson-review-copy',
+        child: Text(
+          review,
+          style: TextStyle(
+            fontFamily: 'NotoSansSC',
+            fontSize: compact ? 13 : 16,
+            height: 1.4,
+            color: const Color(0xFFBDE5DD),
           ),
         ),
       );

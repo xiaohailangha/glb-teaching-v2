@@ -127,6 +127,7 @@ class _Speaking extends Fake implements SpeakingSession {
   final void Function(String) inputError;
   final began = <({String step, bool early})>[];
   int waits = 0, pauses = 0, cancellations = 0, capturePreparations = 0;
+  int captureReleases = 0;
   int _generation = 0;
   final suspended = <int>[], resumed = <int>[], resumeAttempts = <int>[];
   Completer<void>? capturePreparationBarrier, resumeBarrier;
@@ -165,6 +166,9 @@ class _Speaking extends Fake implements SpeakingSession {
     active.value = true;
     began.add((step: step, early: early));
   }
+
+  @override
+  void showModelAnswer() => modelAnswer.value = 'A pen, please.';
 
   @override
   void waitForAnswer() {
@@ -217,7 +221,10 @@ class _Speaking extends Fake implements SpeakingSession {
   }
 
   @override
-  Future<void> releaseCapture() async {}
+  Future<void> releaseCapture() async {
+    captureReleases++;
+  }
+
   @override
   Future<void> resumeCaptureAfterBackground() async {}
   @override
@@ -259,6 +266,7 @@ class _Rig {
     Map<String, dynamic> extraReplies = const {},
     String nickname = '',
     LeoClassroomAddress? leoAddress,
+    Map<String, dynamic> openRetryPools = const {},
     MockClient? client,
   }) {
     api = AuthApi(
@@ -304,6 +312,7 @@ class _Rig {
           },
         ],
       },
+      openRetryPools: openRetryPools,
       nickname: nickname,
       leoAddress: leoAddress,
       playerFactory: (_) => player,
@@ -787,7 +796,7 @@ void main() {
         await _flush();
         expect(
           rig.session.lessonReview.value,
-          sample.accepted ? sample.text.trim() : isEmpty,
+          sample.accepted ? sample.text.trim() : startsWith('辛'),
         );
       },
     );
@@ -1411,11 +1420,76 @@ void main() {
     expect(rig.session.reviewPage, 1);
   });
 
+  testWidgets(
+    'capture stays released from the answer window immediately and closes after the summary frame',
+    (tester) async {
+      final rig = _Rig([_practice('turn')]);
+      addTearDown(rig.dispose);
+      await rig.session.start();
+      rig.session.navigateCourse(1);
+      expect(rig.session.phase, LessonPhase.complete);
+      expect(rig.speaking.active.value, isFalse);
+      expect(rig.speaking.captureReleases, 0);
+      await tester.pump();
+      expect(rig.speaking.captureReleases, 1);
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
+  test('confirmed open failures progress through hint, reference, then full cached demo', () async {
+    final turn = _practice('turn', 'open');
+    (turn['practice'] as Map<String, dynamic>).addAll({
+      'feedbackKey': 'context-invite',
+      'demoClipId': 'model',
+    });
+    final rig = _Rig(
+      [turn, _practice('next')],
+      feedback: {
+        'openHints': {'context-invite': _audio('context-invite')},
+        'deferred': [_audio('deferred')],
+      },
+      openRetryPools: {
+        'openReference': [_audio('reference')],
+        'openDemo': [_audio('demo-guide')],
+      },
+      extraReplays: {'model': _audio('full-model')},
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(const SpeakingResult(passed: false));
+    expect(rig.player.plays, isEmpty);
+    for (final expected in ['context-invite', 'reference', 'demo-guide']) {
+      rig.speaking.answer(const SpeakingResult(passed: false, confirmed: true));
+      await _flush();
+      expect(rig.session.phase, LessonPhase.feedback);
+      expect(rig.speaking.active.value, isFalse);
+      expect(rig.speaking.modelAnswer.value, 'A pen, please.');
+      expect(rig.player.plays.last.id, expected);
+      rig.player.plays.last.finish();
+      await _flush();
+      if (expected == 'demo-guide') {
+        expect(rig.player.plays.last.id, 'full-model');
+        expect(rig.speaking.active.value, isFalse);
+        rig.player.plays.last.finish();
+        await _flush();
+      }
+      expect(rig.session.phase, LessonPhase.waiting);
+      expect(rig.speaking.active.value, isTrue);
+    }
+    rig.speaking.answer(const SpeakingResult(passed: false, deferred: true));
+    await _flush();
+    expect(rig.player.plays.last.id, 'deferred');
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.deferred, {'turn'});
+    expect(rig.speaking.began.last.step, 'next');
+  });
+
   for (final completesBeforeDeadline in [true, false]) {
     testWidgets(
       completesBeforeDeadline
           ? 'review accepts a response at 6999ms leaving server processing and return budget'
-          : 'review quietly ignores a response after the exact 7000ms overall deadline',
+          : 'review begins typing fallback at the 7000ms overall deadline',
       (tester) async {
         final pending = Completer<http.Response>();
         final rig = _Rig(
@@ -1456,9 +1530,12 @@ void main() {
         await tester.pump();
         expect(
           rig.session.lessonReview.value,
-          completesBeforeDeadline ? review : isEmpty,
+          completesBeforeDeadline ? review : startsWith('辛'),
         );
         expect(rig.session.phase, LessonPhase.complete);
+        if (!completesBeforeDeadline) {
+          await tester.pump(const Duration(seconds: 5));
+        }
       },
     );
   }

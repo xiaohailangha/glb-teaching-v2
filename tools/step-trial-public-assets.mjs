@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v18';
+export const formalPilotRevision = 'step-trial-20261201-v19';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
@@ -54,6 +54,27 @@ export function readTrialMedia(directory) {
   }
   assert.deepEqual([...byPath.keys()].filter(file => lessonPath.test(file)).sort(), [...expectedLessons].sort(),
     'Public manifest contains different lessons from the isolated catalog');
+  const pools = index.openRetryFeedback;
+  if (pools !== undefined) {
+    const hashes = new Set();
+    assert.deepEqual(Object.keys(pools).sort(), ['openDemo', 'openReference']);
+    for (const [category, count] of [['openReference', 8], ['openDemo', 3]]) {
+      assert(Array.isArray(pools[category]) && pools[category].length === count,
+        'Unexpected open retry guidance count: ' + category);
+      for (const clip of pools[category]) {
+        const audio = clip.audio;
+        const entry = byPath.get(audio?.url);
+        assert(clip.speech?.lang === 'zh' && clip.speech.text.trim() &&
+          Array.isArray(clip.visemes) && clip.visemes.length > 1 &&
+          clip.captionTimeline?.[0]?.[1] === clip.speech.text &&
+          audio?.duration > 0 && audio.url === 'media/' + audio.sha256 + '.mp3' &&
+          entry?.sha256 === audio.sha256 && entry.bytes === audio.bytes &&
+          !hashes.has(audio.sha256),
+        'Invalid cached open retry guidance: ' + clip.id);
+        hashes.add(audio.sha256);
+      }
+    }
+  }
   return {manifest, manifestBytes, index};
 }
 

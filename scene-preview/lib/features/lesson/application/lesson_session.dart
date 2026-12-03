@@ -2,17 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../auth/auth_api.dart';
 import '../domain/course_catalog.dart';
 import 'lesson_controller.dart';
+import 'lesson_review_stream.dart';
 import 'speaking_session.dart';
 import 'step_board_state.dart';
 import 'step_player.dart';
 import 'leo_classroom_address.dart';
 import 'trial_feedback_deck.dart';
-
-import 'package:flutter/foundation.dart';
 
 enum LessonPhase {
   preparing,
@@ -51,6 +51,8 @@ class LessonSession extends LessonController {
     required this.root,
     required this.lesson,
     this.nickname = '',
+    this.openRetryPools = const {},
+    TrialFeedbackDeck? openRetryDeck,
     LeoClassroomAddress? leoAddress,
     StepPlayer Function(StepBoardState)? playerFactory,
     SpeakingSession Function(
@@ -58,7 +60,8 @@ class LessonSession extends LessonController {
       void Function(String),
     )?
     speakingFactory,
-  }) : _leoAddress = leoAddress ?? LeoClassroomAddress(trialMode: true) {
+  }) : _leoAddress = leoAddress ?? LeoClassroomAddress(trialMode: true),
+       _openRetryDeck = openRetryDeck ?? TrialFeedbackDeck(openRetryPools) {
     courseId = lesson['id'] as String;
     ready = true;
     _player =
@@ -91,6 +94,8 @@ class LessonSession extends LessonController {
   final Uri root;
   final Map<String, dynamic> lesson;
   final String nickname;
+  final Map<String, dynamic> openRetryPools;
+  final TrialFeedbackDeck _openRetryDeck;
   final LeoClassroomAddress _leoAddress;
   late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
     Map<String, dynamic>.from(lesson['feedback'] as Map? ?? {}),
@@ -102,9 +107,10 @@ class LessonSession extends LessonController {
       Map<Map<String, dynamic>, TrialFeedbackChoice>.identity();
   final _namedMoments = Map<Map<String, dynamic>, LeoMoment>.identity();
   ({String step, int generation, String kind})? _pendingReaction;
-  final lessonReview = ValueNotifier<String>('');
+  final lessonReview = LessonReviewStream();
   final _retryPending = <String>{};
   int _consecutive = 0;
+  int _openFailures = 0;
   bool _opened = false, _reviewRequested = false;
   bool _classroomPrepared = false;
   Future<void>? _audioHandoff, _capturePreparation, _lessonPreparation;
@@ -184,6 +190,9 @@ class LessonSession extends LessonController {
         };
   List<Map<String, dynamic>> get steps =>
       (lesson['steps'] as List).cast<Map<String, dynamic>>();
+  late final int _lastPracticeIndex = steps.lastIndexWhere(
+    (step) => step['practice'] is Map,
+  );
   int get stepIndex => _stepIndex;
   Map<String, dynamic> get currentStep => steps[_stepIndex];
   String get lessonTitle => lesson['title'] as String;
@@ -331,8 +340,11 @@ class LessonSession extends LessonController {
     }
   }
 
-  Map<String, dynamic>? _nextFeedback(String category) {
-    final choice = _feedback.reserve(category);
+  Map<String, dynamic>? _nextFeedback(
+    String category, {
+    TrialFeedbackDeck? deck,
+  }) {
+    final choice = (deck ?? _feedback).reserve(category);
     if (choice == null) return null;
     _voiceChoices[choice.clip] = choice;
     return choice.clip;
@@ -359,6 +371,7 @@ class LessonSession extends LessonController {
     _pendingReaction = null;
     _voiceChoices.clear();
     _namedMoments.clear();
+    _openFailures = 0;
     avatar.trialReact('neutral');
     final interrupted = _activeClip?.interrupted;
     if (interrupted != null && !interrupted.isCompleted) interrupted.complete();
@@ -370,17 +383,31 @@ class LessonSession extends LessonController {
     _player.stop();
     speaking.cancel();
     failure = '';
+    if (nextIndex <= _lastPracticeIndex && _reviewRequested) {
+      _reviewRequested = false;
+      lessonReview.reset();
+    }
     if (nextIndex >= steps.length) {
       phase = LessonPhase.complete;
-      unawaited(speaking.releaseCapture());
       reviewPage = 0;
       boardState.board.value = {'en': 'Thank you.', 'zh': '本次练习结束'};
       notifyListeners();
+      lessonReview.show();
+      final scheduler = SchedulerBinding.instance;
+      scheduler.addPostFrameCallback((_) {
+        if (!_closed && generation == _generation) {
+          unawaited(speaking.releaseCapture());
+        }
+      });
+      scheduler.ensureVisualUpdate();
       unawaited(_requestReview());
       unawaited(_closing(generation));
       return;
     }
     _stepIndex = nextIndex.clamp(0, steps.length - 1);
+    if (_classroomPrepared && _stepIndex > _lastPracticeIndex) {
+      unawaited(_requestReview());
+    }
     final current = currentStep;
     boardState.show(current);
     try {
@@ -403,7 +430,17 @@ class LessonSession extends LessonController {
         await _capturePreparation!;
         if (_closed || generation != _generation) return;
         final preparation = _lessonPreparation ??= _player.prepareLesson(
-          lesson,
+          openRetryPools.isEmpty
+              ? lesson
+              : {
+                  ...lesson,
+                  'feedback': {
+                    ...Map<String, dynamic>.from(
+                      lesson['feedback'] as Map? ?? {},
+                    ),
+                    ...openRetryPools,
+                  },
+                },
           addressPreparation: _addressPreparation,
           onAddressesReady: (clips) => _addresses = TrialFeedbackDeck(clips),
         );
@@ -514,6 +551,7 @@ class LessonSession extends LessonController {
       );
     phase = LessonPhase.feedback;
     notifyListeners();
+    if (_stepIndex == _lastPracticeIndex) unawaited(_requestReview());
     unawaited(() async {
       if (result.passed) _player.feedbackTone();
       String? completedReplyKey;
@@ -566,6 +604,14 @@ class LessonSession extends LessonController {
     final word = mark?['word'] as String? ?? '';
     final clip = word.isEmpty ? null : _replay(word);
     final practice = currentStep['practice'] as Map? ?? {};
+    final openRetry =
+        practice['mode'] == 'open' &&
+        result.confirmed &&
+        openRetryPools.isNotEmpty;
+    if (openRetry) {
+      _openFailures++;
+      speaking.showModelAnswer();
+    }
     final heard = _soundKey(result.transcript)
         .split(' ')
         .where((word) => word.isNotEmpty)
@@ -585,7 +631,13 @@ class LessonSession extends LessonController {
       }
       return target.isNotEmpty && cursor == target.length;
     });
-    final guide = result.words.isEmpty && !result.confirmed && fullTargetHeard
+    final guide = openRetry
+        ? switch (_openFailures) {
+            1 => _feedback.openHint(practice['feedbackKey'] as String?),
+            2 => _nextFeedback('openReference', deck: _openRetryDeck),
+            _ => _nextFeedback('openDemo', deck: _openRetryDeck),
+          }
+        : result.words.isEmpty && !result.confirmed && fullTargetHeard
         ? _nextFeedback('uncertain') ?? _nextFeedback('unclear')
         : clip != null
         ? _nextFeedback('wordFocus') ?? _nextFeedback('wordCorrection')
@@ -595,7 +647,7 @@ class LessonSession extends LessonController {
         ? _feedback.openHint(practice['feedbackKey'] as String?) ??
               _nextFeedback('unclear')
         : _nextFeedback('unclear');
-    if (clip == null && guide == null && word.isEmpty) return;
+    if (!openRetry && clip == null && guide == null && word.isEmpty) return;
     final board = Map<String, dynamic>.from(boardState.board.value);
     final position = mark?['position'] as int? ?? 0;
     final target = currentStep['practice']?['target'] as String? ?? '';
@@ -606,18 +658,22 @@ class LessonSession extends LessonController {
     // A red word is a focused example, followed by the complete expression.
     // Both clips already belong to the course's preloaded replay pool.
     final authoredDemoId = practice['demoClipId'] as String?;
-    final needsDemo = practice['mode'] == 'repeat' && word.isNotEmpty;
+    final openDemo = openRetry && _openFailures == 3;
+    final needsDemo =
+        openDemo || practice['mode'] == 'repeat' && word.isNotEmpty;
     final fullExpression = needsDemo
         ? (authoredDemoId == null
                   ? null
                   : steps
-                        .where(
-                          (step) =>
-                              step['id'] == authoredDemoId &&
-                              step['audio'] is Map,
-                        )
-                        .firstOrNull) ??
-              _replay(target)
+                            .where(
+                              (step) =>
+                                  step['id'] == authoredDemoId &&
+                                  step['audio'] is Map,
+                            )
+                            .firstOrNull ??
+                        (lesson['replays'] as Map?)?[authoredDemoId]
+                            as Map<String, dynamic>?) ??
+              _replay(openDemo ? answers.first : target)
         : null;
     final occurrence =
         (tokens
@@ -738,44 +794,39 @@ class LessonSession extends LessonController {
   Future<void> _requestReview() async {
     if (_reviewRequested || _closed) return;
     _reviewRequested = true;
-    try {
-      final sessionId = speaking.trialSessionId;
-      final version = lesson['packageVersion'];
-      if (sessionId == null ||
-          version is! String ||
-          !RegExp(r'^[a-f0-9]{64}$').hasMatch(version))
-        return;
-      final response = await api.client
-          .post(
-            api.origin.resolve('/api/auth/guided/lesson-review'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'protocol': 2,
-              'lessonId': courseId,
-              'lessonVersion': version,
-              'sessionId': sessionId,
-            }),
-          )
-          .timeout(const Duration(seconds: 7));
-      if (_closed || response.statusCode != 200) return;
-      final payload = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
-      final rawReview = payload['review'];
-      if (rawReview is! String) return;
-      final review = rawReview.trim();
-      final length = review
-          .replaceAll(RegExp(r'\s+', unicode: true), '')
-          .runes
-          .length;
-      if (length >= (payload['source'] == 'deterministic' ? 1 : 90) &&
-          length <= 170 &&
-          !RegExp(
-            r'分数|得分|评分|音素|音标|语法|置信|模型|百分之|[%％]|\d+(?:\.\d+)?\s*分(?!钟)|[零〇一二两三四五六七八九十百千万点]+分(?!钟)',
-          ).hasMatch(review)) {
-        lessonReview.value = review;
-      }
-    } catch (_) {
-      /* An optional review never delays or replaces the summary. */
+    final sessionId = speaking.trialSessionId;
+    final version = lesson['packageVersion'];
+    if (sessionId == null ||
+        version is! String ||
+        !RegExp(r'^[a-f0-9]{64}$').hasMatch(version)) {
+      lessonReview.showOffline(_offlineReview());
+      return;
     }
+    await lessonReview.load(api, {
+      'protocol': 2,
+      'lessonId': courseId,
+      'lessonVersion': version,
+      'sessionId': sessionId,
+    }, offlineReview: _offlineReview);
+  }
+
+  String _offlineReview() {
+    final practice = steps
+        .map((step) => step['practice'] as Map?)
+        .whereType<Map>()
+        .firstOrNull;
+    final example =
+        practice?['target'] as String? ??
+        (practice?['modelAnswers'] as List?)?.whereType<String>().firstOrNull;
+    final usableExample =
+        example != null &&
+        example.length <= 36 &&
+        RegExp(r"^[a-zA-Z .!?,'’-]+$").hasMatch(example);
+    return '辛苦了，今天给自己留了一段练英语的时间。'
+        '这次暂时没能取到完整的练习记录，课里的表达还可以慢慢回顾。'
+        '${usableExample ? '下次可以从「$example」开始，' : '下次可以先挑一句课里的表达，'}先听一遍，再按自己舒服的速度说一遍。'
+        '平时出门前或休息时，也可以想象眼前有一位朋友，把这句话直接说给对方听。'
+        '留一点时间想象对方会怎么答，再自然地接一句，练到顺口就很好。';
   }
 
   void pauseForOverlay({

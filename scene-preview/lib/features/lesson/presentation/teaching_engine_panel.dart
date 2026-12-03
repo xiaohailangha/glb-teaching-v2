@@ -480,6 +480,14 @@ class TeachingEnginePanel extends StatelessWidget {
       controller,
       type,
     ).size;
+    _updateReviewPageSize(context, controller, size);
+  }
+
+  static void _updateReviewPageSize(
+    BuildContext context,
+    LessonController controller,
+    int size,
+  ) {
     if (controller.reviewPageSize != size) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) controller.configureReviewPageSize(size);
@@ -490,16 +498,16 @@ class TeachingEnginePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final c = controller,
-          card = c.teachingCard!,
-          t = TrialType(box.biggest),
-          summary = card['summary'] == true;
-      final board = card['board'] as List;
+      final c = controller, t = TrialType(box.biggest);
+      final stepSummary = c is LessonSession && c.phase == LessonPhase.complete;
+      final card = stepSummary ? null : c.teachingCard!;
+      final summary = stepSummary || card!['summary'] == true;
+      final board = card?['board'] as List? ?? const [];
       final objectScene =
-          card['repair'] == null &&
+          card?['repair'] == null &&
           board.length == 1 &&
           board.first['kind'] == 'objects';
-      configureVocabulary(context, box.biggest, c);
+      if (c is! LessonSession) configureVocabulary(context, box.biggest, c);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -516,6 +524,8 @@ class TeachingEnginePanel extends StatelessWidget {
                       Expanded(
                         child: Text(
                           c.activeCourse.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'NotoSansSC',
                             fontSize: t.title,
@@ -525,11 +535,11 @@ class TeachingEnginePanel extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (card['paused'] == true)
+                      if (card?['paused'] == true)
                         tag('已暂停', t)
-                      else if (card['hasSpeechTarget'] == true &&
+                      else if (card?['hasSpeechTarget'] == true &&
                           !summary &&
-                          card['answerLane'] != true)
+                          card?['answerLane'] != true)
                         SizedBox(width: 42, child: _Listening(controller: c)),
                     ],
                   ),
@@ -559,7 +569,7 @@ class TeachingEnginePanel extends StatelessWidget {
                         : Alignment.topLeft,
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(
-                        'board-entrance-${card['id']}-${card['repair'] != null}',
+                        'board-entrance-${card!['id']}-${card['repair'] != null}',
                       ),
                       tween: Tween(begin: 0, end: 1),
                       duration:
@@ -760,11 +770,25 @@ class _Vocabulary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final c = controller, t = type, words = c.courseReviewWords;
-      if (c.reviewPage == 0)
-        return _Summary(controller: c, type: t, reviewContent: summaryReview);
+      final c = controller, t = type;
+      if (c.reviewPage == 0) {
+        final compact =
+            MediaQuery.sizeOf(context).height < 440 || box.maxHeight < 280;
+        return _Summary(
+          wordCount: c is LessonSession ? null : c.courseReviewWords.length,
+          type: t,
+          compact: compact,
+          reviewContent: c is LessonSession
+              ? summaryReview
+              : _GuidedReview(controller: c, type: t, compact: compact),
+        );
+      }
+      final words = c.courseReviewWords;
       final layout = _VocabularyLayout(context, box, c, t);
       final columns = layout.columns, rows = layout.rows, size = layout.size;
+      if (c is LessonSession) {
+        TeachingEnginePanel._updateReviewPageSize(context, c, size);
+      }
       final titleHeight = layout.titleHeight,
           footerHeight = layout.footerHeight,
           rowHeight = layout.rowHeight,
@@ -956,13 +980,60 @@ class _Listening extends StatelessWidget {
 
 class _Summary extends StatelessWidget {
   const _Summary({
-    required this.controller,
+    required this.wordCount,
     required this.type,
+    required this.compact,
     this.reviewContent,
   });
+  final int? wordCount;
+  final TrialType type;
+  final bool compact;
+  final Widget? reviewContent;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = compact ? 4.0 : type.gap;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Semantics(
+            identifier: 'lesson-summary-scroll',
+            child: SingleChildScrollView(
+              key: const ValueKey('lesson-summary-scroll'),
+              primary: false,
+              padding: EdgeInsets.only(bottom: gap),
+              child: reviewContent ?? const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        if (wordCount case final count?) ...[
+          SizedBox(height: gap),
+          Text(
+            '完整 $count 词词表 · 用右箭头查看',
+            style: TextStyle(
+              fontFamily: 'NotoSansSC',
+              fontSize: type.caption,
+              color: Colors.white54,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _GuidedReview extends StatelessWidget {
+  const _GuidedReview({
+    required this.controller,
+    required this.type,
+    required this.compact,
+  });
+
   final LessonController controller;
   final TrialType type;
-  final Widget? reviewContent;
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final c = controller,
@@ -971,77 +1042,45 @@ class _Summary extends StatelessWidget {
     final counts = s['counts'] as Map? ?? {},
         sentences = List<String>.from(s['sentences'] ?? []),
         review = List<String>.from(s['review'] ?? []);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact =
-            MediaQuery.sizeOf(context).height < 440 ||
-            constraints.maxHeight < 280;
-        final gap = compact ? 4.0 : t.gap;
-        Widget copy(String value, {Color color = Colors.white70}) => Text(
-          value,
-          style: TextStyle(
-            fontFamily: 'NotoSansSC',
-            fontSize: compact ? 13 : t.body,
-            color: color,
-            height: 1.35,
+    final gap = compact ? 4.0 : t.gap;
+    Widget copy(String value, {Color color = Colors.white70}) => Text(
+      value,
+      style: TextStyle(
+        fontFamily: 'NotoSansSC',
+        fontSize: compact ? 13 : t.body,
+        color: color,
+        height: 1.35,
+      ),
+    );
+    final countsText = counts.isEmpty
+        ? '正在整理本次实际记录。'
+        : '跟读 ${counts['follow'] ?? 0} · 提示表达 ${counts['supported'] ?? 0} · 变式 ${counts['transfer'] ?? 0}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        copy('本次实际表现', color: _mint),
+        SizedBox(height: gap),
+        if (sentences.isNotEmpty) ...[
+          LearningText(
+            sentences.last,
+            controller: c,
+            size: compact ? 22 : t.sentence,
+            animate: false,
           ),
-        );
-        final countsText = counts.isEmpty
-            ? '正在整理本次实际记录。'
-            : '跟读 ${counts['follow'] ?? 0} · 提示表达 ${counts['supported'] ?? 0} · 变式 ${counts['transfer'] ?? 0}';
-        final content = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          SizedBox(height: gap),
+        ],
+        Wrap(
+          spacing: 12,
+          runSpacing: compact ? 2 : gap,
           children: [
-            copy('本次实际表现', color: _mint),
-            SizedBox(height: gap),
-            if (sentences.isNotEmpty) ...[
-              LearningText(
-                sentences.last,
-                controller: c,
-                size: compact ? 22 : t.sentence,
-                animate: false,
-              ),
-              SizedBox(height: gap),
-            ],
-            Wrap(
-              spacing: 12,
-              runSpacing: compact ? 2 : gap,
-              children: [
-                copy(countsText),
-                if (review.isNotEmpty)
-                  copy('待复习：${review.join('、')}', color: _amber),
-              ],
-            ),
-            SizedBox(height: gap),
-            if ((s['skipped'] ?? 0) > 0) copy('跳过 ${s['skipped']} 段，未记作完成。'),
-            if (reviewContent != null) reviewContent!,
+            copy(countsText),
+            if (review.isNotEmpty)
+              copy('待复习：${review.join('、')}', color: _amber),
           ],
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Semantics(
-                identifier: 'lesson-summary-scroll',
-                child: SingleChildScrollView(
-                  key: const ValueKey('lesson-summary-scroll'),
-                  padding: EdgeInsets.only(bottom: gap),
-                  child: content,
-                ),
-              ),
-            ),
-            SizedBox(height: gap),
-            Text(
-              '完整 ${c.courseReviewWords.length} 词词表 · 用右箭头查看',
-              style: TextStyle(
-                fontFamily: 'NotoSansSC',
-                fontSize: t.caption,
-                color: Colors.white54,
-              ),
-            ),
-          ],
-        );
-      },
+        ),
+        SizedBox(height: gap),
+        if ((s['skipped'] ?? 0) > 0) copy('跳过 ${s['skipped']} 段，未记作完成。'),
+      ],
     );
   }
 }
