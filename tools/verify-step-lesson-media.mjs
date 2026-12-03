@@ -127,6 +127,7 @@ export function verifyStepLessonMedia(output = trialOutput, {expectedCourseId, c
       assert(Math.abs(proof.proof.originalSamples-proof.proof.decodedSamples)<=32);
       assert.equal(proof.audio.duration,step.audio.duration);
       if (archive) verifyFormalRecording(output, archive, step, evidence, checkedMp3);
+      else assert(!proof.scene, 'Simulated scene audio requires its matching frozen pilot archive');
       if (proof.scene) verifiedScenes.push({stepId:step.id,style:proof.scene.style,
         audioSha256:step.audio.sha256,correlation:proof.proof.correlation,...proof.scene.rendering});
       if(step.speech.lang==='en'){

@@ -8,7 +8,7 @@ import {resolveFocus} from './build-step-lesson-media.mjs';
 import {lintLessonScript} from './lint-lesson-script.mjs';
 import {shiftMeasuredAlignment} from './step-audio-evidence.mjs';
 import {alignedEnglishWords, findTeachingCarrierValley, normalizedEnglishTokens, prosodyQa, validatedTtsText, verifyAnchorPcmBounds} from './step-prosody.mjs';
-import {pilotSceneProfile, verifyPilotScene} from './step-pilot-scenes.mjs';
+import {archivedPilotSceneProfile, verifyArchivedPilotScene} from './step-pilot-scenes.mjs';
 import {verifyDecodedWaveform} from './verify-step-say-correction.mjs';
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -28,7 +28,8 @@ export function verifyArchiveFiles(root, expectedCourseId) {
   assert(fs.lstatSync(root).isDirectory(), 'Archive root must be a real directory');
   const manifestFile = path.join(root, 'archive-manifest.json');
   assert(fs.lstatSync(manifestFile).isFile(), 'Archive manifest must be a regular file');
-  const manifest = json(fs.readFileSync(manifestFile));
+  const manifestBytes = fs.readFileSync(manifestFile);
+  const manifest = json(manifestBytes);
   assert.equal(manifest.schema, 'snow-speaks.step-archive/1');
   assert(expectedCourseId === undefined || manifest.courseId === expectedCourseId, 'Unexpected formal course ID');
   assert(typeof manifest.courseId === 'string' && pathSegment.test(manifest.courseId), 'Invalid archive course ID');
@@ -55,7 +56,7 @@ export function verifyArchiveFiles(root, expectedCourseId) {
     files.set(entry.path, entry);
   }
   assert.equal(files.size, actual.size, 'Archive contains unlisted files');
-  return {courseId: manifest.courseId, files};
+  return {courseId: manifest.courseId, files, manifestSha256: hash(manifestBytes)};
 }
 
 function checkLint(input, report) {
@@ -108,7 +109,7 @@ export function verifyFormalLessonSource(lesson, source, catalogEntry) {
 }
 
 export function openFormalArchive(root, {expectedCourseId, catalogFile = formalCatalogFile} = {}) {
-  const {courseId, files} = verifyArchiveFiles(root, expectedCourseId);
+  const {courseId, files, manifestSha256} = verifyArchiveFiles(root, expectedCourseId);
   const courseCatalog = json(fs.readFileSync(catalogFile));
   assert.equal(courseCatalog.schema, 'snow-speaks.formal-library-catalog/1');
   const catalogMatches = courseCatalog.courses.filter(course => course.id === courseId);
@@ -127,7 +128,7 @@ export function openFormalArchive(root, {expectedCourseId, catalogFile = formalC
     assert.equal(catalogEntry[field], catalogMatches[0][field], 'Archived course catalog entry has drifted: ' + field);
   }
   checkLint(source, json(readFile('source/lint-report.json')));
-  return {courseId, files, source, readFile, catalogEntry, sourceBytes};
+  return {courseId, files, manifestSha256, source, readFile, catalogEntry, sourceBytes};
 }
 
 export function verifyFormalFeedback(lesson, archive, takeAsset) {
@@ -170,6 +171,8 @@ function compareDecodedSamples(local, mp3File) {
 
 export function verifyFormalRecording(output, archive, clip, evidence, checkedMp3, {drySceneSource = false} = {}) {
   const {proof, alignment} = evidence;
+  const sceneStyle = drySceneSource ? null : archivedPilotSceneProfile(archive, clip);
+  assert.equal(Boolean(proof.scene), Boolean(sceneStyle), 'Simulated scene audio is allowed only in its matching frozen pilot archive');
   assert.equal(proof.schema, 'snow-speaks.step-audio-proof/2');
   assert(digest.test(proof.key), 'Formal recording requires a cache key');
   assert.equal(proof.config.model, versions.tts);
@@ -197,10 +200,8 @@ export function verifyFormalRecording(output, archive, clip, evidence, checkedMp
   assert.equal(actual.decodedSamples, proof.proof.decodedSamples, 'MP3 sample count differs from proof');
   assert(Math.abs(actual.correlation - proof.proof.correlation) < 1e-6, 'Waveform comparison differs from proof');
 
-  const sceneStyle = drySceneSource ? null : pilotSceneProfile(archive.courseId, clip);
-  assert.equal(Boolean(proof.scene), Boolean(sceneStyle), 'Required pilot scene missing or attached to the wrong clip');
   if (sceneStyle) {
-    const dry = verifyPilotScene({style: sceneStyle, proof, archive, readWave, pcm});
+    const dry = verifyArchivedPilotScene({style: sceneStyle, proof, archive, readWave, pcm});
     assert(/^media\/[a-f0-9]{64}\.mp3$/.test(dry.audio.url), 'Invalid private dry media path');
     const dryBytes = archive.readFile(dry.audio.url);
     assert.equal(dryBytes.length, dry.audio.bytes);
@@ -226,6 +227,7 @@ export function verifyFormalRecording(output, archive, clip, evidence, checkedMp
     assert.equal(proof.sourceAudioSha256, clip.audio.sha256, 'Reused audio changed');
     const sourceProof = archive.readFile('source/reuse/' + proof.key + '.proof.json');
     assert.equal(hash(sourceProof), proof.sourceProofSha256, 'Reused source proof changed');
+    assert(!json(sourceProof).scene, 'Reused audio must come from an unmodified speech recording');
   }
   if (proof.anchor) {
     const anchor = proof.anchor;

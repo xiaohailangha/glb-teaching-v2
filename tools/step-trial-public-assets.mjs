@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v14';
+export const formalPilotIds = Object.freeze(['U01-01']);
+export const formalPilotRevision = 'step-trial-20261201-v15';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
@@ -61,6 +61,6 @@ export function checkTrialReleaseScope(revision, index) {
   const ids = index.lessons.map(entry => entry.id);
   if (revision === formalPilotRevision || ids.some(id => !/^[a-z-]+$/.test(id))) {
     assert.equal(revision, formalPilotRevision, 'Formal pilot is scoped to its isolated release');
-    assert.deepEqual(ids, formalPilotIds, 'Only the three authorized pilot lessons may enter this release');
+    assert.deepEqual(ids, formalPilotIds, 'Only the authorized pilot lessons may enter this release');
   }
 }

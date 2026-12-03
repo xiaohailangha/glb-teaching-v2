@@ -7,7 +7,6 @@ import {lintLessonScript} from './lint-lesson-script.mjs';
 import {stepLessonContract} from './step-lesson-contract.mjs';
 import {validatedTtsText,normalizedEnglishTokens,prosodyQa,extractAnchoredUtterancePcm,findTeachingCarrierValley} from './step-prosody.mjs';
 import {readStepAudioEvidence} from './step-audio-evidence.mjs';
-import {buildPilotScene, pilotRoomSourceId, pilotSceneProfile} from './step-pilot-scenes.mjs';
 
 const app=fileURLToPath(new URL('../',import.meta.url));
 const {synthesize,assess,alignmentCues,readWave,pcmWave,versions}=await import(pathToFileURL(path.resolve(app,'../server/services/tencent-speech.mjs')));
@@ -68,6 +67,7 @@ function qualifiedReuse(approved,speech,requireLocalPcm){
     if(item.clip.speech?.lang!==speech.lang||item.clip.speech.text!==speech.text)continue;
     try{
       const evidence=readStepAudioEvidence(item.directory,item.clip),proof=evidence.proof;
+      assert(!proof.scene,'New production cannot reuse simulated scene audio');
       assert(!proof.contextualContentSlice,'Content words cannot reuse coarticulated context cuts');
       if(speech.isolated===true&&normalizedEnglishTokens(speech.text).length>1)assert(proof.anchor,'An isolated phrase needs carrier provenance');
       assert.equal(proof.config.voice,403008);assert.equal(proof.config.speed,0);
@@ -116,7 +116,9 @@ export async function produceStepRecording(speech,{output,approved=[],produce=fa
   const plan=recordingPlan(speech,{anchorPrefix,neutralExclamationBoundary}),stem=path.join(output,'cache',plan.key);
   const proofFile=stem+'.proof.json';
   if(fs.existsSync(proofFile)){
-    const item=read(proofFile),bytes=fs.readFileSync(path.join(output,item.audio.url));
+    const item=read(proofFile);
+    assert(!item.scene,'New production cannot resume simulated scene audio');
+    const bytes=fs.readFileSync(path.join(output,item.audio.url));
     assert.equal(hash(bytes),item.audio.sha256);assert.deepEqual(item.config,plan.config);
     if(speech.lang==='en')assert(prosodyQa(speech.text,item.alignment,{syllables:speech.syllables,weakArticle:item.weakArticle===true}).passed);
     return {...item,phones:alignmentCues(item.alignment,item.audio.duration,speech.lang).phones,reused:true};
@@ -290,9 +292,8 @@ function writeArchiveManifest(output,courseId){
 async function compileCandidate(lessons,{output,approved,baseline,reuseFrom,produce,anchorPrefix,resolveFocus,transcode,
   trimDigitalSilence,record=produceStepRecording}){
   const entries=[],results=new Map(),compiledLessons=[];
-  const roomRecordings=new Map();
   for(const folder of ['cache','media','lessons'])fs.mkdirSync(path.join(output,folder),{recursive:true});
-  async function compileStep(step,lessonId){
+  async function compileStep(step){
     const result=structuredClone(step);
     if(!result.speech)return result;
     if(baseline&&result.stage==='chunk'&&result.speech.lang==='en')result.speech.isolated=true;
@@ -300,6 +301,7 @@ async function compileCandidate(lessons,{output,approved,baseline,reuseFrom,prod
     let recording=results.get(plan.key);
     if(!recording){
       recording=await record(result.speech,{output,approved,produce,anchorPrefix,transcode,trimDigitalSilence,requireLocalPcm:Boolean(baseline)});
+      assert(!recording.scene,'New production requires unmodified speech recordings');
       results.set(plan.key,recording);
     }
     if(baseline&&recording.ttsText!==undefined&&recording.ttsText!==validatedTtsText(result.speech)){
@@ -307,19 +309,15 @@ async function compileCandidate(lessons,{output,approved,baseline,reuseFrom,prod
       validatedTtsText(selected);
       result.speech=selected;
     }
-    if(lessonId&&step.id===pilotRoomSourceId(lessonId))roomRecordings.set(lessonId,recording);
-    const scene=pilotSceneProfile(lessonId,result);
-    if(scene)recording=buildPilotScene({output,style:scene,dry:recording,room:roomRecordings.get(lessonId),
-      readWave,pcmWave,alignmentCues,transcode});
     result.audio=recording.audio;
     result.visemes=recording.visemes;
     result.captionTimeline=[[0,result.speech.text]];
     result.focusTimeline=resolveFocus(recording,result.speech,result.board,result.highlight);
     return result;
   }
-  async function compileClips(clips,lessonId){
+  async function compileClips(clips){
     const entries=[];
-    for(const [key,step]of Object.entries(clips??{}))entries.push([key,await compileStep(step,lessonId)]);
+    for(const [key,step]of Object.entries(clips??{}))entries.push([key,await compileStep(step)]);
     return Object.fromEntries(entries);
   }
   function cachedMedia(value,used,source){
@@ -336,11 +334,11 @@ async function compileCandidate(lessons,{output,approved,baseline,reuseFrom,prod
   }
   for(const {data,bytes,entry,lint} of lessons){
     const steps=[];
-    for(const step of data.steps)steps.push(await compileStep(step,entry?.id));
-    const replyClips=await compileClips(data.replyClips,entry?.id);
+    for(const step of data.steps)steps.push(await compileStep(step));
+    const replyClips=await compileClips(data.replyClips);
     const replays=Object.assign(Object.create(null),await compileClips(data.replays)),vocabulary=[];
     for(const step of [...steps,...Object.values(replyClips),...Object.values(replays)])
-      if(step.speech?.lang==='en'&&!pilotSceneProfile(entry?.id,step)){
+      if(step.speech?.lang==='en'){
       const replayKey=step.speech.text.trim().toLowerCase();
       replays[replayKey]??=structuredClone(step);
       const words=normalizedEnglishTokens(step.speech.text);

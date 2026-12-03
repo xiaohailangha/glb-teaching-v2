@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 export const prosodyPolicy = Object.freeze({
   monoSyllable: [.26, .58], twoSyllable: [.35, .75], maximumWordGap: .18,
-  maximumSorryGap: .22, minimumMarginMs: 40, maximumMarginMs: 60,
+  maximumSorryGap: .22, maximumSentenceGap: .50, minimumMarginMs: 40, maximumMarginMs: 60,
 });
 const syllables = new Map(Object.entries({pen:1,please:1,some:1,thank:1,you:1,say:1,that:1,
   tea:1,hi:1,i:1,water:2,sorry:2,again:2,hello:2,thanks:1,ben:1,no:1,yes:1,word:1}));
@@ -69,9 +69,17 @@ export function prosodyQa(text, alignment, {syllables: authoredSyllables, weakAr
     }
   }
   if (expected.length >= 2 && expected.length <= 5) {
+    const sentenceEnds = new Set();
+    let wordCount = 0;
+    for (const sentence of text.split(/[.!?]+/).slice(0, -1)) {
+      wordCount += normalizedEnglishTokens(sentence).length;
+      sentenceEnds.add(wordCount);
+    }
     for (let i=1;i<rows.length;i++) {
       const seconds=rows[i].begin-rows[i-1].end;
-      const maximum=i===1 && rows[0].word==='sorry' ? prosodyPolicy.maximumSorryGap : prosodyPolicy.maximumWordGap;
+      let maximum = prosodyPolicy.maximumWordGap;
+      if (sentenceEnds.has(i)) maximum = prosodyPolicy.maximumSentenceGap;
+      else if (i === 1 && rows[0].word === 'sorry') maximum = prosodyPolicy.maximumSorryGap;
       gaps.push({after:rows[i-1].word,before:rows[i].word,seconds,maximum});
       if(seconds>maximum+.000001)errors.push({code:'INTERNAL_WORD_GAP',after:rows[i-1].word,before:rows[i].word,seconds,maximum});
     }

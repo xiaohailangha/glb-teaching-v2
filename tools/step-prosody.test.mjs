@@ -20,6 +20,13 @@ test('short phrase gaps have strict 180ms limit with only initial Sorry exceptio
   assert.equal(prosodyQa('Pen, please.',{Words:[row('pen',0,.4),row('please',.9,1.3)]}).passed,false);
   assert.equal(prosodyQa('Sorry, say that again?',{Words:[row('sorry',0,.5),row('say',.72,1),row('that',1.1,1.3),row('again',1.4,1.9)]}).passed,true);
 });
+test('a dry multi-sentence reply preserves its natural pause while within-sentence gaps stay strict',()=>{
+  const alignment={Words:[row('hi',0,.31),row("i'm",.79,1.05),row('amy',1.15,1.50)]};
+  assert.equal(prosodyQa("Hi! I'm Amy.",alignment).passed,true);
+  assert.equal(prosodyQa("Hi, I'm Amy.",alignment).passed,false);
+  assert.equal(prosodyQa("Hi! I'm Amy.",{Words:[row('hi',0,.31),row("i'm",.84,1.05),row('amy',1.15,1.50)]}).passed,false);
+  assert.equal(prosodyQa("Hi! I'm Amy.",{Words:[row('hi',0,.31),row("i'm",.79,1.05),row('amy',1.24,1.50)]}).passed,false);
+});
 test('additional isolated words derive syllables from real vowel phones when no reviewed count exists',()=>{
   const word=row('bev',.1,.45);
   word.PhoneInfos=[{Phone:'b',MemBeginTime:100,MemEndTime:160},

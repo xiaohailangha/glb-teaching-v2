@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import {alignedEnglishWords} from './step-prosody.mjs';
 
+// Read-only compatibility for the two frozen pilot archives.
+const archivedManifests = {
+  'U02-01': 'bf40db6dff59134be9a3f09fc7574a7326e473525854b38773cad7831d8bced9',
+  'U02-02': '400137462283c0c80873b50269a9694f9c7a3ef5dcff58a3c9cf42d7b846b5ea',
+};
 const rate = 16000;
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const samples = seconds => Math.round(seconds * rate);
@@ -17,9 +20,10 @@ const profiles = {
   'U02-02/s40': ['guest-audio-dropout', '下一位刚要说名字，声音全断了。'],
 };
 
-export const pilotRoomSourceId = lessonId => sourceId[lessonId];
-export function pilotSceneProfile(lessonId, clip) {
-  const entry = profiles[lessonId + '/' + clip?.id];
+export function archivedPilotSceneProfile(archive, clip) {
+  const expected = archivedManifests[archive.courseId];
+  if (!expected || expected !== archive.manifestSha256) return null;
+  const entry = profiles[archive.courseId + '/' + clip?.id];
   if (!entry) return null;
   assert.equal(clip?.speech?.text, entry[1], 'Pilot scene plan differs from the approved dialogue');
   return entry[0];
@@ -97,7 +101,7 @@ function renderedTiming(style, dryCount, alignment) {
   return {lead: from - samples(.024), maskedFrom: from, end: dryCount + samples(.19), audibleAlignment};
 }
 
-export function renderPilotScene(style, dryPcm, roomPcm, alignment) {
+function renderArchivedPilotScene(style, dryPcm, roomPcm, alignment) {
   const dry = pcmValues(dryPcm);
   const {end, lead, dropout, maskedFrom, audibleAlignment} = renderedTiming(style, dry.length, alignment);
   assert(Number.isInteger(end) && end > 0 && end < rate * 15, 'Scene render duration is invalid');
@@ -153,42 +157,7 @@ export function renderPilotScene(style, dryPcm, roomPcm, alignment) {
   }};
 }
 
-export function buildPilotScene({output, style, dry, room, readWave, pcmWave, alignmentCues, transcode}) {
-  assert(dry?.key && room?.key, 'Scene needs an archived dry recording and room source recording');
-  const key = hash(JSON.stringify(['snow-speaks.step-pilot-scene/1', style, dry.key, room.key]));
-  const stem = path.join(output, 'cache', key);
-  const audPath = 'media/' + key + '.mp3';
-  const mp3 = path.join(output, audPath);
-  const dryWav = fs.readFileSync(path.join(output, 'cache', dry.key + '.clip.wav'));
-  const roomWav = fs.readFileSync(path.join(output, 'cache', room.key + '.clip.wav'));
-  const rendered = renderPilotScene(style, readWave(dryWav).pcm, readWave(roomWav).pcm, dry.alignment);
-  const wav = pcmWave(rendered.pcm);
-  const localFile = stem + '.clip.wav';
-  if (fs.existsSync(localFile)) assert.deepEqual(fs.readFileSync(localFile), wav, 'Resumed scene PCM differs');
-  else fs.writeFileSync(localFile, wav, {flag:'wx'});
-
-  const compressed = transcode(localFile, mp3);
-  const bytes = fs.readFileSync(mp3);
-  const duration = rendered.pcm.length / (2 * rate);
-  const measured = alignmentCues(rendered.alignment, duration, dry.config.language);
-  assert(measured.usable, 'Scene requires audible, time-aligned speech');
-  const recording = {
-    schema: dry.schema, key, config: dry.config, displayText: dry.displayText, ttsText: dry.ttsText,
-    audio: {url: audPath, sha256: hash(bytes), bytes: bytes.length, duration},
-    duration, alignment: rendered.alignment, visemes: measured.cues, proof: compressed,
-    scene: {
-      schema:'snow-speaks.step-pilot-scene/1', style, dryKey:dry.key, roomKey:room.key,
-      dryWavSha256:hash(dryWav), roomWavSha256:hash(roomWav), rendering:rendered.proof
-    }
-  };
-  const proofFile = stem + '.proof.json';
-  const encoded = JSON.stringify(recording, null, 2) + '\n';
-  if (fs.existsSync(proofFile)) assert.equal(fs.readFileSync(proofFile, 'utf8'), encoded, 'Resumed scene evidence differs');
-  else fs.writeFileSync(proofFile, encoded, {flag:'wx'});
-  return {...recording, phones: measured.phones};
-}
-
-export function verifyPilotScene({style, proof, archive, readWave, pcm}) {
+export function verifyArchivedPilotScene({style, proof, archive, readWave, pcm}) {
   const scene = proof.scene;
   assert.equal(scene?.schema, 'snow-speaks.step-pilot-scene/1', 'Expected a measured pilot-scene render');
   assert.equal(scene.style, style, 'Scene rendering profile differs from the approved cue');
@@ -201,7 +170,7 @@ export function verifyPilotScene({style, proof, archive, readWave, pcm}) {
   assert(!dryProof.scene, 'Scene effects must use an unmodified speech recording');
   assert.deepEqual(dryProof.config, proof.config, 'Scene changed the approved dry voice or text');
   const roomProof = JSON.parse(archive.readFile('cache/' + scene.roomKey + '.proof.json'));
-  const roomSource = archive.source.steps.find(clip => clip.id === pilotRoomSourceId(archive.courseId));
+  const roomSource = archive.source.steps.find(clip => clip.id === sourceId[archive.courseId]);
   assert.equal(roomProof.key, scene.roomKey);
   assert(!roomProof.scene && roomProof.displayText === roomSource.speech.text,
     'Scene room texture must come from the archived authored room cue');
@@ -209,7 +178,7 @@ export function verifyPilotScene({style, proof, archive, readWave, pcm}) {
   const roomWav = archive.readFile('cache/' + scene.roomKey + '.clip.wav');
   assert.equal(hash(dryWav), scene.dryWavSha256);
   assert.equal(hash(roomWav), scene.roomWavSha256);
-  const rendered = renderPilotScene(style, readWave(dryWav).pcm, readWave(roomWav).pcm, dryProof.alignment);
+  const rendered = renderArchivedPilotScene(style, readWave(dryWav).pcm, readWave(roomWav).pcm, dryProof.alignment);
   assert.deepEqual(rendered.proof, scene.rendering, 'Scene render measurements differ');
   assert.deepEqual(rendered.alignment, proof.alignment, 'Scene alignment must include only audible speech');
   assert.deepEqual(rendered.pcm, pcm, 'Scene PCM differs from its archived source and render recipe');
