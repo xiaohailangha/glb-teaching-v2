@@ -759,7 +759,14 @@ void main() {
     ),
     (
       name: 'a review over the limit',
-      text: '$longReview$longReview',
+      text:
+          '$longReview 如果有同学愿意陪练，可以请对方先递出一支笔，你说出需要的东西，再接一句礼貌的感谢。也可以试着和同学换一个物品，再完成同样的两句对话。',
+      source: 'llm',
+      accepted: false,
+    ),
+    (
+      name: 'generic practice filler',
+      text: '$longReview 下次对着镜子多听、多读。',
       source: 'llm',
       accepted: false,
     ),
@@ -796,7 +803,7 @@ void main() {
         await _flush();
         expect(
           rig.session.lessonReview.value,
-          sample.accepted ? sample.text.trim() : startsWith('辛'),
+          sample.accepted ? sample.text.trim() : startsWith('这次'),
         );
       },
     );
@@ -1530,7 +1537,7 @@ void main() {
         await tester.pump();
         expect(
           rig.session.lessonReview.value,
-          completesBeforeDeadline ? review : startsWith('辛'),
+          completesBeforeDeadline ? review : startsWith('这次'),
         );
         expect(rig.session.phase, LessonPhase.complete);
         if (!completesBeforeDeadline) {

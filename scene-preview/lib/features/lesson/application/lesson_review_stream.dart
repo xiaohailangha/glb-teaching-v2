@@ -12,8 +12,12 @@ class LessonReviewStream extends ValueNotifier<String> {
   LessonReviewStream() : super('');
 
   static final _forbidden = RegExp(
-    r'分数|得分|评分|音素|音标|语法|置信|模型|百分之|[%％]|\d+(?:\.\d+)?\s*分(?!钟)|[零〇一二两三四五六七八九十百千万点]+分(?!钟)',
+    r'分数|得分|评分|音素|音标|语法|声学|置信|阈值|准确率|完成度|模型|'
+    r'齿龈|爆破音|擦音|鼻音|音节|辅音|元音|浊音|时态|主语|谓语|主谓|宾语|介词|'
+    r'对着镜子|心里(?:先)?过一遍|多听[、，, ]*多读|(?:留|给自己)[^。！？]{0,6}准备时间|慢慢来|'
+    r'百分之|\d+(?:\.\d+)?\s*(?:分(?!钟)|%|％)|[零〇一二两三四五六七八九十百千万点]+分(?!钟)',
   );
+  static const _minimumLength = 90, _maximumLength = 170;
   static final _whitespace = RegExp(r'\s+', unicode: true);
   static const _deadline = Duration(seconds: 7);
   Completer<void>? _abort;
@@ -49,12 +53,12 @@ class LessonReviewStream extends ValueNotifier<String> {
     if (raw is! String) return null;
     final review = raw.trim();
     final length = _length(review);
-    final minimum = streaming
-        ? 130
-        : payload['source'] == 'deterministic'
+    final minimum = !streaming && payload['source'] == 'deterministic'
         ? 1
-        : 90;
-    return length >= minimum && length <= 220 && !_forbidden.hasMatch(review)
+        : _minimumLength;
+    return length >= minimum &&
+            length <= _maximumLength &&
+            !_forbidden.hasMatch(review)
         ? review
         : null;
   }
@@ -174,7 +178,9 @@ class LessonReviewStream extends ValueNotifier<String> {
         if (payload['delta'] case final String delta) {
           draft.write(delta);
           final text = draft.toString().trimLeft();
-          if (_length(text) <= 220 && !_forbidden.hasMatch(text)) _reveal(text);
+          if (_length(text) <= _maximumLength && !_forbidden.hasMatch(text)) {
+            _reveal(text);
+          }
         }
       }
       if (current()) _reveal(offlineReview());

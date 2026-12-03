@@ -9,10 +9,9 @@ import 'package:snow_speaks/features/lesson/application/lesson_review_stream.dar
 
 const _review =
     '莉莉，今天你用 Hi, I’m May. 练了初次见面的介绍，也在对话里试着回答了对方。'
-    "下次可以再练 What's your name?，说完后稍微停一下，留时间听见对方的回答。"
-    '平时遇到一位新同学，可以先微笑着说出自己的名字，再用这句英文问对方。'
-    '如果一个人练习，就对着镜子完成这两句话，或先跟熟悉的朋友试一次，把开头说得更自然。'
-    '说慢一点也没关系，先把意思自然地表达出来就好。';
+    "下次再练 What's your name?，先听出示范的重音和语调，再保持同一节奏说一遍。"
+    '遇到新同学时，先报上自己的名字，再用这句英文提问；开口时留意轻读、连读和尾音。'
+    '同伴回答后，复述名字确认自己听到的内容。';
 
 const _offline =
     '辛苦了，今天可以先选一句印象最深的英语，照着课里的说法慢慢念一遍。'
@@ -22,7 +21,7 @@ const _offline =
 const _serverFallback = '我们下次就从最顺口的那一句继续。$_offline';
 
 void main() {
-  for (final mode in ['complete', 'fallback', 'disconnect']) {
+  for (final mode in ['complete', 'fallback', 'disconnect', 'forbidden']) {
     test(
       'decodes split UTF-8 and types $mode into the visible summary',
       () async {
@@ -63,6 +62,15 @@ void main() {
           send({'review': _review, 'source': 'llm'});
         } else if (mode == 'fallback') {
           send({'review': _serverFallback, 'source': 'deterministic'});
+        } else if (mode == 'forbidden') {
+          send({'delta': '心里先'});
+          send({'delta': '过一遍'});
+          await Future<void>.delayed(const Duration(milliseconds: 122));
+          expect(stream.value, isNot(contains('心里先过一遍')));
+          send({
+            'review': _review.replaceFirst('复述名字', '心里先过一遍'),
+            'source': 'llm',
+          });
         }
         unawaited(wire.close());
         await pending.timeout(const Duration(seconds: 2));

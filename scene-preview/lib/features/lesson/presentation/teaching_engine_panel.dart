@@ -523,7 +523,9 @@ class TeachingEnginePanel extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          c.activeCourse.title,
+                          stepSummary && c.reviewPage == 0
+                              ? 'AI点评'
+                              : c.activeCourse.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

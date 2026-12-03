@@ -820,13 +820,12 @@ class LessonSession extends LessonController {
         (practice?['modelAnswers'] as List?)?.whereType<String>().firstOrNull;
     final usableExample =
         example != null &&
-        example.length <= 36 &&
+        example.length <= 31 &&
         RegExp(r"^[a-zA-Z .!?,'’-]+$").hasMatch(example);
-    return '辛苦了，今天给自己留了一段练英语的时间。'
-        '这次暂时没能取到完整的练习记录，课里的表达还可以慢慢回顾。'
-        '${usableExample ? '下次可以从「$example」开始，' : '下次可以先挑一句课里的表达，'}先听一遍，再按自己舒服的速度说一遍。'
-        '平时出门前或休息时，也可以想象眼前有一位朋友，把这句话直接说给对方听。'
-        '留一点时间想象对方会怎么答，再自然地接一句，练到顺口就很好。';
+    return '这次缺少完整的作答记录，建议从本课的录音示范开始复习。'
+        '${usableExample ? '先听「$example」' : '先听一句课里的表达'}，留意重音和语调，跟着完整说两遍。'
+        '第二遍录下自己的声音，和示范对照，选出一处停顿或尾音再练。'
+        '接着请同伴先说对话的开头，你用这一句回应；一个人练时可以先播放课里的提问，再开口回应。';
   }
 
   void pauseForOverlay({

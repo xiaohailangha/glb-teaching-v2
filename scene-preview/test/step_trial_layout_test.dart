@@ -177,6 +177,8 @@ void main() {
           ),
         );
         await tester.pump();
+        expect(find.text(session.lessonTitle), findsOneWidget);
+        expect(find.text('AI点评'), findsNothing);
         expect(find.text('Your turn · 自由表达'), findsOneWidget);
         expect(find.text('You: "… $cue …"'), findsOneWidget);
         expect(
@@ -301,8 +303,7 @@ void main() {
   const longReview =
       '莉莉，今天你把 A pen, please. 用在借笔的对话里，还愿意耐心听清楚，再开口说出自己的需要。'
       '你已经把想借什么说得很明确了，下次可以把 Thank you. 也接在后面，等对方递笔时再自然说出来。'
-      '平时想借纸或者借橡皮时，也可以先用这句开头试一次，把要借的东西换成手边的东西。'
-      '如果在家练习，就请家人拿着一支笔，等你开口借了再递给你；拿到后慢慢道一声谢，让借东西和道谢连成一段熟悉的小对话。';
+      '平时想借纸或者借橡皮时，也可以先用这句开头试一次，把要借的东西换成手边的东西。';
   for (final size in [const Size(844, 310), const Size(832, 322)]) {
     testWidgets(
       '$size compact summary shows the full growing review before vocabulary measurement',
@@ -329,7 +330,8 @@ void main() {
           ),
           findsNothing,
         );
-        expect(find.text(session.lessonTitle), findsOneWidget);
+        expect(find.text('AI点评'), findsOneWidget);
+        expect(find.text(session.lessonTitle), findsNothing);
         expect(
           find.byKey(const ValueKey('trial-course-progress')),
           findsOneWidget,
@@ -357,7 +359,7 @@ void main() {
           textDirection: paragraph.textDirection,
           textScaler: paragraph.textScaler,
         )..layout(maxWidth: paragraph.size.width);
-        expect(painter.computeLineMetrics().length, inInclusiveRange(6, 7));
+        expect(painter.computeLineMetrics().length, inInclusiveRange(4, 5));
         painter.dispose();
         final scrollable = find.descendant(
           of: summaryScroll,
@@ -377,6 +379,8 @@ void main() {
         await tester.tap(find.byIcon(Icons.east_rounded));
         await tester.pump();
         expect(find.text('本课完整词表 · 4 词'), findsOneWidget);
+        expect(find.text('AI点评'), findsNothing);
+        expect(find.text(session.lessonTitle), findsOneWidget);
         expect(session.vocabularyLookups, greaterThan(0));
         expect(find.text(longReview), findsNothing);
         expect(find.byIcon(Icons.east_rounded), findsOneWidget);
@@ -386,6 +390,7 @@ void main() {
         await tester.tap(find.byIcon(Icons.west_rounded));
         await tester.pump();
         expect(footer, findsOneWidget);
+        expect(find.text('AI点评'), findsOneWidget);
         expect(find.text(longReview), findsOneWidget);
         expect(session.vocabularyLookups, measuredLookups);
         await tester.pumpWidget(const SizedBox());
@@ -404,7 +409,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     final session = _Session()..showSummary();
-    session.lessonReview.value = '$longReview 下次碰到这样的机会，就轻松试一回吧。';
+    session.lessonReview.value =
+        '$longReview 如果在家练习，就请家人拿着一支笔，等你开口借了再递给你；拿到后再自然道一声谢。';
     await tester.pumpWidget(
       _frame(session, size, const EdgeInsets.fromLTRB(47, 0, 47, 21)),
     );
