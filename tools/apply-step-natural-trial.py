@@ -225,11 +225,18 @@ def main(upload):
     require(manifest['schema'] == 'snow-speaks.step-natural-publication/1', 'Wrong publication schema')
     require(not manifest['formalStaticAndBackendChangesAllowed'], 'Formal mutation is not authorized')
     base, release, backend = manifest['baseline'], manifest['release'], manifest['backend']
+    revision = release['revision']
+    previous_pilots = ('step-trial-20261201-v12', 'step-trial-20261201-v13', 'step-trial-20261201-v14')
+    current_pilot = 'step-trial-20261201-v15'
+    pilot_revisions = (*previous_pilots, current_pilot)
     if manifest.get('nicknameCacheOnly'):
-        require(release['revision'] in ('step-trial-20261201-v12', 'step-trial-20261201-v13', 'step-trial-20261201-v14', 'step-trial-20261201-v15'), 'Unexpected trial nickname policy')
+        require(revision in pilot_revisions, 'Unexpected trial nickname policy')
+        expected_lessons = ['lessons/U01-01.json']
+        if revision in previous_pilots:
+            expected_lessons.extend(['lessons/U02-01.json', 'lessons/U02-02.json'])
         require(sorted(entry['path'] for entry in manifest['media'] if entry['path'].startswith('lessons/')) ==
-                ['lessons/U01-01.json', 'lessons/U02-01.json', 'lessons/U02-02.json'], 'Unexpected formal pilot scope')
-    if release['revision'] in ('step-trial-20261201-v12', 'step-trial-20261201-v13', 'step-trial-20261201-v14', 'step-trial-20261201-v15'):
+                expected_lessons, 'Unexpected formal pilot scope')
+    if revision in pilot_revisions:
         require(manifest.get('nicknameCacheOnly') is True and manifest.get('trialUpgrade'), 'Scoped pilot requires a cached-only trial upgrade')
     snippet = pathlib.Path(manifest['snippetPath'])
     require(str(snippet) == '/etc/nginx/snippets/pillrill-glb-teaching.conf', 'Unexpected snippet path')
