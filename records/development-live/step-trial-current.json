@@ -1,38 +1,38 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-03T08:28:52.694Z",
-  "status": "v18-longer-lesson-review-six-word-pages",
+  "verifiedAt": "2026-12-03T09:06:35.799Z",
+  "status": "v19-streaming-summary-and-open-retry-coaching",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v18",
-    "mainSha256": "c824b6c33c808d3e68bbfb249423a2d778f23aba3427024cddd03eb8526e15da",
-    "mainFile": "main.c824b6c33c808d3e.dart.js",
-    "bootstrapFile": "flutter_bootstrap.d5f9edb5c9c42ae9.js",
-    "indexFile": "index.3eabb7472c5f7746.html"
+    "revision": "step-trial-20261201-v19",
+    "mainSha256": "9b2519a39456b4860dd857036cb82c48f34a56e7ab5aa15c7a59b318badffa3b",
+    "mainFile": "main.9b2519a39456b486.dart.js",
+    "bootstrapFile": "flutter_bootstrap.0fc7e3e03b27c945.js",
+    "indexFile": "index.c2d678e1f869087b.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "fbaffe4d177d6dd8ced98bc95886a32b2b34e1e2",
-    "server": "1136cda73d1e917bbe8fcce2a9da4c88aea497a8"
+    "app": "a56413a30a91a9d42a96445767daf07e8f20c6c6",
+    "server": "2bfbb1aea529fdb1531883df13fee92f90f38429"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v17",
-      "mainSha256": "8a474317fcf59a3a79cc2e27c2c2a0687c62c3c3f1fbcfbc569eaa1823c73623",
-      "mainFile": "main.8a474317fcf59a3a.dart.js",
-      "bootstrapFile": "flutter_bootstrap.fd64625d3c807793.js",
-      "indexFile": "index.a39e05a0c580926c.html"
+      "revision": "step-trial-20261201-v18",
+      "mainSha256": "c824b6c33c808d3e68bbfb249423a2d778f23aba3427024cddd03eb8526e15da",
+      "mainFile": "main.c824b6c33c808d3e.dart.js",
+      "bootstrapFile": "flutter_bootstrap.d5f9edb5c9c42ae9.js",
+      "indexFile": "index.3eabb7472c5f7746.html"
     },
-    "backendContentSha256": "485660ef4fb740791cc0c5a9defc1464d30edcd83470896e4cfec55f37900d93",
+    "backendContentSha256": "737e7eebbcfcc9a9a94de31f043290c77aec26c15d81950f0703a51fdd53ff54",
     "evidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/previous-v17-status.json",
-      "sha256": "e643bd8ad7aa11525bf89983b615265a23b73fea6e4576acdfd25d524ab218db"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/previous-v18-status.json",
+      "sha256": "30ad2e4b9a8616b655c444fedc7287ac5b7d1175a5cf853a8662dee420f3d22d"
     },
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v18-737e7eebbcfc"
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v19-4ba3c0d22ce8"
   },
   "lessons": [
     {
@@ -134,7 +134,7 @@
     "files": 106,
     "drySpeech": true,
     "publicBytes": 2282512,
-    "combinedManifestSha256": "b859b35629e7be0dc9dd4148d311fec4e2bb079c2c069b0150e7e8792a284e23",
+    "combinedManifestSha256": "01f21fa78852ea20a1eb5f4cca95b6df4c570cedf2cb6d260c4d4bcffbf08009",
     "voice": 403008,
     "speed": 0,
     "archiveProof": {
@@ -143,8 +143,9 @@
     },
     "unchangedMp3": 102,
     "unchangedLessonFiles": 3,
-    "publicFiles": 106,
-    "onlyCatalogRevisionChanged": true
+    "publicFiles": 117,
+    "onlyCatalogRevisionChanged": true,
+    "newGuidanceMp3": 11
   },
   "asr": {
     "engine": "16k_en_large",
@@ -175,7 +176,7 @@
     }
   },
   "backend": {
-    "contentSha256": "737e7eebbcfcc9a9a94de31f043290c77aec26c15d81950f0703a51fdd53ff54",
+    "contentSha256": "4ba3c0d22ce88c4ea4a8b3abe2d6292a20a048adbd92cbbb8cda45303bbe6784",
     "listen": "127.0.0.1:5298",
     "exactRegistryVersions": {
       "U01-01": "85c9a2882dcb973d601f221663add1b7df8f258b6afc5472b194f510edbca5f0",
@@ -185,8 +186,8 @@
     "loginDatabaseReadOnly": true,
     "productionLearningWrites": 0,
     "trialArtifact": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/artifact-isolation.json",
-      "sha256": "41f97544866de90a897144194b769ccd4ccf112753e5f37c98681f0d89af4064"
+      "path": "../media/trial-releases/step-trial-20261201-v19/artifact-isolation.json",
+      "sha256": "13da62795e9f64c4d887275d6ab6cbcc60ee751fb7d5ed598529cbc6c71ddccf"
     }
   },
   "nickname": {
@@ -214,24 +215,24 @@
     },
     "genericProbeReviewFixturePassed": false,
     "publicAccessControl": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/probes/nickname-public.json",
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/probes/nickname-public.json",
       "sha256": "e4377f854096526fc38899445898bd8cde5ba7036214b44378465f19596087e6"
     }
   },
   "localVerification": {
-    "server": 174,
+    "server": 180,
     "app": 7,
     "tools": 80,
     "admin": 9,
-    "flutter": 319,
+    "flutter": 325,
     "flutterTrial": 3,
     "verification": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/verification.json",
-      "sha256": "069eafb1e2fad603aef893e70c672b468735567a3eaec72ff574f59821054211"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/verification.json",
+      "sha256": "1b839d28a1e9513c1b6c43f8d90b6dffb73ddfcb13224b3a367dc71dcbcba935"
     },
     "serverRegressions": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/server-test.log",
-      "sha256": "1ff2e2f834df38f7aa190dffc9965fc32dda72c40523c61a192656501b5e206a"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/server-test.log",
+      "sha256": "dcf845777609fa87504e4f82bd65dbfcc9c8e1811ab8114c2f2a2bd77c918afc"
     }
   },
   "publicVerification": {
@@ -266,20 +267,20 @@
     "modelParts": 89,
     "modelSha256": "b8af9ea92ea8c156272010987f5fdae1c5fa8c2d9dd9a1cf769c325443ae93a0",
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/deploy/published.json",
-      "sha256": "fd21cc29a60f55d3f5fccf0ab64e31f40a8347518a6b5b0f682d5399749b42bc"
+      "path": "../media/trial-releases/step-trial-20261201-v19/deploy/published.json",
+      "sha256": "6eda60d68226946607227fbc3780a1595a207fd9a80862d130c0a5b0f8abdce1"
     },
     "releaseProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/probes/release-post.json",
-      "sha256": "011e974bccfa2a10d4d07031b94df6dfbe1e66dd8601aa4cff8bbbfcdc5ca53f"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/probes/release-post.json",
+      "sha256": "33c3639f4c009fe0ac1587e0e0b208f9f6788c87982bf0076dfdfefb42c11d92"
     },
     "modelProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/probes/model-post.json",
-      "sha256": "8599774ab92ff10f01c4f1cb0e36d062f0fe473668e97da51e822f8777d1c873"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/probes/model-post.json",
+      "sha256": "433eb764ac7c2fdac22e16783d00534ee93a55e24a60fef758e838102a507e33"
     },
     "coldBrowser": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/probes/cold-browser-post.json",
-      "sha256": "6f9563464cfe1a081fbb2de461f34b9036be2132b167b4f803b7d1f15dec063f"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/probes/cold-browser-post.json",
+      "sha256": "fdbb1d02497c8e5a3cbf697114f6682f1d25c571dfb512ce026ae7de757485b6"
     }
   },
   "rollout": {
@@ -293,47 +294,75 @@
     ],
     "browserUsesSyntheticMicAndAsrFixtures": true,
     "formalPilotRealPhoneAcceptance": false,
-    "next": "V18 lesson review and vocabulary pagination await iPhone review.",
-    "iphoneAcceptancePending": true,
-    "realIphoneV18Verified": false
+    "next": "V19 streaming review and open retry coaching await iPhone review.",
+    "iphoneAcceptancePending": true
   },
   "lessonReview": {
     "targetLength": [
-      100,
-      150
+      150,
+      200
     ],
     "allowedLength": [
-      90,
-      170
+      130,
+      220
     ],
     "sentences": [
-      3,
-      5
+      4,
+      6
     ],
-    "maxTokens": 280,
+    "maxTokens": 360,
     "modelDeadlineMs": 6200,
+    "transport": "text/event-stream",
+    "prefetchAfterFinalPractice": true,
     "deterministicLength": [
-      95,
-      130
+      140,
+      170
     ],
     "model": "hy4-flash",
-    "liveSyntheticChars": 127,
-    "liveSyntheticSentences": 3,
+    "liveSyntheticChars": 198,
+    "liveSyntheticSentences": 5,
+    "liveFirstDeltaMs": 2044,
+    "liveDeltaCount": 44,
     "liveSyntheticModel": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/probes/lesson-review-cloud-preflight.json",
-      "sha256": "dd8a4cbab989812bb3b6dccb2d05ca13d65629da26b30f9425a0eebe4e940fc0"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/probes/lesson-review-cloud-preflight.json",
+      "sha256": "e7c230ed634af802d8b1403a595474ebee5916796f6ea323a7a7075603878ccf"
     }
   },
   "reviewLayout": {
     "vocabularyPageMaximum": 6,
+    "captureReleaseAfterFirstFrame": true,
+    "layoutVocabularyOnEntry": true,
     "browserFixture": true,
+    "fixtureFirstPaintMs": 0,
+    "viewportLines": [
+      {
+        "width": 844,
+        "height": 310,
+        "lines": 6
+      },
+      {
+        "width": 832,
+        "height": 322,
+        "lines": 6
+      }
+    ],
     "viewportEvidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/ui-viewports.json",
-      "sha256": "482af380e1b9875951cb1407cfd604e55cdd18a7ec14febaf7d190452531f151"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/browser-sse-summary.json",
+      "sha256": "97581e0b5b22b70bc58d520dff336aefac6c5fa3b2b74de06a68ff5d2352e672"
     },
     "widgetEvidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v18/evidence/flutter-layout-focused.log",
-      "sha256": "e87f35211faf047800d5648410884790005dff7160fcf631b0d49fb65c16db0e"
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/flutter-layout-focused.log",
+      "sha256": "8b9cb0445edf4516daeb6e4ba03b9e901677ea27f7bc600a9d5d42fee6ca69f7"
+    }
+  },
+  "openRetry": {
+    "referencePool": 8,
+    "demonstrationPool": 3,
+    "existingQuestionDemos": 6,
+    "keepsDistinctAudioAcrossDeckCycles": true,
+    "mediaEvidence": {
+      "path": "../media/trial-releases/step-trial-20261201-v19/evidence/open-retry-verification.json",
+      "sha256": "326c5f972c25a4f08b0f0aea10d0cda9c460872eb89bbca010ca581ae6e4af9d"
     }
   }
 }
