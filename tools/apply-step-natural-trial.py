@@ -227,8 +227,8 @@ def main(upload):
     base, release, backend = manifest['baseline'], manifest['release'], manifest['backend']
     revision = release['revision']
     cached_pilots = ('step-trial-20261201-v12', 'step-trial-20261201-v13', 'step-trial-20261201-v14', 'step-trial-20261201-v15')
-    live_address_pilot = 'step-trial-20261201-v16'
-    if revision in (*cached_pilots, live_address_pilot):
+    live_address_pilots = ('step-trial-20261201-v16', 'step-trial-20261201-v17')
+    if revision in (*cached_pilots, *live_address_pilots):
         require(manifest.get('nicknameCacheOnly') is (revision in cached_pilots) and manifest.get('trialUpgrade'),
                 'Unexpected scoped pilot nickname policy or upgrade baseline')
         expected_lessons = ['lessons/U01-01.json']
