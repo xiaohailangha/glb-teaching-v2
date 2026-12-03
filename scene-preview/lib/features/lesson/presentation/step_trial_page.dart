@@ -59,7 +59,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   final _lessons = <String, Map<String, dynamic>>{};
   final _addressPacks = <String, Map<String, dynamic>>{};
   late TrialAddressCache _addressCache = TrialAddressCache(widget.auth);
-  final _addressRequests = <String>{};
+  final _addressRequests = <String, Future<void>>{};
   var _leoAddress = LeoClassroomAddress(trialMode: true);
   LessonSession? _session;
   bool _loading = true, _overlay = false, _coursePicking = false;
@@ -130,19 +130,33 @@ class _StepTrialPageState extends State<StepTrialPage>
     }
   }
 
-  Future<void> _prefetchAddress(String id) async {
-    if (!mounted || (widget.account?.nickname.trim().isEmpty ?? true)) return;
-    bool mayLoad() => mounted && (_session == null || _coursePicking);
-    if (_addressPacks.containsKey(id)) {
-      try {
-        await _addressCache.prefetch(id, mayLoad: mayLoad);
-      } catch (_) {}
-      return;
+  Future<void> _prefetchAddress(String id) {
+    final account = widget.account;
+    if (!mounted || account == null || account.nickname.trim().isEmpty) {
+      return Future.value();
     }
-    if (!_addressRequests.add(id)) return;
-    final nickname = widget.account!.nickname;
-    final accountId = widget.account!.id;
+    return _addressRequests[id] ??= _loadAddress(id, account).whenComplete(() {
+      _addressRequests.remove(id);
+      if (mounted &&
+          (widget.account?.nickname != account.nickname ||
+              widget.account?.id != account.id)) {
+        unawaited(_prefetchAddress(id));
+      }
+    });
+  }
+
+  Future<void> _loadAddress(String id, LearnerAccount account) async {
+    bool mayLoad() =>
+        mounted &&
+        (_session == null ||
+            _coursePicking ||
+            (_session!.courseId == id &&
+                _session!.phase == LessonPhase.preparing));
     try {
+      if (_addressPacks.containsKey(id)) {
+        await _addressCache.prefetch(id, mayLoad: mayLoad);
+        return;
+      }
       final response = await widget.auth.client
           .post(
             widget.auth.origin.resolve('/api/auth/guided/address-prefetch'),
@@ -151,16 +165,14 @@ class _StepTrialPageState extends State<StepTrialPage>
           )
           .timeout(const Duration(seconds: 25));
       if (!mounted ||
-          widget.account?.nickname != nickname ||
-          widget.account?.id != accountId ||
+          widget.account?.nickname != account.nickname ||
+          widget.account?.id != account.id ||
           response.statusCode != 200)
         return;
       final pack = jsonDecode(response.body) as Map;
       if (pack['schema'] == 'snow-speaks.step-address/1' &&
           pack['lessonId'] == id &&
           pack['clips'] is Map) {
-        // A ready pack is snapshotted only by the next selected course. It is
-        // never spliced into a live classroom or fetched by a feedback trigger.
         final metadata = Map<String, dynamic>.from(pack);
         _addressPacks[id] = metadata;
         _addressCache.remember(id, metadata);
@@ -168,14 +180,14 @@ class _StepTrialPageState extends State<StepTrialPage>
       }
     } catch (_) {
       /* Ordinary cached feedback is always available. */
-    } finally {
-      _addressRequests.remove(id);
-      if (mounted &&
-          (widget.account?.nickname != nickname ||
-              widget.account?.id != accountId)) {
-        unawaited(_prefetchAddress(id));
-      }
     }
+  }
+
+  Future<Map<String, dynamic>?> _addressForOpening(String id) async {
+    final cache = _addressCache;
+    await _prefetchAddress(id);
+    if (!mounted || !identical(cache, _addressCache)) return null;
+    return cache.ready(id);
   }
 
   @override
@@ -220,7 +232,16 @@ class _StepTrialPageState extends State<StepTrialPage>
     old?.dispose();
     // start() unlocks audio synchronously inside this course selection gesture.
     unawaited(
-      next.start(afterRelease: old?.released).catchError((Object _) {}),
+      next
+          .start(
+            afterRelease: old?.released,
+            addressPreparation:
+                address == null &&
+                    (widget.account?.nickname.trim().isNotEmpty ?? false)
+                ? _addressForOpening(id)
+                : null,
+          )
+          .catchError((Object _) {}),
     );
   }
 

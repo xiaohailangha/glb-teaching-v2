@@ -95,7 +95,7 @@ class LessonSession extends LessonController {
   late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
     Map<String, dynamic>.from(lesson['feedback'] as Map? ?? {}),
   );
-  late final TrialFeedbackDeck _addresses = TrialFeedbackDeck(
+  late TrialFeedbackDeck _addresses = TrialFeedbackDeck(
     Map<String, dynamic>.from(lesson['addresses'] as Map? ?? {}),
   );
   final _voiceChoices =
@@ -108,6 +108,7 @@ class LessonSession extends LessonController {
   bool _opened = false, _reviewRequested = false;
   bool _classroomPrepared = false;
   Future<void>? _audioHandoff, _capturePreparation, _lessonPreparation;
+  Future<Map<String, dynamic>?>? _addressPreparation;
   final boardState = StepBoardState();
   late final StepPlayer _player;
   late final SpeakingSession speaking;
@@ -248,7 +249,11 @@ class LessonSession extends LessonController {
     return {...result, 'packageVersion': packageVersion};
   }
 
-  Future<void> start({Future<void>? afterRelease}) {
+  Future<void> start({
+    Future<void>? afterRelease,
+    Future<Map<String, dynamic>?>? addressPreparation,
+  }) {
+    _addressPreparation = addressPreparation;
     _audioHandoff = _player.unlock().then<void>((_) async {
       await afterRelease;
     });
@@ -397,7 +402,11 @@ class LessonSession extends LessonController {
         // Keep the first WASM allocation clear of the batch MP3 decoding peak.
         await _capturePreparation!;
         if (_closed || generation != _generation) return;
-        final preparation = _lessonPreparation ??= _player.prepareLesson(lesson);
+        final preparation = _lessonPreparation ??= _player.prepareLesson(
+          lesson,
+          addressPreparation: _addressPreparation,
+          onAddressesReady: (clips) => _addresses = TrialFeedbackDeck(clips),
+        );
         try {
           await preparation;
         } catch (_) {
@@ -407,6 +416,7 @@ class LessonSession extends LessonController {
           rethrow;
         }
         if (_closed || generation != _generation) return;
+        _addressPreparation = null;
         _classroomPrepared = true;
       }
       if (_pauseReasons.isNotEmpty) await _pauseRelease?.future;

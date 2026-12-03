@@ -339,6 +339,43 @@ void main() {
     expect(rig.audio.decodeCalls.where((value) => value == hash).length, 1);
   });
 
+  test('a cold nickname pack can finish after ordinary media and decode before play', () async {
+    final rig = _Rig();
+    addTearDown(rig.dispose);
+    final bytes = Uint8List.fromList('opening'.codeUnits);
+    final hash = sha256.convert(bytes).toString();
+    final clip = <String, dynamic>{
+      'id': 'name-opening',
+      'board': <String, dynamic>{},
+      'audio': {'sha256': hash},
+    };
+    final ready = Completer<Map<String, dynamic>?>();
+    Map<String, dynamic>? selectedClips;
+    final preparation = rig.player.prepareLesson(
+      rig.lesson,
+      addressPreparation: ready.future,
+      onAddressesReady: (clips) => selectedClips = clips,
+    );
+    await _flush();
+    expect(rig.audio.decoded, containsAll(rig.clips.keys.map(rig.hash)));
+    expect(rig.player.prepared, isFalse);
+    ready.complete({
+      'bytes': {hash: bytes},
+      'clips': {
+        'opening': [clip],
+      },
+    });
+    await preparation;
+    expect(selectedClips!['opening'], [clip]);
+    expect(rig.player.hasClip(clip), isTrue);
+    final played = rig.player.play(clip);
+    await _flush();
+    rig.audio.finish();
+    expect(await played, isTrue);
+    expect(rig.requests.length, 4);
+    expect(rig.audio.decodeCalls.where((value) => value == hash).length, 1);
+  });
+
   test('whole lesson downloads and decodes each unique step, reply and replay exactly once', () async {
     final rig = _Rig();
     addTearDown(rig.dispose);

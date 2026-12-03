@@ -63,144 +63,176 @@ class StepPlayer {
   Future<void> unlock() => _audio.unlockFromGesture();
   void useDuplexSession() => _audio.useDuplexSession();
 
-  Future<void> prepareLesson(Map<String, dynamic> lesson) =>
-      _preparation ??= () async {
-        final epoch = ++_preparationEpoch;
-        if (_closed) throw StateError('课程声音已释放');
-        final audios = <String, Map>{};
-        final phonemes = <String>{};
-        void collect(dynamic value) {
-          if (value is Map) {
-            final audio = value['audio'];
-            if (audio is Map) audios[audio['sha256'] as String] = audio;
-            final ipa = value['ipa'];
-            if (ipa is String) {
-              phonemes.addAll(
-                ipaUnits(ipa)
-                    .where(
-                      (unit) =>
-                          unit.isSound && ipaSounds.containsKey(unit.text),
-                    )
-                    .map((unit) => unit.text),
-              );
-            }
-            for (final nested in value.values) {
-              collect(nested);
-            }
-          } else if (value is List) {
-            for (final nested in value) {
-              collect(nested);
-            }
-          }
+  Future<void> prepareLesson(
+    Map<String, dynamic> lesson, {
+    Future<Map<String, dynamic>?>? addressPreparation,
+    void Function(Map<String, dynamic>)? onAddressesReady,
+  }) => _preparation ??= () async {
+    final epoch = ++_preparationEpoch;
+    if (_closed) throw StateError('课程声音已释放');
+    final audios = <String, Map>{};
+    final phonemes = <String>{};
+    void collect(dynamic value) {
+      if (value is Map) {
+        final audio = value['audio'];
+        if (audio is Map) audios[audio['sha256'] as String] = audio;
+        final ipa = value['ipa'];
+        if (ipa is String) {
+          phonemes.addAll(
+            ipaUnits(ipa)
+                .where(
+                  (unit) => unit.isSound && ipaSounds.containsKey(unit.text),
+                )
+                .map((unit) => unit.text),
+          );
         }
+        for (final nested in value.values) {
+          collect(nested);
+        }
+      } else if (value is List) {
+        for (final nested in value) {
+          collect(nested);
+        }
+      }
+    }
 
-        final required = Map<String, dynamic>.from(lesson)
-          ..remove('addresses')
-          ..remove('addressBytes');
-        collect(required);
-        final commonHashes = <String>{};
-        void common(dynamic value) {
-          if (value is Map) {
-            final hash = value['audio']?['sha256'];
-            if (hash is String) commonHashes.add(hash);
-            value.values.forEach(common);
-          } else if (value is List) {
-            value.forEach(common);
-          }
-        }
+    final required = Map<String, dynamic>.from(lesson)
+      ..remove('addresses')
+      ..remove('addressBytes');
+    collect(required);
+    final commonHashes = <String>{};
+    void common(dynamic value) {
+      if (value is Map) {
+        final hash = value['audio']?['sha256'];
+        if (hash is String) commonHashes.add(hash);
+        value.values.forEach(common);
+      } else if (value is List) {
+        value.forEach(common);
+      }
+    }
 
-        common(lesson['feedback']);
-        _wantedHashes
-          ..clear()
-          ..addAll(audios.keys);
-        // Nickname bytes must already be ready from the welcome/course picker.
-        // Decode them alongside mandatory media, never wait for optional I/O.
-        final addresses = lesson['addressBytes'];
-        if (addresses is Map) {
-          for (final entry in addresses.entries) {
-            final hash = entry.key, bytes = entry.value;
-            if (hash is! String ||
-                bytes is! Uint8List ||
-                audios.containsKey(hash))
-              continue;
-            _wantedHashes.add(hash);
-            unawaited(() async {
-              try {
-                if (sha256.convert(bytes).toString() != hash) return;
-                await _audio.prepareMedia(bytes, hash);
-                if (_closed || _prepared || epoch != _preparationEpoch) {
-                  if (_closed ||
-                      !_wantedHashes.contains(hash) ||
-                      epoch == _preparationEpoch)
-                    _audio.releasePreparedMedia(hash);
-                  return;
-                }
-                _cache[hash] = Future.value(bytes);
-                _ready.add(hash);
-              } catch (_) {
-                /* Ordinary feedback remains available. */
-              }
-            }());
+    common(lesson['feedback']);
+    _wantedHashes
+      ..clear()
+      ..addAll(audios.keys);
+    bool acceptsAddresses() =>
+        !_closed && !_prepared && epoch == _preparationEpoch;
+    Future<void> decodeAddresses(Map addresses) async {
+      if (!acceptsAddresses()) return;
+      await Future.wait(
+        addresses.entries.map((entry) async {
+          final hash = entry.key, bytes = entry.value;
+          if (hash is! String ||
+              bytes is! Uint8List ||
+              !_wantedHashes.add(hash)) {
+            return;
           }
-        }
-        final entries = audios.values.toList();
-        var next = 0;
-        Future<void> worker() async {
-          while (next < entries.length && !_closed) {
-            final audio = entries[next++];
-            final hash = audio['sha256'] as String;
-            final bytes = await _bytes(audio);
-            if (_closed) throw StateError('课程声音已释放');
+          try {
+            if (sha256.convert(bytes).toString() != hash) return;
             await _audio.prepareMedia(bytes, hash);
-            if (_closed) throw StateError('课程声音已释放');
+            if (!acceptsAddresses()) {
+              if (_closed ||
+                  !_wantedHashes.contains(hash) ||
+                  epoch == _preparationEpoch) {
+                _audio.releasePreparedMedia(hash);
+              }
+              return;
+            }
+            _cache[hash] = Future.value(bytes);
             _ready.add(hash);
+          } catch (_) {
+            /* Ordinary feedback remains available. */
           }
-        }
+        }),
+      );
+    }
 
-        try {
-          await Future.wait(List.generate(6, (_) => worker()));
-          await Future.wait(
-            phonemes.map((symbol) async {
-              final reference = await LocalPhoneticReferences.instance.asset(
-                symbol,
-              );
-              if (_closed) throw StateError('课程声音已释放');
-              final hash = reference['sha256'] as String;
-              commonHashes.add(hash);
-              final bytes = base64Decode(reference['inlineAudio'] as String);
-              _cache.putIfAbsent(hash, () => Future.value(bytes));
-              await _audio.prepareMedia(bytes, hash);
-              if (_closed) throw StateError('课程声音已释放');
-              _ready.add(hash);
-              _phonetics[symbol] = {
-                'audio': {'sha256': hash},
-                'visemes': reference['cues'],
-                'captionTimeline': [
-                  [0, '/$symbol/'],
-                ],
-                'focusTimeline': <List>[],
-              };
-            }),
+    final cachedAddresses = lesson['addressBytes'];
+    if (cachedAddresses is Map) unawaited(decodeAddresses(cachedAddresses));
+    final pendingAddresses = addressPreparation == null
+        ? null
+        : () async {
+            try {
+              final pack = await addressPreparation;
+              if (!acceptsAddresses() || pack == null) return;
+              final bytes = pack['bytes'];
+              final clips = pack['clips'];
+              if (bytes is! Map || clips is! Map) return;
+              await decodeAddresses(bytes);
+              if (acceptsAddresses()) {
+                onAddressesReady?.call(Map<String, dynamic>.from(clips));
+              }
+            } catch (_) {
+              /* Unavailable name packs never fail preparation. */
+            }
+          }();
+    final entries = audios.values.toList();
+    var next = 0;
+    Future<void> worker() async {
+      while (next < entries.length && !_closed) {
+        final audio = entries[next++];
+        final hash = audio['sha256'] as String;
+        final bytes = await _bytes(audio);
+        if (_closed) throw StateError('课程声音已释放');
+        await _audio.prepareMedia(bytes, hash);
+        if (_closed) throw StateError('课程声音已释放');
+        _ready.add(hash);
+      }
+    }
+
+    try {
+      await Future.wait(List.generate(6, (_) => worker()));
+      await Future.wait(
+        phonemes.map((symbol) async {
+          final reference = await LocalPhoneticReferences.instance.asset(
+            symbol,
           );
           if (_closed) throw StateError('课程声音已释放');
-          _prepared = true;
-          for (final hash in commonHashes) {
-            if (_ready.contains(hash)) _audio.retainSharedMedia(hash);
-          }
-        } catch (_) {
-          ++_preparationEpoch;
-          for (final hash in _ready) {
-            _audio.releasePreparedMedia(hash);
-          }
-          _ready.clear();
-          _wantedHashes.clear();
-          _cache.clear();
-          _phonetics.clear();
-          _prepared = false;
-          _preparation = null;
-          rethrow;
-        }
-      }();
+          final hash = reference['sha256'] as String;
+          commonHashes.add(hash);
+          final bytes = base64Decode(reference['inlineAudio'] as String);
+          _cache.putIfAbsent(hash, () => Future.value(bytes));
+          await _audio.prepareMedia(bytes, hash);
+          if (_closed) throw StateError('课程声音已释放');
+          _ready.add(hash);
+          _phonetics[symbol] = {
+            'audio': {'sha256': hash},
+            'visemes': reference['cues'],
+            'captionTimeline': [
+              [0, '/$symbol/'],
+            ],
+            'focusTimeline': <List>[],
+          };
+        }),
+      );
+      if (_closed) throw StateError('课程声音已释放');
+      // Allow a cold nickname pack to finish alongside the mandatory media.
+      // The short grace remains in preparation; playback seals the pool.
+      if (pendingAddresses != null) {
+        await pendingAddresses.timeout(
+          const Duration(seconds: 4),
+          onTimeout: () {},
+        );
+      }
+      if (_closed) throw StateError('课程声音已释放');
+      _prepared = true;
+      for (final hash in commonHashes) {
+        if (_ready.contains(hash)) _audio.retainSharedMedia(hash);
+      }
+    } catch (_) {
+      ++_preparationEpoch;
+      for (final hash in _ready) {
+        _audio.releasePreparedMedia(hash);
+      }
+      _ready.clear();
+      _wantedHashes.clear();
+      _cache.clear();
+      _phonetics.clear();
+      _prepared = false;
+      _preparation = null;
+      rethrow;
+    }
+  }();
 
   Future<Uint8List> _bytes(Map audio) {
     final hash = audio['sha256'] as String;

@@ -6,11 +6,11 @@ import path from 'node:path';
 import test from 'node:test';
 import {checkTrialAsset,checkTrialReleaseScope,formalPilotIds,formalPilotRevision,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
 
-test('the formal pilot release admits only the authorized catalogued course',()=>{
+test('the formal pilot release admits precisely the authorized catalogued courses',()=>{
   const index=ids=>({lessons:ids.map(id=>({id}))});
   assert.doesNotThrow(()=>checkTrialReleaseScope(formalPilotRevision,index(formalPilotIds)));
   assert.doesNotThrow(()=>checkTrialReleaseScope('step-trial-20261201-v11',index(['sample-order-water'])));
-  assert.throws(()=>checkTrialReleaseScope(formalPilotRevision,index([...formalPilotIds,'U02-01'])),/authorized pilot/);
+  assert.throws(()=>checkTrialReleaseScope(formalPilotRevision,index([...formalPilotIds,'U01-02'])),/authorized pilot/);
   assert.throws(()=>checkTrialReleaseScope(formalPilotRevision,index(['sample-order-water'])),/authorized pilot/);
   assert.throws(()=>checkTrialReleaseScope('step-trial-20261201-v11',index(formalPilotIds)),/scoped/);
   assert.throws(()=>checkTrialAsset({path:'lessons/../U01-01.json',sha256:'a'.repeat(64),bytes:1}),/Unexpected/);

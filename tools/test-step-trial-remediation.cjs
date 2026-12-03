@@ -42,7 +42,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
  report.origin=origin;report.strictTls=strictTls;report.ignoreHTTPSErrors=!strictTls;report.ipNetworkRequests=[];report.webSocketBackendMocked=true;report.webSocketEvidence='Main classroom transport is browser-route mocked; this run does not claim a real authenticated WebSocket upgrade. Real public unauthenticated 401 and actual cloud provider evidence are checked separately.';
  const release=fs.existsSync(path.join(build,'scene-release.json'))?JSON.parse(fs.readFileSync(path.join(build,'scene-release.json'))):{revision:'unpublished-local-remediation',mainSha256:crypto.createHash('sha256').update(fs.readFileSync(path.join(build,'main.dart.js'))).digest('hex')};report.revision=release.revision;report.mainSha256=release.mainSha256;report.mediaManifestFiles=JSON.parse(fs.readFileSync(path.join(media,'asset-manifest.json'))).files.length;assert(report.mediaManifestFiles>catalog.lessons.length+1);
  let frozen=false,slow=false;
- const addressBase=path.resolve(__dirname,'../../server/work/upgrade-neural-server');
+ const addressBase=option('--address-fixture-dir')?path.resolve(option('--address-fixture-dir')):path.resolve(__dirname,'../../server/work/upgrade-neural-server');
  const addressFile=path.join(addressBase,'nickname-pack.json');const addressFixture=fs.existsSync(addressFile)?JSON.parse(fs.readFileSync(addressFile,'utf8')):{clips:{opening:[],early:[],streak:[],recovery:[],closing:[]}};
  const addressPack=addressFixture.clips?addressFixture:addressFixture.result??addressFixture.pack;
  assert(addressPack?.clips,'Nickname fixture has no clips');

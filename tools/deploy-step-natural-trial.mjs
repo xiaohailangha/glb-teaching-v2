@@ -78,7 +78,7 @@ await walk(options.build);
 const webArchive=path.join(folder,'web.tar.gz');
 await command('tar',['-czf',webArchive,'-C',options.build,'.']);
 const manifest={schema:'snow-speaks.step-natural-publication/1',release,backend,media:media.files,neural,
-  nicknameCacheOnly:release.revision===formalPilotRevision,
+  nicknameCacheOnly:false,
   trialUpgrade:baseline.trialUpgrade??null,
   verification,webFiles:inventory,webArchiveSha256:sha(await fs.readFile(webArchive)),
   baseline:{...protection,formalTree:baseline.formalTree,trialRelease:baseline.trialRelease,

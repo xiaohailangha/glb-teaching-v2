@@ -226,18 +226,18 @@ def main(upload):
     require(not manifest['formalStaticAndBackendChangesAllowed'], 'Formal mutation is not authorized')
     base, release, backend = manifest['baseline'], manifest['release'], manifest['backend']
     revision = release['revision']
-    previous_pilots = ('step-trial-20261201-v12', 'step-trial-20261201-v13', 'step-trial-20261201-v14')
-    current_pilot = 'step-trial-20261201-v15'
-    pilot_revisions = (*previous_pilots, current_pilot)
-    if manifest.get('nicknameCacheOnly'):
-        require(revision in pilot_revisions, 'Unexpected trial nickname policy')
+    cached_pilots = ('step-trial-20261201-v12', 'step-trial-20261201-v13', 'step-trial-20261201-v14', 'step-trial-20261201-v15')
+    live_address_pilot = 'step-trial-20261201-v16'
+    if revision in (*cached_pilots, live_address_pilot):
+        require(manifest.get('nicknameCacheOnly') is (revision in cached_pilots) and manifest.get('trialUpgrade'),
+                'Unexpected scoped pilot nickname policy or upgrade baseline')
         expected_lessons = ['lessons/U01-01.json']
-        if revision in previous_pilots:
+        if revision != 'step-trial-20261201-v15':
             expected_lessons.extend(['lessons/U02-01.json', 'lessons/U02-02.json'])
         require(sorted(entry['path'] for entry in manifest['media'] if entry['path'].startswith('lessons/')) ==
                 expected_lessons, 'Unexpected formal pilot scope')
-    if revision in pilot_revisions:
-        require(manifest.get('nicknameCacheOnly') is True and manifest.get('trialUpgrade'), 'Scoped pilot requires a cached-only trial upgrade')
+    else:
+        require(not manifest.get('nicknameCacheOnly'), 'Unexpected trial nickname policy')
     snippet = pathlib.Path(manifest['snippetPath'])
     require(str(snippet) == '/etc/nginx/snippets/pillrill-glb-teaching.conf', 'Unexpected snippet path')
     old_parts = manifest['nginxOriginal'].split(MARKERS[0], 1)
@@ -361,8 +361,8 @@ WantedBy=multi-user.target
             time.sleep(0.2)
         else:
             raise RuntimeError('Independent trial did not become ready')
-        if manifest.get('nicknameCacheOnly'):
-            require(health['address']['cacheOnly'] is True, 'Trial nickname cache-only policy unavailable')
+        require(health['address']['cacheOnly'] is bool(manifest.get('nicknameCacheOnly')),
+                'Trial nickname synthesis policy differs from the candidate')
         # A syntactically valid unknown token exercises the SELECT under the
         # service's read-only mount without creating any real login session.
         status, _, _ = http('/api/auth/guided/step-oral', 5298, 'POST', b'{}', {'Content-Type': 'application/json', 'Cookie': 'scene_session=' + 'A' * 43})
@@ -416,8 +416,8 @@ WantedBy=multi-user.target
         run(['systemctl', 'enable', SERVICE])
         health = json.loads(http('/internal/step-trial-health', 5298)[1])
         require(health['productionLearningWrites'] == 0, 'Trial recorded a formal learning write')
-        if manifest.get('nicknameCacheOnly'):
-            require(health['address']['cacheOnly'] is True, 'Trial nickname cache-only policy unavailable')
+        require(health['address']['cacheOnly'] is bool(manifest.get('nicknameCacheOnly')),
+                'Trial nickname synthesis policy differs from the candidate')
         report = dict(published=True, release=release, backendContentSha256=backend['contentSha256'], trialPort=5298,
                       formalFilesProtected=base['formalTree']['files'], formalTree=base['formalTree'], formalBackendAndConfigHashesProtected=len(base['backendFiles']) - (0 if upgrade else 1),
                       formalAndAdminProcesses=base['processes'], formalApiRestarts=0, formalAdminRestarts=0,
