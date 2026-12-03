@@ -121,7 +121,7 @@ class _Speaking extends Fake implements SpeakingSession {
   int waits = 0, pauses = 0, cancellations = 0, capturePreparations = 0;
   int _generation = 0;
   final suspended = <int>[], resumed = <int>[], resumeAttempts = <int>[];
-  Completer<void>? resumeBarrier;
+  Completer<void>? capturePreparationBarrier, resumeBarrier;
   String? resumeFailure;
   @override
   String? get trialSessionId => _trialServerSession;
@@ -143,6 +143,7 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   Future<void> prepareCapture() async {
     capturePreparations++;
+    await capturePreparationBarrier?.future;
   }
 
   @override
@@ -1385,17 +1386,26 @@ void main() {
     },
   );
 
-  test('classroom cannot start playback or capture before whole lesson preparation completes', () async {
+  test('capture warmup finishes before media decoding and the first clip', () async {
     final rig = _Rig([_audio('demo'), _practice('turn')]);
     addTearDown(rig.dispose);
-    final ready = rig.player.preparationBarrier = Completer<void>();
+    final captureReady = rig.speaking.capturePreparationBarrier =
+        Completer<void>();
+    final mediaReady = rig.player.preparationBarrier = Completer<void>();
     unawaited(rig.session.start());
     await _flush();
     expect(rig.session.phase, LessonPhase.preparing);
+    expect(rig.player.duplexRequests, 1);
+    expect(rig.speaking.capturePreparations, 1);
+    expect(rig.player.preparations, 0);
+    expect(rig.player.plays, isEmpty);
+    expect(rig.speaking.began, isEmpty);
+    captureReady.complete();
+    await _flush();
     expect(rig.player.preparations, 1);
     expect(rig.player.plays, isEmpty);
     expect(rig.speaking.began, isEmpty);
-    ready.complete();
+    mediaReady.complete();
     await _flush();
     expect(rig.player.prepared, isTrue);
     expect(rig.player.plays.single.id, 'demo');
@@ -1403,6 +1413,45 @@ void main() {
     expect(rig.session.phase, LessonPhase.playing);
     rig.player.plays.single.finish();
     await _flush();
+    expect(rig.speaking.began.single, (step: 'turn', early: false));
+    expect(rig.session.phase, LessonPhase.waiting);
+  });
+
+  test('failed capture warmup preserves the teacher clip and answer turn', () async {
+    final rig = _Rig([_audio('demo'), _practice('turn')]);
+    addTearDown(rig.dispose);
+    final captureReady = rig.speaking.capturePreparationBarrier =
+        Completer<void>();
+    final started = rig.session.start();
+    await _flush();
+    expect(rig.player.preparations, 0);
+    captureReady.completeError(StateError('Isolated capture startup error'));
+    await _flush();
+    expect(rig.player.preparations, 1);
+    expect(rig.player.plays.single.id, 'demo');
+    expect(rig.speaking.began, isEmpty);
+    rig.player.plays.single.finish();
+    await started;
+    expect(rig.speaking.began.single, (step: 'turn', early: false));
+    expect(rig.session.phase, LessonPhase.waiting);
+  });
+
+  test('media preparation can be retried without warming capture again', () async {
+    final rig = _Rig([_practice('turn')]);
+    addTearDown(rig.dispose);
+    final mediaReady = rig.player.preparationBarrier = Completer<void>();
+    final started = rig.session.start();
+    await _flush();
+    mediaReady.completeError(StateError('Isolated media preparation error'));
+    await started;
+    expect(rig.session.phase, LessonPhase.failed);
+    expect(rig.speaking.began, isEmpty);
+    rig.player.preparationBarrier = null;
+    rig.session.navigateCourse(1);
+    await _flush();
+    expect(rig.player.duplexRequests, 1);
+    expect(rig.speaking.capturePreparations, 1);
+    expect(rig.player.preparations, 2);
     expect(rig.speaking.began.single, (step: 'turn', early: false));
     expect(rig.session.phase, LessonPhase.waiting);
   });
@@ -1444,11 +1493,14 @@ void main() {
   });
 
   test(
-    'navigation during course handoff still waits for the old audio owner',
+    'rapid navigation shares serial preparation after the old audio owner releases',
     () async {
       final rig = _Rig([_audio('s01'), _practice('s02')]);
       addTearDown(rig.dispose);
       final oldRelease = Completer<void>();
+      final captureReady = rig.speaking.capturePreparationBarrier =
+          Completer<void>();
+      final mediaReady = rig.player.preparationBarrier = Completer<void>();
       final start = rig.session.start(afterRelease: oldRelease.future);
       rig.session.navigateCourse(1);
       await _flush();
@@ -1458,6 +1510,22 @@ void main() {
       expect(rig.speaking.began, isEmpty);
       oldRelease.complete();
       await start;
+      await _flush();
+      expect(rig.player.duplexRequests, 1);
+      expect(rig.speaking.capturePreparations, 1);
+      expect(rig.player.preparations, 0);
+      rig.session.navigateCourse(-1);
+      await _flush();
+      expect(rig.player.preparations, 0);
+      captureReady.complete();
+      await _flush();
+      expect(rig.player.preparations, 1);
+      rig.session.navigateCourse(1);
+      await _flush();
+      expect(rig.player.preparations, 1);
+      expect(rig.player.plays, isEmpty);
+      expect(rig.speaking.began, isEmpty);
+      mediaReady.complete();
       await _flush();
       expect(rig.player.duplexRequests, 1);
       expect(rig.speaking.capturePreparations, 1);

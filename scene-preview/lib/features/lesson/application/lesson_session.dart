@@ -107,7 +107,7 @@ class LessonSession extends LessonController {
   int _consecutive = 0;
   bool _opened = false, _reviewRequested = false;
   bool _classroomPrepared = false;
-  Future<void>? _audioHandoff, _capturePreparation;
+  Future<void>? _audioHandoff, _capturePreparation, _lessonPreparation;
   final boardState = StepBoardState();
   late final StepPlayer _player;
   late final SpeakingSession speaking;
@@ -394,10 +394,18 @@ class LessonSession extends LessonController {
             // teacher audio remains usable and never switches to an RMS fallback.
           });
         }
-        await Future.wait([
-          _player.prepareLesson(lesson),
-          _capturePreparation!,
-        ]);
+        // Keep the first WASM allocation clear of the batch MP3 decoding peak.
+        await _capturePreparation!;
+        if (_closed || generation != _generation) return;
+        final preparation = _lessonPreparation ??= _player.prepareLesson(lesson);
+        try {
+          await preparation;
+        } catch (_) {
+          if (identical(_lessonPreparation, preparation)) {
+            _lessonPreparation = null;
+          }
+          rethrow;
+        }
         if (_closed || generation != _generation) return;
         _classroomPrepared = true;
       }

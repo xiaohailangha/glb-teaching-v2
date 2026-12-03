@@ -22,10 +22,18 @@ Future<void> warmTrialVadResources() => _warming ??= () async {
               .fetch(base.resolve(name).toString().toJS)
               .toDart
               .timeout(const Duration(seconds: 75));
-          if (response.ok)
-            await response.arrayBuffer().toDart.timeout(
+          final body = response.body;
+          if (!response.ok || body == null) return;
+          // Fill the HTTP cache without allocating a full copy of each file in
+          // the page while the avatar and the audio pipeline are preparing.
+          final reader = web.ReadableStreamDefaultReader(body);
+          try {
+            while (!(await reader.read().toDart.timeout(
               const Duration(seconds: 75),
-            );
+            )).done) {}
+          } finally {
+            reader.releaseLock();
+          }
         } catch (_) {
           /* Actual worker startup provides the retryable error. */
         }

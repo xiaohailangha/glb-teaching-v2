@@ -222,9 +222,16 @@ class TrialReader extends AutomaticReader {
   Future<void> start() =>
       _startup ??= _start().whenComplete(() => _startup = null);
 
+  bool get _vadAvailable {
+    final vad = _vad;
+    return vad is! TrialNeuralVadHealth ||
+        (vad as TrialNeuralVadHealth).hasActiveLease;
+  }
+
   /// Repair the socket independently of the resident microphone and VAD.
   Future<void> ensureReady() {
     if (_closed) return Future.error(StateError('收音已结束'));
+    if (!_vadAvailable) return start();
     if (enabled && _microphone != null && !_freshInput)
       return resumeFromBackground();
     return enabled && _microphone != null ? _ensureConnection() : start();
@@ -241,7 +248,7 @@ class TrialReader extends AutomaticReader {
   Future<void> _resumeFresh(Duration timeout) async {
     _automaticRecoveries = 0;
     for (var attempt = 0; attempt < 2; attempt++) {
-      if (enabled && _microphone != null) {
+      if (enabled && _microphone != null && _vadAvailable) {
         await _ensureConnection();
       } else {
         await start();

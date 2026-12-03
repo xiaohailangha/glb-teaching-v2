@@ -84,6 +84,11 @@ abstract interface class TrialNeuralVad {
   Future<void> dispose();
 }
 
+/// The page can retire a browser Worker ahead of the capture lifecycle.
+abstract interface class TrialNeuralVadHealth {
+  bool get hasActiveLease;
+}
+
 typedef NeuralFrame = void Function(
   Uint8List pcm,
   double probability,

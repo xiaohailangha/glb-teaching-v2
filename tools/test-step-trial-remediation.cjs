@@ -11,6 +11,9 @@ const captureInitFault=process.argv.includes('--capture-init-fault'),playbackSta
 const measureRapid=process.argv.includes('--measure-rapid');
 const naturalOnly=process.argv.includes('--natural-only');
 const verifyDuplex=process.argv.includes('--verify-duplex');
+const verifyVadLifecycle=process.argv.includes('--verify-vad-lifecycle');
+const vadOomFixture=process.argv.includes('--vad-oom-fixture');
+if(vadOomFixture)assert(local&&verifyVadLifecycle,'The WASM OOM fixture is local-only');
 const option=name=>{const i=process.argv.indexOf(name);return i>=0?process.argv[i+1]:null;};
 const runLabel=option('--run-label');if(runLabel)assert(/^[a-z0-9-]{1,48}$/.test(runLabel),'Unsafe run label');
 const interactive=option('--scenario')?JSON.parse(fs.readFileSync(option('--scenario'),'utf8')):null;
@@ -131,7 +134,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
  });
  const page=await context.newPage();
  page.on('request',request=>{const url=new URL(request.url());if(origin==='https://www.pillrill.com'&&(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(url.hostname)||url.hostname.startsWith('[')))report.ipNetworkRequests.push({url:request.url(),method:request.method()});});
- await page.addInitScript(({fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain,clockSkewMs,captureInitFault,verifyDuplex})=>{
+ await page.addInitScript(({fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain,clockSkewMs,captureInitFault,verifyDuplex,vadOomFixture})=>{
   const s=window.v4Smoke={timeOrigin:performance.timeOrigin,contexts:[],decodes:[],sources:[],microphones:[],worklets:[],workers:[],gains:[],oscillators:[],frameTimes:[],webSockets:[],htmlAudioPlays:0,pointerUps:[],loopDelays:[],longTasks:[]};
   if(verifyDuplex){
    s.audioSessionTransitions=[];
@@ -183,9 +186,15 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    send(data){if(typeof data==='string'){let value;try{value=JSON.parse(data);}catch(_){}if(value){const record=socketRecords.get(this);record?.controls.push({...value,sentAt:performance.now(),sentWallMs:Date.now(),activeSources:s.sources.filter(source=>source.endedAt===null&&source.stoppedAt===null).map(source=>({id:source.id,bufferId:source.bufferId,sha:s.decodes[source.bufferId]?.sha,startAt:source.startAt}))});}}return super.send(data);}
   };
   const WorkerNative=window.Worker;if(WorkerNative)window.Worker=new Proxy(WorkerNative,{construct(target,args){
-   const worker=Reflect.construct(target,args),record={url:String(args[0]),createdAt:performance.now(),readyAt:null,frames:0,maxProbability:0,frameWindows:[],modelRearms:[],errors:[],terminatedAt:null};s.workers.push(record);
+   const url=String(args[0]);
+   const injectedOom=vadOomFixture&&url.includes('neural-vad-worker')&&!s.workers.some(worker=>worker.injectedOom);
+   const mockUrl=injectedOom?URL.createObjectURL(new Blob([`postMessage({type:'error',code:'initialization-oom',message:'VAD setup failed',detail:'RangeError: Out of memory'});self.onmessage=({data})=>{if(data.type==='dispose'){postMessage({type:'disposed'});close();}};`],{type:'application/javascript'})):null;
+   const worker=Reflect.construct(target,mockUrl?[mockUrl]:args);
+   if(mockUrl)URL.revokeObjectURL(mockUrl);
+   const record={url,createdAt:performance.now(),readyAt:null,frames:0,maxProbability:0,frameWindows:[],modelRearms:[],errors:[],terminatedAt:null,injectedOom,resets:[],disposeAt:null,disposedAt:null};s.workers.push(record);
    worker.addEventListener('message',event=>{
-    const data=event.data;if(data?.type==='ready')record.readyAt=performance.now();
+    const data=event.data;if(data?.type==='ready'){record.readyAt=performance.now();record.initializationMs=data.initializationMs??null;}
+    if(data?.type==='disposed')record.disposedAt=performance.now();
     if(data?.type==='model-rearmed')record.modelRearms.push({...data,at:performance.now(),receivedAtMs:Date.now()});
     if(data?.type==='frame'){
      record.frames++;record.lastCapturedEndSamples=data.capturedEndSamples;record.maxProbability=Math.max(record.maxProbability,data.probability||0);const second=Math.floor(performance.now()/1000);let bucket=record.frameWindows.at(-1);
@@ -200,14 +209,16 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
      bucket.maxProbability=Math.max(bucket.maxProbability,data.probability||0);bucket.maxRawProbability=Math.max(bucket.maxRawProbability,data.rawProbability||0);
      if(data.pcm){const view=new DataView(data.pcm);let sum=0,peak=0;for(let i=0;i<view.byteLength;i+=2){const value=view.getInt16(i,true)/32768;sum+=value*value;peak=Math.max(peak,Math.abs(value));}bucket.maxPcmRms=Math.max(bucket.maxPcmRms,Math.sqrt(sum/(view.byteLength/2)));bucket.maxPcmPeak=Math.max(bucket.maxPcmPeak,peak);}
     }
-    if(data?.type==='error')record.errors.push(data.message);
+    if(data?.type==='error'){record.errors.push(data.message);record.errorAt=performance.now();}
    });
    const post=worker.postMessage.bind(worker);worker.postMessage=function(data,...rest){
+      if(data?.type==='reset')record.resets.push({generation:data.generation,at:performance.now()});
+      if(data?.type==='dispose')record.disposeAt=performance.now();
       if(data?.type==='pcm'&&clockSkewMs){data={...data,capturedEndMs:(data.capturedEndMs??Date.now())+clockSkewMs,arrivalMs:(data.arrivalMs??Date.now())+clockSkewMs};record.injectedClockSkewMs=clockSkewMs;}
       return post(data,...rest);
     };const terminate=worker.terminate.bind(worker);worker.terminate=function(){record.terminatedAt=performance.now();return terminate();};return worker;
   }});
- },{fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain:interactive?.openEcho===true,clockSkewMs:interactive?.clockSkewMs??0,captureInitFault,verifyDuplex});
+ },{fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain:interactive?.openEcho===true,clockSkewMs:interactive?.clockSkewMs??0,captureInitFault,verifyDuplex,vadOomFixture});
  page.on('pageerror',error=>report.pageerrors.push(error.message));page.on('console',msg=>{if(msg.type()==='error')report.consoleErrors.push(msg.text());});
  page.on('response',response=>{if(response.status()>=400)report.failedHttp.push({url:response.url(),status:response.status()});});
  const snapshot=()=>page.evaluate(()=>{const s=window.v4Smoke;return {...s,sources:s.sources.map(source=>({...source,sha:s.decodes[source.bufferId]?.sha}))};});
@@ -219,7 +230,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
  const allHashes=lesson=>{const out=new Set();const visit=value=>{if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object'){if(value.audio?.sha256)out.add(value.audio.sha256);Object.values(value).forEach(visit);}};visit(lesson);return [...out];};
  const hotCheck=async record=>{const state=await snapshot();record.hotPathAudioGets=report.audioGets.length-record.audioGetsReady;record.hotPathAudioAttempts=report.blockedAudioGets.length;record.hotPathDecodeCalls=state.decodes.length-record.decodesReady;record.hotPathSampled=true;assert.equal(record.hotPathAudioGets,0,'Post-start audio fetch');assert.equal(record.hotPathAudioAttempts,0,'A blocked hot-path audio fetch was attempted');assert.equal(record.hotPathDecodeCalls,0,'Post-start decode');assert(state.sources.filter(item=>item.id>=record.firstSourceId).every(item=>item.contextId===record.playContextId),'Playback context changed within a course');return state;};
  let lastPlayback=null,cursor=0;
- const select=async lesson=>{frozen=false;await click(button('课程'));await button('关闭').waitFor({state:'attached',timeout:10000});await page.waitForTimeout(500);const before=await snapshot(),socketBefore=report.classSockets.length;await click(button(lesson.title));await button('关闭').waitFor({state:'detached',timeout:10000});const first=await waitSource(lesson.steps[0].audio.sha256,before.sources.length);cursor=first.id+1;const state=await snapshot(),earliest=state.sources[before.sources.length];
+ const select=async lesson=>{frozen=false;await click(button('课程'));await button('关闭').waitFor({state:'attached',timeout:10000});await page.waitForTimeout(500);const before=await snapshot(),socketBefore=report.classSockets.length;await click(button(lesson.title));if(!verifyVadLifecycle)await button('关闭').waitFor({state:'detached',timeout:10000});const first=await waitSource(lesson.steps[0].audio.sha256,before.sources.length);cursor=first.id+1;const state=await snapshot(),earliest=state.sources[before.sources.length];
   if(lastPlayback!==null){assert.equal(first.contextId,lastPlayback,'Playback context was recreated across courses');const oldStreams=before.microphones.filter(m=>!m.stoppedAt&&m.streamId).map(m=>m.streamId);await page.waitForFunction(ids=>ids.every(id=>window.v4Smoke.microphones.some(m=>m.streamId===id&&m.stoppedAt!==null)),oldStreams,{timeout:10000});(report.leaveChecks??=[]).push({sharedPlaybackContextId:first.contextId,oldTracksStopped:true,oldBufferRelease:'covered by StepPlayer/StepAudio unit tests; not inferred from GC'});}
   const expected=allHashes(lesson),decoded=state.decodes.slice(before.decodes.length).filter(item=>item.contextId===first.contextId);const available=state.decodes.filter(item=>item.contextId===first.contextId&&item.resolvedAt<=earliest.startAt);assert(expected.every(hash=>available.some(item=>item.sha===hash)),'First voice began before required lesson/feedback/replay clips decoded or reused');assert(decoded.filter(item=>expected.includes(item.sha)).every(item=>item.resolvedAt<=earliest.startAt));assert.equal(new Set(decoded.map(item=>item.sha)).size,decoded.length,'A course clip decoded twice');
   assert.equal(state.microphones.length-before.microphones.length,1,'Class microphone must prepare once before first voice');assert.equal(report.classSockets.length-socketBefore,1,'One class WebSocket per course');
@@ -228,7 +239,32 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
   await page.goto(origin+prefix,{waitUntil:'domcontentloaded'});await page.locator('flutter-view').waitFor({state:'attached',timeout:60000});const placeholder=page.locator('flt-semantics-placeholder');if(await placeholder.count())await placeholder.evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true})));
   report.capabilities=await page.evaluate(()=>({webgl2:!!document.createElement('canvas').getContext('webgl2'),audioContext:!!window.AudioContext,audioWorklet:!!window.AudioWorkletNode}));
   await page.getByText('hello',{exact:true}).waitFor({state:'attached',timeout:180000});await shot('home-mobile');await frames('welcome original quality',60);
-  slow=!interactive?.uiOnly;if(slow&&!useWebkit){const cdp=await context.newCDPSession(page);await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:220,downloadThroughput:65536,uploadThroughput:32768,connectionType:'cellular3g'});report.network='CDP slow 3G after model ready; local audio fulfillment also delayed';}else report.network=slow?'Delayed local audio responses after model ready; WebKit has no Chrome CDP':'Unthrottled isolated layout probe';
+  slow=!interactive?.uiOnly&&!verifyVadLifecycle;if(slow&&!useWebkit){const cdp=await context.newCDPSession(page);await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:220,downloadThroughput:65536,uploadThroughput:32768,connectionType:'cellular3g'});report.network='CDP slow 3G after model ready; local audio fulfillment also delayed';}else report.network=slow?'Delayed local audio responses after model ready; WebKit has no Chrome CDP':'Unthrottled isolated browser probe';
+  if(verifyVadLifecycle){
+   const courses=[];
+   for(const lesson of lessons){
+    const {record}=await select(lesson);
+    const lastDemo=lesson.steps.slice(0,lesson.steps.findIndex(step=>step.practice)).filter(step=>step.speech).at(-1);
+    const demo=await waitSource(lastDemo.audio.sha256,record.firstSourceId,true);
+    const state=await hotCheck(record);
+    const workers=state.workers.filter(worker=>worker.url.includes('neural-vad-worker'));
+    assert.equal(workers.length,vadOomFixture?2:1,'The page must reuse its successfully initialized VAD Worker');
+    const resident=workers.at(-1);
+    assert(resident.readyAt!==null&&resident.terminatedAt===null&&resident.frames>0);
+    const courseMic=state.microphones[record.micBefore];
+    const firstDecode=state.decodes.find(entry=>entry.contextId===record.playContextId);
+    assert(resident.readyAt<=courseMic.at&&courseMic.resolvedAt<=record.firstStartAt);
+    assert(resident.readyAt<=firstDecode.calledAt,'VAD initialization overlapped lesson decoding');
+    if(vadOomFixture){
+     const failed=workers[0];
+     assert(failed.injectedOom&&failed.errorAt!==undefined&&failed.terminatedAt!==null);
+     assert(failed.terminatedAt<=resident.createdAt&&resident.createdAt-failed.errorAt>=285,'WASM retry must follow worker cleanup and a short backoff');
+    }
+    courses.push({id:lesson.id,firstVoiceAt:record.firstStartAt,demoEndedAt:demo.endedAt,micAt:courseMic.at,frames:resident.frames});
+    report.sessions.push(record);
+   }
+   report.vadLifecycle={courses,syntheticOom:vadOomFixture};
+  }
   if(rapidProbe){
    const {record}=await select(lessons[0]);
    const right=await button('跳过当前小段').boundingBox(),left=await button('返回上一小段').boundingBox();assert(right&&left);
@@ -364,7 +400,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    for(let i=0;i<40;i++){const box=i%2===0?right:left;await page.mouse.click(box.x+box.width/2,box.y+box.height/2);await page.waitForTimeout(80);}await page.waitForTimeout(300);
    const state=await hotCheck(record),pointers=state.pointerUps.filter(p=>p.at>=start),sources=state.sources.filter(s=>s.startAt>=start),latencies=pointers.map(p=>{const source=sources.find(s=>s.pointerId===p.id&&s.startAt>=p.at);return {trusted:p.trusted,delayMs:source?source.startAt-p.at:null};});assert.equal(pointers.length,40);assert(latencies.at(-1).delayMs!==null);report.rapidProbe={requestedClicks:40,responded:latencies.filter(p=>p.delayMs!==null).length,latencies,record};report.sessions.push(record);await shot('rapid-after-open-echo');
   }
-  const selectedLessons=interactive?.coverNatural?lessons:interactive||rapidProbe||stressOnly||faultMode?[]:lessonOption?lessons.filter(item=>lessonOption.split(',').includes(item.id)):keyOnly?lessons.slice(0,1):remainingOnly?lessons.slice(1):lessons;
+  const selectedLessons=interactive?.coverNatural?lessons:interactive||rapidProbe||stressOnly||faultMode||verifyVadLifecycle?[]:lessonOption?lessons.filter(item=>lessonOption.split(',').includes(item.id)):keyOnly?lessons.slice(0,1):remainingOnly?lessons.slice(1):lessons;
   for(let li=0;li<selectedLessons.length;li++){
    const lesson=selectedLessons[li],{record,first}=await select(lesson);console.log(JSON.stringify({stage:'all-decoded-before-play',id:lesson.id,buffers:record.decodedBuffers,knownClips:record.preloadedKnownClips,contextId:record.playContextId}));
    if(li===0)await frames('narration original quality',60,700);
@@ -393,7 +429,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    }
    report.sessions.push(record);console.log(JSON.stringify({stage:'course-complete-offline-audio',id:lesson.id,naturalClips:record.naturalClips.length,microphoneCalls:record.microphoneCalls,duplex:record.duplexSession}));
   }
-  if(!interactive&&!remainingOnly&&!rapidProbe&&!naturalOnly&&!faultMode){
+  if(!interactive&&!remainingOnly&&!rapidProbe&&!naturalOnly&&!faultMode&&!verifyVadLifecycle){
   // A separate stress selection gets one fresh course context, then remains fully in memory.
   const lesson=lessons[0],{record}=await select(lesson);report.stress={rapidArrowClicks:0,previews:[],record};
   if(stressOnly||measureRapid){
@@ -430,12 +466,25 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
   report.playbackContextIds=[...new Set(report.telemetry.sources.map(source=>source.contextId))];assert.equal(report.playbackContextIds.length,1,'The class recreated its playback context');
   report.linearFadeOuts=report.telemetry.gains.flatMap(gain=>gain.events.flatMap((event,i)=>event.type==='linearRampToValueAtTime'&&event.value===0&&i>0?[{contextId:gain.contextId,durationSeconds:event.time-gain.events[i-1].time}]:[])).filter(event=>Math.abs(event.durationSeconds-.045)<.002);if(report.telemetry.sources.some(source=>source.stoppedAt!==null))assert(report.linearFadeOuts.length>0,'Interrupted audio did not schedule a real 45 ms gain fade');
   report.mixing={oscillators:report.telemetry.oscillators.length,observed:report.telemetry.oscillators.length>0,reason:report.telemetry.oscillators.length?'A correct-answer feedback tone was rendered':'Silent natural/stress flow does not manufacture a correct answer.'};
-  report.neuralInference=report.telemetry.workers.filter(worker=>worker.url.includes('neural-vad-worker')).map(worker=>({ready:worker.readyAt!==null,frames:worker.frames,maxProbability:worker.maxProbability,errors:worker.errors}));assert(report.neuralInference.length>0);assert(report.neuralInference.some(worker=>worker.ready&&worker.frames>0&&worker.errors.length===0));assert(report.neuralInference.every(worker=>worker.errors.length===0));
+  report.neuralInference=report.telemetry.workers.filter(worker=>worker.url.includes('neural-vad-worker')&&!worker.injectedOom).map(worker=>({ready:worker.readyAt!==null,frames:worker.frames,maxProbability:worker.maxProbability,errors:worker.errors}));assert(report.neuralInference.length>0);assert(report.neuralInference.some(worker=>worker.ready&&worker.frames>0&&worker.errors.length===0));assert(report.neuralInference.every(worker=>worker.errors.length===0));
   const played=new Set(report.telemetry.sources.map(source=>source.sha));report.cachedFeedbackPlayback=Object.fromEntries(Object.entries(lessons[0].feedback).map(([category,pool])=>[category,(Array.isArray(pool)?pool:Object.values(pool)).filter(clip=>played.has(clip.audio.sha256)).map(clip=>clip.id)]));report.nicknamePlayback=Object.fromEntries(Object.entries(addressPack.clips).map(([category,pool])=>[category,pool.some(clip=>played.has(clip.audio.sha256))]));
   if(interactive?.expectedCategories)for(const category of interactive.expectedCategories)assert(report.cachedFeedbackPlayback[category]?.length,'Expected cached feedback category was not actually played: '+category);
   if(interactive?.expectedNameMoments)for(const category of interactive.expectedNameMoments)assert(report.nicknamePlayback[category],'Expected ready nickname moment was not actually played: '+category);
   if(interactive?.nicknamePack==='empty'){assert(!report.audioGets.some(item=>item.nickname),'Empty nickname fixture unexpectedly requested a nickname audio');assert(Object.values(report.nicknamePlayback).every(value=>!value),'Empty nickname fixture played a personal clip');report.nicknameEmptyFallback={httpStatus:200,noPersonalAudio:true,configuredEarlyPool:lessons[0].feedback.early.length};assert(report.nicknameEmptyFallback.configuredEarlyPool>=11);}
   await click(button('设置'));const leave=button('退出登录');await leave.scrollIntoViewIfNeeded();await click(leave);await page.waitForFunction(id=>window.v4Smoke.contexts[id].closedAt!==null,report.playbackContextIds[0],{timeout:10000});report.finalLeave={lastPlaybackContextClosed:true};
+  if(verifyVadLifecycle){
+   const residentOf=state=>state.workers.filter(worker=>worker.url.includes('neural-vad-worker')).at(-1);
+   assert.equal(residentOf(await snapshot()).terminatedAt,null,'Classroom teardown disposed the page Worker');
+   await page.evaluate(()=>{
+    window.dispatchEvent(new Event('beforeunload'));
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false}));
+   });
+   await page.waitForFunction(()=>window.v4Smoke.workers.filter(worker=>worker.url.includes('neural-vad-worker')).at(-1).terminatedAt!==null);
+   const worker=residentOf(await snapshot());
+   assert(worker.disposeAt!==null&&worker.disposedAt!==null&&worker.disposedAt<=worker.terminatedAt);
+   assert(new Set(worker.resets.map(reset=>reset.generation)).size>=report.vadLifecycle.courses.length);
+   report.vadLifecycle.resident=worker;
+  }
   const observations=[...report.sessions,...(report.stress?.record?[report.stress.record]:[]),...(report.rapidProbe?.record?[report.rapidProbe.record]:[])];
   report.hotPathSampled=observations.length>0&&observations.every(item=>item.hotPathSampled===true);report.hotPathAudioGets=observations.reduce((sum,item)=>sum+item.hotPathAudioGets,0);report.hotPathAudioAttempts=observations.reduce((sum,item)=>sum+item.hotPathAudioAttempts,0);report.hotPathDecodeCalls=observations.reduce((sum,item)=>sum+item.hotPathDecodeCalls,0);assert(report.hotPathSampled);if(local)assert.equal(report.loadedMainSha256,report.mainSha256);report.passed=true;
  }catch(error){report.passed=false;report.failure=error.stack||String(error);report.telemetry=await snapshot().catch(()=>null);report.buttons=await page.getByRole('button',{includeHidden:true}).evaluateAll(nodes=>nodes.map(n=>n.textContent)).catch(()=>[]);await shot('failure').catch(()=>{});throw error;}

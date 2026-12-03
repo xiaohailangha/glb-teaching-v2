@@ -197,107 +197,316 @@ extension type _VadEvent(JSObject _) implements JSObject {
   external int? get generation;
   external int? get capturedEndSamples;
   external String? get message;
+  external String? get detail;
+  external String? get code;
 }
 
 TrialNeuralVad createTrialVad(NeuralFrame frame, void Function(String) error) =>
     _WorkerVad(frame, error);
 
-class _WorkerVad implements TrialNeuralVad {
+class _WorkerVad implements TrialNeuralVad, TrialNeuralVadHealth {
   _WorkerVad(this.frame, this.error);
   final NeuralFrame frame;
   final void Function(String) error;
-  web.Worker? _worker;
-  Completer<void>? _ready;
+  static final _page = _PageVadWorker();
+  Future<void>? _starting;
+  int? _generation, _wireGeneration;
   bool _closed = false;
+
+  @override
+  bool get hasActiveLease => !_closed && _page.initializedFor(this);
+
   @override
   Future<void> start() {
     if (_closed) return Future.error(StateError('人声检测已结束'));
-    if (_ready != null) return _ready!.future;
-    final ready = _ready = Completer<void>();
-    const key = String.fromEnvironment('SNOW_TRIAL_VAD_ASSET_KEY');
-    final url = Uri.base.resolve(
-      'trial-vad/${key.isEmpty ? '' : '$key/'}neural-vad-worker.js',
-    );
-    final worker = _worker = web.Worker(url.toString().toJS);
-    worker.onmessage = ((web.MessageEvent event) {
-      if (_closed) return;
-      final data = _VadEvent(event.data as JSObject);
-      if (data.type == 'ready') {
-        if (!ready.isCompleted) ready.complete();
-      } else if (data.type == 'frame' && data.pcm != null) {
-        frame(
-          data.pcm!.toDart.asUint8List(),
-          data.probability ?? 0,
-          data.generation ?? -1,
-          data.capturedEndSamples,
-        );
-      } else if (data.type == 'error') {
-        final message = data.message ?? '人声检测暂时中断，请重试';
-        if (!ready.isCompleted) ready.completeError(StateError(message));
-        error(message);
-      }
-    }).toJS;
-    worker.onerror = ((web.Event event) {
-      if (_closed) return;
-      if (!ready.isCompleted) ready.completeError(StateError('人声检测未能准备好，请重试'));
-      error('人声检测未能准备好，请重试');
-    }).toJS;
-    return ready.future.timeout(const Duration(seconds: 120));
+    return _starting ??= _page.acquire(this).whenComplete(() {
+      _starting = null;
+    });
+  }
+
+  void _send(int generation, Map<String, Object> message) {
+    final wire = _wireGeneration;
+    if (_closed || generation != _generation || wire == null) return;
+    _page.send(this, {...message, 'generation': wire});
   }
 
   @override
-  void add(Uint8List pcm, int generation) {
-    if (!_closed)
-      _worker?.postMessage(
-        {
-          'type': 'pcm',
-          'pcm': pcm.toJS,
-          'generation': generation,
-          'capturedEndMs': DateTime.now().millisecondsSinceEpoch,
-        }.jsify(),
-      );
-  }
+  void add(Uint8List pcm, int generation) => _send(generation, {
+    'type': 'pcm',
+    'pcm': pcm.toJS,
+    'capturedEndMs': DateTime.now().millisecondsSinceEpoch,
+  });
 
   @override
   void reset(int generation) {
-    if (!_closed)
-      _worker?.postMessage({'type': 'reset', 'generation': generation}.jsify());
+    if (_closed || !_page.owns(this)) return;
+    _generation = generation;
+    _wireGeneration = _page.nextGeneration();
+    _send(generation, {'type': 'reset'});
   }
 
   @override
-  void protectThrough(int generation, int endSample) {
-    if (!_closed)
-      _worker?.postMessage(
-        {
-          'type': 'protect',
-          'generation': generation,
-          'untilSample': endSample,
-        }.jsify(),
-      );
-  }
+  void protectThrough(int generation, int endSample) =>
+      _send(generation, {'type': 'protect', 'untilSample': endSample});
 
   @override
-  void rearm(int generation, int capturedBoundarySamples, String reason) {
-    if (!_closed)
-      _worker?.postMessage(
-        {
-          'type': 'rearm',
-          'generation': generation,
-          'atSample': capturedBoundarySamples,
-          'reason': reason,
-        }.jsify(),
-      );
+  void rearm(int generation, int capturedBoundarySamples, String reason) =>
+      _send(generation, {
+        'type': 'rearm',
+        'atSample': capturedBoundarySamples,
+        'reason': reason,
+      });
+
+  void _onFrame(_VadEvent data) {
+    final pcm = data.pcm, generation = _generation;
+    if (pcm == null || generation == null || _closed) return;
+    frame(
+      pcm.toDart.asUint8List(),
+      data.probability ?? 0,
+      generation,
+      data.capturedEndSamples,
+    );
   }
 
   @override
   Future<void> dispose() async {
     if (_closed) return;
     _closed = true;
-    final ready = _ready;
-    if (ready != null && !ready.isCompleted)
-      ready.completeError(StateError('人声检测已结束'));
-    _worker?.terminate();
+    _page.release(this);
+  }
+}
+
+class _VadInitializationError extends StateError {
+  _VadInitializationError(super.message, {required this.outOfMemory});
+  final bool outOfMemory;
+}
+
+/// The document owns the ONNX session. The current capture leases its buffers
+/// and maps the reader's generation onto a page-wide generation on the wire.
+class _PageVadWorker {
+  _PageVadWorker() {
+    final leaving = ((web.Event _) => _leavePage()).toJS;
+    web.window.addEventListener('pagehide', leaving);
+    web.window.addEventListener('beforeunload', leaving);
+    web.window.addEventListener(
+      'pageshow',
+      ((web.Event _) {
+        // BFCache may freeze the page before shutdown's message or timer runs.
+        _closing?.terminate();
+        _hidden = false;
+      }).toJS,
+    );
+  }
+
+  static const _startupFailure = '人声检测未能准备好，请重试';
+  static const _cancelled = '本次人声检测已取消';
+
+  web.Worker? _worker;
+  _WorkerVad? _owner;
+  Completer<void>? _ready;
+  Future<void>? _starting;
+  _VadWorkerShutdown? _closing;
+  int _generation = 0, _pageEpoch = 0;
+  bool _initialized = false, _hidden = false;
+
+  bool owns(_WorkerVad owner) => identical(_owner, owner);
+  bool initializedFor(_WorkerVad owner) => _initialized && owns(owner);
+  int nextGeneration() => ++_generation;
+
+  Future<void> acquire(_WorkerVad owner) async {
+    if (_hidden) throw StateError(_cancelled);
+    final previous = _owner;
+    if (!owns(owner)) {
+      _owner = owner;
+      if (previous != null) {
+        _resetIdle();
+        previous.error(_cancelled);
+      }
+    }
+    try {
+      await _ensureStarted();
+      if (owner._closed || !owns(owner) || _hidden) {
+        throw StateError(_cancelled);
+      }
+    } catch (_) {
+      release(owner);
+      rethrow;
+    }
+  }
+
+  void send(_WorkerVad owner, Map<String, Object> message) {
+    if (owns(owner) && _initialized) _worker?.postMessage(message.jsify());
+  }
+
+  void release(_WorkerVad owner) {
+    if (!owns(owner)) return;
+    _owner = null;
+    _resetIdle();
+  }
+
+  void _resetIdle() {
+    if (!_initialized) return;
+    _worker?.postMessage(
+      {'type': 'reset', 'generation': nextGeneration()}.jsify(),
+    );
+  }
+
+  Future<void> _ensureStarted() {
+    if (_initialized) return Future<void>.value();
+    final pending = _starting;
+    if (pending != null) return pending;
+    late final Future<void> task;
+    task = _initialize(_pageEpoch).whenComplete(() {
+      if (identical(_starting, task)) _starting = null;
+    });
+    return _starting = task;
+  }
+
+  Future<void> _initialize(int epoch) async {
+    for (var attempt = 0; ; attempt++) {
+      await _closing?.done;
+      if (epoch != _pageEpoch || _hidden) throw StateError(_cancelled);
+      try {
+        await _launch();
+        return;
+      } catch (error) {
+        if (epoch != _pageEpoch || _hidden) rethrow;
+        final retiring = _retire();
+        if (attempt != 0 ||
+            error is! _VadInitializationError ||
+            !error.outOfMemory) {
+          await retiring;
+          rethrow;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await retiring;
+      }
+    }
+  }
+
+  bool _isOutOfMemory(String text) {
+    final error = text.toLowerCase();
+    return error.contains('out of memory') ||
+        error.contains('out-of-memory') ||
+        error.contains('initialization-oom');
+  }
+
+  Future<void> _launch() async {
+    const key = String.fromEnvironment('SNOW_TRIAL_VAD_ASSET_KEY');
+    final directory = key.isEmpty ? 'trial-vad/' : 'trial-vad/$key/';
+    final url = Uri.base.resolve('${directory}neural-vad-worker.js');
+    final web.Worker worker;
+    try {
+      worker = _worker = web.Worker(url.toString().toJS);
+    } catch (error) {
+      throw _VadInitializationError(
+        _startupFailure,
+        outOfMemory: _isOutOfMemory(error.toString()),
+      );
+    }
+    final ready = _ready = Completer<void>();
+    worker.onmessage = ((web.MessageEvent event) {
+      if (!identical(worker, _worker)) return;
+      final data = _VadEvent(event.data as JSObject);
+      final owner = _owner;
+      final belongsToOwner =
+          data.generation != null && data.generation == owner?._wireGeneration;
+      switch (data.type) {
+        case 'ready':
+          if (ready.isCompleted) return;
+          _initialized = true;
+          ready.complete();
+        case 'frame':
+          if (belongsToOwner) owner?._onFrame(data);
+        case 'error':
+          final message = data.message ?? _startupFailure;
+          if (!ready.isCompleted) {
+            ready.completeError(
+              _VadInitializationError(
+                message,
+                outOfMemory:
+                    data.code == 'oom' ||
+                    _isOutOfMemory(data.code ?? '') ||
+                    _isOutOfMemory(data.detail ?? message),
+              ),
+            );
+          } else if (_initialized && belongsToOwner) {
+            unawaited(_retire());
+            owner?.error(message);
+          }
+      }
+    }).toJS;
+    worker.onerror = ((web.ErrorEvent event) {
+      if (!identical(worker, _worker)) return;
+      if (!ready.isCompleted) {
+        ready.completeError(
+          _VadInitializationError(
+            _startupFailure,
+            outOfMemory: _isOutOfMemory(event.message),
+          ),
+        );
+      } else if (_initialized) {
+        unawaited(_retire());
+        _owner?.error(_startupFailure);
+      }
+    }).toJS;
+    try {
+      await ready.future.timeout(const Duration(seconds: 120));
+    } on TimeoutException {
+      throw StateError(_startupFailure);
+    }
+  }
+
+  void _leavePage() {
+    if (_hidden) return;
+    _hidden = true;
+    _pageEpoch++;
+    _starting = null;
+    _owner = null;
+    unawaited(_retire());
+  }
+
+  Future<void> _retire() async {
+    final worker = _worker, ready = _ready;
     _worker = null;
+    _ready = null;
+    _initialized = false;
+    if (ready != null && !ready.isCompleted) {
+      ready.completeError(StateError(_cancelled));
+    }
+    if (worker == null) return;
+    final closing = _closing = _VadWorkerShutdown(worker);
+    await closing.done;
+    if (identical(_closing, closing)) _closing = null;
+  }
+}
+
+class _VadWorkerShutdown {
+  _VadWorkerShutdown(this._worker) {
+    _worker.onmessage = ((web.MessageEvent event) {
+      if (_VadEvent(event.data as JSObject).type == 'disposed') terminate();
+    }).toJS;
+    _worker.onerror = ((web.ErrorEvent _) => terminate()).toJS;
+    _deadline = Timer(const Duration(milliseconds: 120), terminate);
+    try {
+      _worker.postMessage({'type': 'dispose'}.jsify());
+    } catch (_) {
+      terminate();
+    }
+  }
+
+  final web.Worker _worker;
+  final _done = Completer<void>();
+  Future<void> get done => _done.future;
+  Timer? _deadline;
+
+  void terminate() {
+    if (_done.isCompleted) return;
+    _deadline?.cancel();
+    _worker.onmessage = null;
+    _worker.onerror = null;
+    _worker.terminate();
+    _done.complete();
   }
 }
 

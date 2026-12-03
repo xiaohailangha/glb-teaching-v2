@@ -226,10 +226,10 @@ def main(upload):
     require(not manifest['formalStaticAndBackendChangesAllowed'], 'Formal mutation is not authorized')
     base, release, backend = manifest['baseline'], manifest['release'], manifest['backend']
     if manifest.get('nicknameCacheOnly'):
-        require(release['revision'] in ('step-trial-20261201-v12', 'step-trial-20261201-v13'), 'Unexpected trial nickname policy')
+        require(release['revision'] in ('step-trial-20261201-v12', 'step-trial-20261201-v13', 'step-trial-20261201-v14'), 'Unexpected trial nickname policy')
         require(sorted(entry['path'] for entry in manifest['media'] if entry['path'].startswith('lessons/')) ==
                 ['lessons/U01-01.json', 'lessons/U02-01.json', 'lessons/U02-02.json'], 'Unexpected formal pilot scope')
-    if release['revision'] in ('step-trial-20261201-v12', 'step-trial-20261201-v13'):
+    if release['revision'] in ('step-trial-20261201-v12', 'step-trial-20261201-v13', 'step-trial-20261201-v14'):
         require(manifest.get('nicknameCacheOnly') is True and manifest.get('trialUpgrade'), 'Scoped pilot requires a cached-only trial upgrade')
     snippet = pathlib.Path(manifest['snippetPath'])
     require(str(snippet) == '/etc/nginx/snippets/pillrill-glb-teaching.conf', 'Unexpected snippet path')

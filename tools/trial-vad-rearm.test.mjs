@@ -35,12 +35,12 @@ test('model-only rearm is an inference queue barrier and never duplicates or dro
  assert.equal(feeds.length,2);assert.deepEqual(feeds.map(f=>f.state),[0,0]);
 });
 
-async function workerHarness(){
+async function workerHarness({create, close=()=>{}}={}){
  const messages=[];
  const session={async run(input){return {stateN:{data:new Float32Array(256)},output:{data:Float32Array.of(.8)}};}};
  const context=vm.createContext({self:{location:{href:new URL('neural-vad-worker.js',directory).href}},performance,URL,
-  postMessage:message=>messages.push(message),close:()=>{},
-  ort:{env:{wasm:{}},Tensor:class{constructor(type,data,dims){this.data=data;this.dims=dims;}},InferenceSession:{async create(){return session;}}}});
+  postMessage:message=>messages.push(message),close,
+  ort:{env:{wasm:{}},Tensor:class{constructor(type,data,dims){this.data=data;this.dims=dims;}},InferenceSession:{create:create??(async()=>session)}}});
  context.importScripts=name=>{if(name!=='./ort.wasm.min.js')vm.runInContext(fs.readFileSync(new URL(name,directory),'utf8'),context);};
  vm.runInContext(fs.readFileSync(new URL('neural-vad-worker.js',directory),'utf8'),context);
  await new Promise(resolve=>setImmediate(resolve));
@@ -63,6 +63,105 @@ test('wall-clock jumps and resampling packet sizes cannot extend a 180ms sample 
  assert(frames.slice(0,5).every(m=>m.probability===0));
  assert(frames.slice(5).every(m=>m.probability>.7));
  assert.equal(frames.reduce((n,m)=>n+m.pcm.byteLength,0),7168);
+});
+
+test('each worker initializes one memory-bounded ONNX session and reuses it across course resets',async()=>{
+ let creates=0,releases=0,closes=0;
+ const h=await workerHarness({
+  create:async(url,options)=>{
+   creates++;
+   assert.equal(url,new URL('silero_vad.onnx',directory).href);
+   assert.deepEqual(Array.from(options.executionProviders),['wasm']);
+   assert.equal(options.enableCpuMemArena,false);
+   assert.equal(options.enableMemPattern,false);
+   return {
+    async run(input){return {stateN:{data:new Float32Array(256)},output:{data:Float32Array.of(.8)}};},
+    async release(){releases++;},
+   };
+  },
+  close:()=>{assert.equal(releases,1);closes++;},
+ });
+ for(const generation of [1,2,3]){
+  await h.send({type:'reset',generation});
+  await h.send({type:'pcm',generation,pcm:new Uint8Array(1024)});
+  await h.flush(generation);
+ }
+ assert.deepEqual(h.messages.filter(row=>row.type==='frame').map(row=>row.generation),[1,2,3]);
+ assert.equal(h.messages.filter(row=>row.type==='ready').length,1);
+ assert.equal(creates,1);
+ await h.send({type:'dispose'});
+ await h.send({type:'dispose'});
+ assert.equal(h.messages.at(-1).type,'disposed');
+ assert.equal(releases,1);
+ assert.equal(closes,1);
+});
+
+test('dispose during initialization suppresses ready and waits for release before replying and closing',async()=>{
+ let resolveSession,finishRelease,releaseCalls=0,closed=false;
+ const creating=new Promise(resolve=>{resolveSession=resolve;});
+ const releasing=new Promise(resolve=>{finishRelease=resolve;});
+ const h=await workerHarness({create:async()=>creating,close:()=>{closed=true;}});
+ const disposing=h.send({type:'dispose'});
+ resolveSession({release(){releaseCalls++;return releasing;}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(releaseCalls,1);
+ assert.equal(closed,false);
+ assert.deepEqual(h.messages,[]);
+ finishRelease();
+ await disposing;
+ assert.deepEqual(h.messages.map(row=>row.type),['disposed']);
+ assert.equal(closed,true);
+});
+
+test('dispose during inference suppresses the stale frame and releases after the native run settles',async()=>{
+ let resume,entered=false,released=false,closed=false;
+ const inference=new Promise(resolve=>{resume=resolve;});
+ const h=await workerHarness({create:async()=>({
+  async run(){entered=true;return inference;},
+  async release(){released=true;},
+ }),close:()=>{assert.equal(released,true);closed=true;}});
+ await h.send({type:'reset',generation:1});
+ await h.send({type:'pcm',generation:1,pcm:new Uint8Array(1024)});
+ const disposing=h.send({type:'dispose'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(entered,true);
+ assert.equal(released,false);
+ resume({stateN:{data:new Float32Array(256)},output:{data:Float32Array.of(.8)}});
+ await disposing;
+ assert.deepEqual(h.messages.map(row=>row.type),['ready','disposed']);
+ assert.equal(closed,true);
+});
+
+test('startup reports an out of memory code with the underlying browser cause intact',async()=>{
+ const h=await workerHarness({create:async()=>{
+  throw Error('no available backend found. ERR: [wasm] RangeError: Out of memory');
+ }});
+ const [start]=h.messages;
+ assert.equal(start.type,'error');
+ assert.equal(start.phase,'init');
+ assert.equal(start.code,'oom');
+ assert.equal(start.outOfMemory,true);
+ assert.match(start.detail,/RangeError: Out of memory/);
+ await h.send({type:'dispose'});
+ assert.equal(h.messages.at(-1).type,'disposed');
+});
+
+test('late native rejection from a prior generation leaves freshly queued PCM in place',async()=>{
+ let failOld,calls=0;
+ const oldRun=new Promise((resolve,reject)=>{failOld=reject;});
+ const h=await workerHarness({create:async()=>({async run(){
+  if(++calls===1)return oldRun;
+  return {stateN:{data:new Float32Array(256)},output:{data:Float32Array.of(.8)}};
+ }})});
+ await h.send({type:'reset',generation:1});
+ await h.send({type:'pcm',generation:1,pcm:new Uint8Array(1024)});
+ await h.send({type:'reset',generation:2});
+ await h.send({type:'pcm',generation:2,pcm:new Uint8Array(1024)});
+ failOld(new Error('retired inference rejected'));
+ await h.flush(1);
+ assert.equal(calls,2);
+ assert.deepEqual(h.messages.map(row=>row.type),['ready','frame']);
+ assert.equal(h.messages.at(-1).generation,2);
 });
 
 test('rearm at an incomplete PCM frame waits only for its sample boundary, never wall time',async()=>{
