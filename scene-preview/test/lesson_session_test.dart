@@ -35,7 +35,7 @@ class _Player extends Fake implements StepPlayer {
   final failingIds = <String>{};
   bool autoStart = true;
   int stopped = 0, preparations = 0;
-  int tones = 0;
+  int tones = 0, duplexRequests = 0;
   bool disposed = false;
   Completer<void>? preparationBarrier;
   @override
@@ -56,7 +56,10 @@ class _Player extends Fake implements StepPlayer {
   @override
   Future<void> unlock() async {}
   @override
-  void useDuplexSession() {}
+  void useDuplexSession() {
+    duplexRequests++;
+  }
+
   @override
   Future<void> prefetch(List<Map<String, dynamic>> steps, int index) async {}
   @override
@@ -115,7 +118,7 @@ class _Speaking extends Fake implements SpeakingSession {
 
   final void Function(String) inputError;
   final began = <({String step, bool early})>[];
-  int waits = 0, pauses = 0, cancellations = 0;
+  int waits = 0, pauses = 0, cancellations = 0, capturePreparations = 0;
   int _generation = 0;
   final suspended = <int>[], resumed = <int>[], resumeAttempts = <int>[];
   Completer<void>? resumeBarrier;
@@ -138,7 +141,10 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   void setTeacherPlaying(bool playing) {}
   @override
-  Future<void> prepareCapture() async {}
+  Future<void> prepareCapture() async {
+    capturePreparations++;
+  }
+
   @override
   Future<void> begin(
     String lesson,
@@ -1400,6 +1406,66 @@ void main() {
     expect(rig.speaking.began.single, (step: 'turn', early: false));
     expect(rig.session.phase, LessonPhase.waiting);
   });
+
+  test('duplex is established once before the named opening and retained through answer windows', () async {
+    final rig = _Rig(
+      [_audio('s01'), _practice('s02'), _practice('s03')],
+      addresses: {
+        'opening': [_audio('named-opening')],
+      },
+      nickname: '莉莉',
+    );
+    addTearDown(rig.dispose);
+    final buffered = rig.player.preparationBarrier = Completer<void>();
+    final start = rig.session.start();
+    await _flush();
+    expect(rig.player.duplexRequests, 1);
+    expect(rig.speaking.capturePreparations, 1);
+    expect(rig.player.plays, isEmpty);
+    buffered.complete();
+    await _flush();
+    expect(rig.player.plays.single.id, 'named-opening');
+    expect(rig.speaking.began, isEmpty);
+    rig.player.plays.single.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 's01');
+    expect(rig.speaking.began, isEmpty);
+    rig.player.plays.last.finish();
+    await start;
+    expect(rig.speaking.began.single.step, 's02');
+    rig.session.pauseForOverlay();
+    rig.session.resumeFromOverlay();
+    await _flush();
+    rig.session.navigateCourse(1);
+    await _flush();
+    expect(rig.speaking.began.last.step, 's03');
+    expect(rig.player.duplexRequests, 1);
+    expect(rig.speaking.capturePreparations, 1);
+  });
+
+  test(
+    'navigation during course handoff still waits for the old audio owner',
+    () async {
+      final rig = _Rig([_audio('s01'), _practice('s02')]);
+      addTearDown(rig.dispose);
+      final oldRelease = Completer<void>();
+      final start = rig.session.start(afterRelease: oldRelease.future);
+      rig.session.navigateCourse(1);
+      await _flush();
+      expect(rig.player.duplexRequests, 0);
+      expect(rig.speaking.capturePreparations, 0);
+      expect(rig.player.preparations, 0);
+      expect(rig.speaking.began, isEmpty);
+      oldRelease.complete();
+      await start;
+      await _flush();
+      expect(rig.player.duplexRequests, 1);
+      expect(rig.speaking.capturePreparations, 1);
+      expect(rig.player.preparations, 1);
+      expect(rig.player.plays, isEmpty);
+      expect(rig.speaking.began.single.step, 's02');
+    },
+  );
 
   test('teacher demo cannot open capture or accept its own echo; normal completion opens the answer', () async {
     final rig = _Rig([_audio('demo'), _practice('turn'), _audio('next-demo')]);

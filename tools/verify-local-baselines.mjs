@@ -12,8 +12,9 @@ for(const link of allow.links){const p=path.join(base,link.repo,link.path);asser
 for(const group of allow.hardlinks){let identity;for(const row of group){const p=path.join(base,row.repo,row.path),s=fs.statSync(p,{bigint:true}),id=s.dev+':'+s.ino;identity??=id;assert.equal(id,identity,'Hardlink identity changed');assert(s.nlink>=2n);}}
 const current=read(path.join(app,'records/development-live/step-trial-current.json'));
 const trialRevision=current.release.revision??current.release;
-assert(['step-trial-20261201-v11',formalPilotRevision].includes(trialRevision),'Unrecognized isolated trial');
-if(trialRevision===formalPilotRevision){
+const pilotRevisions=['step-trial-20261201-v12',formalPilotRevision];
+assert(['step-trial-20261201-v11',...pilotRevisions].includes(trialRevision),'Unrecognized isolated trial');
+if(pilotRevisions.includes(trialRevision)){
   const versions=current.backend.exactRegistryVersions;
   assert.deepEqual(Object.keys(versions).sort(),formalPilotIds);
   assert(Object.values(versions).every(version=>/^[a-f0-9]{64}$/.test(version)),'Invalid formal pilot registry hash');

@@ -4,7 +4,14 @@ import {spawnSync} from 'node:child_process';
 import {test} from 'node:test';
 import {lintLessonScript, positions} from './lint-lesson-script.mjs';
 
-const sample = JSON.parse(fs.readFileSync(new URL('../docs/stage1-20261201/sample-lesson.json', import.meta.url)));
+const frozenSample = JSON.parse(fs.readFileSync(new URL('../docs/stage1-20261201/sample-lesson.json', import.meta.url)));
+const sample = structuredClone(frozenSample);
+const repeatCues = new Map([
+  ['s05', '这是笔。你也说一遍。'],
+  ['s18', '前面轻一点。你来跟读一下。'],
+  ['s26', '中间稍停。跟我读一遍。'],
+]);
+for (const step of sample.steps) if (repeatCues.has(step.id)) step.speech.text = repeatCues.get(step.id);
 const check = (change) => {
   const draft = structuredClone(sample);
   change(draft);
@@ -56,6 +63,49 @@ test('20 Chinese characters pass, 21 and 26 warn, 27 block', () => {
   }
   assert.equal(has(check(draft => firstZh(draft).speech.text = '字'.repeat(27)), 'CHINESE_LENGTH'), true);
 });
+
+test('repeat cues recognize varied learner invitations before or after the English demo', () => {
+  for (const text of ['跟我读一遍。', '你也来试试。', '轮到你读一遍。', '试试看。', '你来跟读一下。',
+    '先听一遍，听完再跟我读一遍。', '听一遍，再自己说一遍。', '这次先跟我读一遍。',
+    '对方重说了。现在你来说一句，向他道谢。']) {
+    const report = check(draft => { draft.steps.find(step => step.id === 's05').speech.text = text; });
+    assert.equal(has(report, 'REPEAT_INVITE_REQUIRED'), false, text);
+  }
+  const report = check(draft => {
+    const guide = draft.steps.findIndex(step => step.id === 's05');
+    [draft.steps[guide], draft.steps[guide + 1]] = [draft.steps[guide + 1], draft.steps[guide]];
+  });
+  assert.equal(has(report, 'REPEAT_INVITE_REQUIRED'), false);
+});
+
+test('repeat blocks missing speech, just-listen wording and misleading invitations', () => {
+  for (const text of ['先听一遍。', '听听看。', '结尾轻轻带出来。', '不用跟我读一遍，先听。',
+    '跟我读一遍。先别开口。', '你读过这一句吗？']) {
+    const report = check(draft => { draft.steps.find(step => step.id === 's05').speech.text = text; });
+    assert(report.issues.some(issue => issue.code === 'REPEAT_INVITE_REQUIRED' && issue.step === 's06' && issue.guideStep === 's05'), text);
+  }
+  for (const change of [
+    draft => { draft.steps = draft.steps.filter(step => step.id !== 's05'); },
+    draft => { draft.steps.find(step => step.id === 's05').stage = 'sentence'; },
+    draft => { draft.steps.find(step => step.id === 's04').speech.text = 'Pencil.'; },
+  ]) {
+    assert(check(change).issues.some(issue => issue.code === 'REPEAT_INVITE_REQUIRED' && issue.step === 's06' && issue.guideStep === null));
+  }
+});
+
+test('repeat invitations have a hard 20-Han limit and a course must vary phrasing', () => {
+  const cue = count => draft => {
+    draft.steps.find(step => step.id === 's05').speech.text = '字'.repeat(count) + '。跟我读一遍。';
+  };
+  assert.equal(has(check(cue(15)), 'REPEAT_INVITE_LENGTH'), false);
+  assert(check(cue(16)).issues.some(issue => issue.code === 'REPEAT_INVITE_LENGTH' && issue.step === 's05' && issue.repeatStep === 's06'));
+  const report = check(draft => {
+    for (const step of draft.steps.filter(step => ['s05', 's14', 's18', 's26', 's36'].includes(step.id))) {
+      step.speech.text = '先听一遍，然后你也来试试。';
+    }
+  });
+  assert(has(report, 'REPEAT_INVITE_VARIETY'));
+});
 test('Chinese average at 13.5 passes and at 14 blocks without long-segment errors', () => {
   const change = length => draft => {
     for (const step of draft.steps.filter(step => step.speech?.lang === 'zh')) step.speech.text = '字'.repeat(length);
@@ -106,18 +156,20 @@ test('answer leakage, too many open turns and absent scaffolding are blocked', (
     if (step.stage === 'chunk') step.stage = 'word';
   })), 'SCAFFOLD_SEQUENCE'), true);
 });
-test('CLI succeeds for the draft and rejects the untouched baseline', () => {
+test('CLI applies the new repeat gate to old Step scripts and preserves legacy lint behavior', () => {
   const run = file => spawnSync(process.execPath, ['tools/lint-lesson-script.mjs', file, '--json'], {
     cwd: new URL('../', import.meta.url), encoding: 'utf8',
   });
   const draft = run('docs/stage1-20261201/sample-lesson.json');
-  assert.equal(draft.status, 0);
+  assert.equal(draft.status, 1);
+  assert(has(JSON.parse(draft.stdout), 'REPEAT_INVITE_REQUIRED'));
   const baseline = run('scene-preview/assets/guided/first-three.json');
   assert.equal(baseline.status, 1);
   const report = JSON.parse(baseline.stdout);
   assert.equal(report.lessons.length, 3);
   assert.equal(has(report, 'CHINESE_LENGTH'), true);
   assert.equal(has(report, 'CHINESE_AVERAGE'), false);
+  assert.equal(has(report, 'REPEAT_INVITE_REQUIRED'), false);
 });
 test('word-class labels match the current App Chinese label set exactly', () => {
   const source = fs.readFileSync(new URL('../scene-preview/lib/features/lesson/presentation/teaching_engine_panel.dart', import.meta.url), 'utf8');
@@ -129,11 +181,12 @@ test('word-class labels match the current App Chinese label set exactly', () => 
   assert.equal(has(check(draft => firstEn(draft).board = {...firstEn(draft).board, pos: 'n.'}), 'WORD_CLASS'), true);
 });
 
-test('all three stage-two scripts are lint-clean with two open turns', () => {
+test('frozen stage-two source scripts retain their open turns and identify missing current invitations', () => {
   for (const file of ['sample-lesson.json', 'sample-order-water.json', 'sample-ask-repeat.json']) {
     const lesson = JSON.parse(fs.readFileSync(new URL('../docs/stage1-20261201/' + file, import.meta.url)));
     const report = lintLessonScript(lesson);
-    assert.equal(report.errors, 0, file);
+    assert(report.errors > 0, file);
+    assert(report.issues.every(issue => issue.code === 'REPEAT_INVITE_REQUIRED'), file);
     assert.equal(report.warnings, 0, file);
     assert.equal(report.lessons[0].openTurns, 2, file);
     const spoken = lesson.steps.filter(step => step.speech).map(step => step.speech.lang);

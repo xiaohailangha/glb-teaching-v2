@@ -107,7 +107,7 @@ class LessonSession extends LessonController {
   int _consecutive = 0;
   bool _opened = false, _reviewRequested = false;
   bool _classroomPrepared = false;
-  Future<void>? _capturePreparation;
+  Future<void>? _audioHandoff, _capturePreparation;
   final boardState = StepBoardState();
   late final StepPlayer _player;
   late final SpeakingSession speaking;
@@ -248,10 +248,11 @@ class LessonSession extends LessonController {
     return {...result, 'packageVersion': packageVersion};
   }
 
-  Future<void> start({Future<void>? afterRelease}) async {
-    await _player.unlock();
-    await afterRelease;
-    if (!_closed) await _go(0);
+  Future<void> start({Future<void>? afterRelease}) {
+    _audioHandoff = _player.unlock().then<void>((_) async {
+      await afterRelease;
+    });
+    return _go(0);
   }
 
   Future<bool> _playClip(
@@ -381,12 +382,18 @@ class LessonSession extends LessonController {
       if (!_classroomPrepared) {
         phase = LessonPhase.preparing;
         notifyListeners();
-        _capturePreparation ??= speaking.prepareCapture().catchError((
-          Object _,
-        ) {
-          // Permission errors are handled again by the actual answer window;
-          // teacher audio remains usable and never switches to an RMS fallback.
-        });
+        await _audioHandoff;
+        if (_closed || generation != _generation) return;
+        if (_capturePreparation == null) {
+          // Establish the iOS route before teacher audio and hold it until release.
+          _player.useDuplexSession();
+          _capturePreparation = speaking.prepareCapture().catchError((
+            Object _,
+          ) {
+            // Permission errors are handled again by the actual answer window;
+            // teacher audio remains usable and never switches to an RMS fallback.
+          });
+        }
         await Future.wait([
           _player.prepareLesson(lesson),
           _capturePreparation!,
@@ -429,7 +436,6 @@ class LessonSession extends LessonController {
         }
         phase = LessonPhase.waiting;
         notifyListeners();
-        _player.useDuplexSession();
         await speaking.begin(courseId, current['id'] as String, practice);
         return;
       }

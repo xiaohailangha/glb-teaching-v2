@@ -23,7 +23,7 @@ function exampleScript({id, title, goal}) {
     steps: [
       speech('s01', 'word', 'zh', '先看这个词。', 'Two'),
       speech('s02', 'chunk', 'en', 'Two again.'),
-      speech('s03', 'sentence', 'zh', '听听怎么道谢。', 'Thank you.'),
+      speech('s03', 'sentence', 'zh', '听完跟我读一遍。', 'Thank you.'),
       speech('s04', 'sentence', 'en', 'Thank you.'),
       {id: 's05', stage: 'sentence', board: {en: 'Thank you.'},
         practice: {mode: 'repeat', target: 'Thank you.', demoClipId: 's04'}},
@@ -76,7 +76,8 @@ test('read-only preflight validates actual catalog entries beyond the trial less
   write(files[0], data);
   assert.throws(() => preflightProduction([files[0], '--check'], settings), /COMPLETE_DEMO_REQUIRED/);
   data.steps[4].practice.demoClipId = 's04';
-  data.steps[3].practice = {mode: 'repeat', target: 'Thank you.', demoClipId: 's04'};
+  data.steps[3].practice = data.steps[4].practice;
+  data.steps.splice(4, 1);
   write(files[0], data);
   assert.throws(() => preflightProduction([files[0], '--check'], settings), /demos and answer windows must be separate/);
   data.id = 'U99-NOT-IN-PUBLISHED-CATALOG';

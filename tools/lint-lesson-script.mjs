@@ -6,7 +6,7 @@ import {validatedTtsText} from './step-prosody.mjs';
 import {openDialogueErrors} from './open-dialogue-contract.mjs';
 
 export const policy = Object.freeze({
-  chineseWarning: 20, chineseError: 26, chineseAverageMax: 13.5,
+  chineseWarning: 20, chineseError: 26, chineseAverageMax: 13.5, repeatInviteMax: 20,
   englishToChineseMin: 0.8, englishToChineseMax: 1.25, focusCoverageMin: 0.6,
 });
 const words = text => (String(text ?? '').match(/[a-z]+(?:['’][a-z]+)?/gi) ?? [])
@@ -15,6 +15,34 @@ const hanCount = text => (text.match(/\p{Script=Han}/gu) ?? []).length;
 const hasText = value => typeof value === 'string' && value.trim().length > 0;
 const forbiddenCopy = /做得好|太棒了|你真棒|你太厉害|学得真好|轻松掌握|高效学习|沉浸式|解锁|点击这里|教学目标|学习目标|课程说明|场景说明|可以这样说/;
 export const positions = new Set(['名词', '形容词', '动词', '副词', '介词', '连词', '代词', '冠词', '数词', '助动词', '情态动词', '感叹词', '限定词', '不定式标记', '缩约形式', '所有格']);
+
+const repeatAction = '(?:跟读|读|念|说|问)';
+const repeatOnce = '(?:一遍|一下|一句|一声|一次)';
+const repeatInviteAction = `(?:(?:跟着我?|跟我|自己)?(?:轻轻|慢慢)?${repeatAction}${repeatOnce}?|说说|试试(?:看)?)`;
+const repeatInvite = new RegExp('^(?:(?:现在|接着|然后|这回|这次|听完后?|请|再|先)\\s*)*(' +
+  `(?:轮到|该)你(?:来)?${repeatInviteAction}?|你(?:也)?(?:来)?${repeatInviteAction}|` +
+  `(?:跟着我?|跟我|自己)(?:轻轻|慢慢)?${repeatAction}${repeatOnce}|试试(?:看)?` +
+  ')[了吧呀啊啦]?$', 'u');
+const keepListening = /^(?:这次|先|暂时|你|现在)*(?:听(?:一遍|听)?就好|(?:不用|不要|别|只听不用)(?:开口|(?:跟我|跟着)?(?:跟读|读|说|念|问)))/u;
+
+function repeatInviteSignal(text) {
+  for (const clause of text.split(/[，。！？、：；,.!?;:]/u).reverse()) {
+    const phrase = clause.trim();
+    if (keepListening.test(phrase)) return null;
+    const signal = repeatInvite.exec(phrase);
+    if (signal) return signal[1];
+  }
+  return null;
+}
+
+function repeatGuide(steps, index, step) {
+  let guide = steps[index - 1];
+  if (guide?.stage === step.stage && !guide?.practice && guide?.speech?.lang === 'en' &&
+      words(guide.speech.text).join(' ') === words(step.practice.target).join(' ')) {
+    guide = steps[index - 2];
+  }
+  return guide?.stage === step.stage && !guide?.practice && guide?.speech?.lang === 'zh' ? guide : null;
+}
 
 function containsPhrase(board, phrase, occurrence = 0) {
   const source = words(board), target = words(phrase);
@@ -65,7 +93,8 @@ export function lintLessonScript(input) {
     let chinese = 0, english = 0, totalHan = 0, maxHan = 0, focused = 0, spoken = 0, openTurns = 0;
     let run = 0, lastLang = '', longestRun = 0;
     let previousStep = null;
-    for (const step of steps) {
+    const repeatSignals = [];
+    for (const [index, step] of steps.entries()) {
       if (!legacy && previousStep?.speech?.lang === 'en' && step.speech?.lang === 'en') {
         const previousHash = previousStep.audio?.sha256, hash = step.audio?.sha256;
         if (previousHash && hash ? previousHash === hash : words(previousStep.speech.text).join(' ') === words(step.speech.text).join(' ')) {
@@ -157,8 +186,25 @@ export function lintLessonScript(input) {
             add('error', 'OPEN_TASK', lesson.id, step, 'Open turn needs an intent and English model answers');
           }
         }
-        if (!legacy && step.practice.mode === 'repeat' && (!hasText(step.practice.target) || hanCount(step.practice.target))) {
-          add('error', 'REPEAT_TARGET', lesson.id, step, 'Repeat target must be English');
+        if (!legacy && step.practice.mode === 'repeat') {
+          if (!hasText(step.practice.target) || hanCount(step.practice.target)) {
+            add('error', 'REPEAT_TARGET', lesson.id, step, 'Repeat target must be English');
+          }
+          const guide = repeatGuide(steps, index, step);
+          const cue = guide?.speech.text;
+          const signal = hasText(cue) && repeatInviteSignal(cue);
+          if (!signal) {
+            add('error', 'REPEAT_INVITE_REQUIRED', lesson.id, step,
+              'Repeat needs a spoken Chinese invitation to speak in the same stage, immediately before the answer window or its English demonstration.',
+              {guideStep: guide?.id ?? null});
+          } else {
+            repeatSignals.push(signal);
+          }
+          if (hasText(cue) && hanCount(cue) > policy.repeatInviteMax) {
+            add('error', 'REPEAT_INVITE_LENGTH', lesson.id, guide,
+              'Chinese repeat guidance may use at most ' + policy.repeatInviteMax + ' Chinese characters.',
+              {repeatStep: step.id});
+          }
         }
         if (!legacy && step.practice.mode === 'open' && step.practice.modelAnswers?.some(answer =>
           words(answer).join(' ') === words(board?.en ?? '').join(' '))) {
@@ -175,6 +221,9 @@ export function lintLessonScript(input) {
     if (coverage < policy.focusCoverageMin) add('error', 'FOCUS_COVERAGE', lesson.id, null, 'Focus coverage ' + (coverage * 100).toFixed(2) + '% is below 60%');
     if (longestRun > 4) add('warning', 'LANGUAGE_RUN', lesson.id, null, 'Found ' + longestRun + ' consecutive segments in one language');
     if (!legacy && (openTurns < 1 || openTurns > 2)) add('error', 'OPEN_TURN_COUNT', lesson.id, null, 'New lesson requires one or two open dialogue turns');
+    if (repeatSignals.length > 1 && new Set(repeatSignals).size === 1) {
+      add('error', 'REPEAT_INVITE_VARIETY', lesson.id, null, 'Vary the spoken invitation across the lesson\'s repeat turns.');
+    }
     if (!legacy) {
       const stages = steps.map(step => step.stage);
       let previous = -1;
@@ -196,6 +245,7 @@ export function lintLessonScript(input) {
     manualReviewRequired: true,
     manualReview: ['Confirm that the task works through speech without imagined pictures or spatial memory.',
       'Confirm that every board, meaning and focus serves the current spoken teaching.',
+      'Confirm by ear that every repeat cue hands the turn over clearly and varies naturally.',
       'Confirm actual pacing, word onsets, continuous playback and naturalness after audio exists.'],
     issues};
 }

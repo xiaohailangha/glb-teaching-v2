@@ -10,6 +10,7 @@ const stressOnly=process.argv.includes('--stress-only');
 const captureInitFault=process.argv.includes('--capture-init-fault'),playbackStall=process.argv.includes('--playback-stall'),faultMode=captureInitFault||playbackStall,handshakeFault=process.argv.includes('--handshake-fault');
 const measureRapid=process.argv.includes('--measure-rapid');
 const naturalOnly=process.argv.includes('--natural-only');
+const verifyDuplex=process.argv.includes('--verify-duplex');
 const option=name=>{const i=process.argv.indexOf(name);return i>=0?process.argv[i+1]:null;};
 const runLabel=option('--run-label');if(runLabel)assert(/^[a-z0-9-]{1,48}$/.test(runLabel),'Unsafe run label');
 const interactive=option('--scenario')?JSON.parse(fs.readFileSync(option('--scenario'),'utf8')):null;
@@ -24,7 +25,7 @@ assert(/^https:\/\/www\.pillrill\.com\/?$/.test(originArgument),'Only the canoni
 const origin=new URL(originArgument).origin,prefix='/scene/step-trial/',strictTls=process.argv.includes('--strict-tls');
 const build=path.resolve(option('--build')||'work/v11-20261202/web'),media=path.resolve(option('--media')||'../media/step-v11');
 if(lessonOption)assert(lessonOption.split(',').every(id=>/^sample-[a-z-]+$/.test(id)),'Unsafe lesson id');
-const output=path.join(path.resolve('work/step-remediation-20261201'),'browser-'+(useWebkit?'webkit':'chrome-mobile')+'-'+(local?'local':'online')+(interactive?'-interaction':rapidProbe?'-rapid':stressOnly?'-stress':naturalOnly?'-natural-'+(lessonOption||'key').replaceAll(',','-'):keyOnly?'-key':remainingOnly?'-remaining':'')+(origin.includes('www.pillrill.com')?'-pillrill':'')+(runLabel?'-'+runLabel:''));
+const output=option('--output')?path.resolve(option('--output')):path.join(path.resolve('work/step-remediation-20261201'),'browser-'+(useWebkit?'webkit':'chrome-mobile')+'-'+(local?'local':'online')+(interactive?'-interaction':rapidProbe?'-rapid':stressOnly?'-stress':naturalOnly?'-natural-'+(lessonOption||'key').replaceAll(',','-'):keyOnly?'-key':remainingOnly?'-remaining':'')+(origin.includes('www.pillrill.com')?'-pillrill':'')+(runLabel?'-'+runLabel:''));
 fs.mkdirSync(output,{recursive:true});
 const catalog=JSON.parse(fs.readFileSync(path.join(media,'index.json'))),lessons=catalog.lessons.map(item=>JSON.parse(fs.readFileSync(path.join(media,item.url))));
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.mjs':'application/javascript','.json':'application/json','.wasm':'application/wasm','.onnx':'application/octet-stream','.mp3':'audio/mpeg','.wav':'audio/wav','.ttf':'font/ttf','.bin':'application/octet-stream','.png':'image/png','.glb':'model/gltf-binary'};
@@ -130,8 +131,15 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
  });
  const page=await context.newPage();
  page.on('request',request=>{const url=new URL(request.url());if(origin==='https://www.pillrill.com'&&(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(url.hostname)||url.hostname.startsWith('[')))report.ipNetworkRequests.push({url:request.url(),method:request.method()});});
- await page.addInitScript(({fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain,clockSkewMs,captureInitFault})=>{
+ await page.addInitScript(({fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain,clockSkewMs,captureInitFault,verifyDuplex})=>{
   const s=window.v4Smoke={timeOrigin:performance.timeOrigin,contexts:[],decodes:[],sources:[],microphones:[],worklets:[],workers:[],gains:[],oscillators:[],frameTimes:[],webSockets:[],htmlAudioPlays:0,pointerUps:[],loopDelays:[],longTasks:[]};
+  if(verifyDuplex){
+   s.audioSessionTransitions=[];
+   let type='auto';
+   Object.defineProperty(navigator,'audioSession',{configurable:true,value:{get type(){return type;},set type(next){
+    s.audioSessionTransitions.push({before:type,after:next,at:performance.now()});type=next;
+   }}});
+  }
   s.microphoneGates=[];const fixtureTracks=[],fixtureGains=[];let fixtureGainEnabled=!gateMicrophoneUntilPrompt;
   window.v4SetMicrophoneFixtureEnabled=enabled=>{fixtureGainEnabled=enabled;for(const gain of fixtureGains)gain.gain.value=enabled?1:0;for(const track of fixtureTracks){if(!gateUsingAudioGain)track.enabled=enabled;s.microphoneGates.push({trackId:track.id,enabled,gateKind:gateUsingAudioGain?'synthetic audio gain; native track stays enabled':'track',at:performance.now(),wallMs:Date.now(),reason:'explicit synthetic fixture gate; not a production microphone control'});}};
   if(gateMicrophoneUntilPrompt)window.v4ArmMicrophoneFixture=expectedHash=>{const activeSources=s.sources.filter(source=>source.endedAt===null&&source.stoppedAt===null).map(source=>({id:source.id,sha:s.decodes[source.bufferId]?.sha,startAt:source.startAt}));if(!activeSources.some(source=>source.sha===expectedHash))throw Error('Synthetic microphone cannot arm after its teacher prompt ended');for(const track of fixtureTracks){track.enabled=true;s.microphoneGates.push({trackId:track.id,enabled:true,at:performance.now(),wallMs:Date.now(),activeSources,reason:'public UI reached the recorded teacher prompt'});}};
@@ -159,7 +167,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
     };
     const create=ctx.createBufferSource.bind(ctx);ctx.createBufferSource=function(){
      const node=create(),start=node.start.bind(node),stop=node.stop.bind(node);let item;
-     node.start=function(...params){const decoded=buffers.get(node.buffer);item={id:s.sources.length,contextId:entry.id,bufferId:decoded?.id??null,startAt:performance.now(),pointerId:s.pointerUps.at(-1)?.id??null,audioTime:ctx.currentTime,offset:params[1]||0,endedAt:null,stoppedAt:null};s.sources.push(item);node.addEventListener('ended',()=>item.endedAt=performance.now());return start(...params);};
+     node.start=function(...params){const decoded=buffers.get(node.buffer);item={id:s.sources.length,contextId:entry.id,bufferId:decoded?.id??null,startAt:performance.now(),pointerId:s.pointerUps.at(-1)?.id??null,audioTime:ctx.currentTime,offset:params[1]||0,endedAt:null,stoppedAt:null,...(verifyDuplex?{audioSession:navigator.audioSession.type}:{})};s.sources.push(item);node.addEventListener('ended',()=>item.endedAt=performance.now());return start(...params);};
      node.stop=function(...params){if(item)item.stoppedAt=performance.now();return stop(...params);};return node;
     };
     const createInput=ctx.createMediaStreamSource.bind(ctx);ctx.createMediaStreamSource=function(stream){entry.recording=true;entry.streamId=stream.id;const source=createInput(stream);if(gateUsingAudioGain){const gain=ctx.createGain();gain.gain.value=fixtureGainEnabled?1:0;fixtureGains.push(gain);source.connect(gain);source.connect=(...args)=>gain.connect(...args);const disconnect=source.disconnect.bind(source);source.disconnect=(...args)=>{gain.disconnect();return disconnect(...args);};}return source;};
@@ -199,7 +207,7 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
       return post(data,...rest);
     };const terminate=worker.terminate.bind(worker);worker.terminate=function(){record.terminatedAt=performance.now();return terminate();};return worker;
   }});
- },{fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain:interactive?.openEcho===true,clockSkewMs:interactive?.clockSkewMs??0,captureInitFault});
+ },{fixtureNoProcessing,fixtureNoiseOff,gateMicrophoneUntilPrompt,gateUsingAudioGain:interactive?.openEcho===true,clockSkewMs:interactive?.clockSkewMs??0,captureInitFault,verifyDuplex});
  page.on('pageerror',error=>report.pageerrors.push(error.message));page.on('console',msg=>{if(msg.type()==='error')report.consoleErrors.push(msg.text());});
  page.on('response',response=>{if(response.status()>=400)report.failedHttp.push({url:response.url(),status:response.status()});});
  const snapshot=()=>page.evaluate(()=>{const s=window.v4Smoke;return {...s,sources:s.sources.map(source=>({...source,sha:s.decodes[source.bufferId]?.sha}))};});
@@ -374,7 +382,16 @@ const silence=option('--mic-wav')?path.resolve(option('--mic-wav')):path.join(ou
    else{assert(!report.reviewRequests.some(request=>request.input.lessonId===lesson.id&&request.at>=record.firstStartWallMs),'A silent course invented a server session for review');record.optionalReviewOmittedWithoutSealedSession=true;}
    await hotCheck(record);await shot(lesson.id+'-summary');if(li===0)await frames('summary keeps original animation budget',60);
    const before=(await snapshot()).microphones.length;assert.equal(before-record.micBefore,1,'Microphone stream was reopened between rounds');record.microphoneCalls=before-record.micBefore;assert.equal(report.classSockets.length-record.socketBefore,1);record.classWebSockets=1;
-   const state=await hotCheck(record);record.sources=state.sources.filter(item=>item.id>=record.firstSourceId);record.buffersReused=true;report.sessions.push(record);console.log(JSON.stringify({stage:'course-complete-offline-audio',id:lesson.id,naturalClips:record.naturalClips.length,microphoneCalls:record.microphoneCalls}));
+   const state=await hotCheck(record);record.sources=state.sources.filter(item=>item.id>=record.firstSourceId);record.buffersReused=true;
+   if(verifyDuplex){
+    const micAt=state.microphones[record.micBefore].at;
+    const enabled=state.audioSessionTransitions.filter(event=>event.after==='play-and-record'&&event.at<=micAt).at(-1);
+    assert(enabled&&enabled.before==='auto'&&enabled.at<=micAt&&micAt<=record.firstStartAt,'Duplex must be established before capture preparation and first voice');
+    assert(record.sources.every(source=>source.audioSession==='play-and-record'),'Teacher played outside the resident duplex session');
+    assert.equal(state.audioSessionTransitions.at(-1),enabled,'The first waiting step or a later turn switched the audio session');
+    record.duplexSession={browserFixture:true,enabledAt:enabled.at,micAt,firstVoiceAt:record.firstStartAt,turnTimeSwitches:0};
+   }
+   report.sessions.push(record);console.log(JSON.stringify({stage:'course-complete-offline-audio',id:lesson.id,naturalClips:record.naturalClips.length,microphoneCalls:record.microphoneCalls,duplex:record.duplexSession}));
   }
   if(!interactive&&!remainingOnly&&!rapidProbe&&!naturalOnly&&!faultMode){
   // A separate stress selection gets one fresh course context, then remains fully in memory.
