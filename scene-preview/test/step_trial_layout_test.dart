@@ -9,6 +9,7 @@ import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 import 'package:snow_speaks/features/lesson/application/step_board_state.dart';
 import 'package:snow_speaks/features/lesson/domain/course_catalog.dart';
+import 'package:snow_speaks/features/lesson/presentation/ipa_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/learning_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
@@ -41,7 +42,7 @@ class _Speaking extends Fake implements SpeakingSession {
 }
 
 class _Session extends LessonController implements LessonSession {
-  _Session() {
+  _Session({this.words = const ['pen', 'please', 'thank', 'you']}) {
     boardState.board.value = {
       'en': 'You: "…"',
       'zh': '向我开口借一支笔',
@@ -68,7 +69,8 @@ class _Session extends LessonController implements LessonSession {
   @override
   double get courseProgress => progress;
   @override
-  List<String> get courseReviewWords => ['pen', 'please', 'thank', 'you'];
+  List<String> get courseReviewWords => words;
+  final List<String> words;
   @override
   String reviewIpa(String word) => '/pen/';
   @override
@@ -142,29 +144,47 @@ Widget _frame(_Session session, Size size, EdgeInsets safe) => MaterialApp(
 );
 
 void main() {
-  testWidgets('compact initiating turns show English slots and delayed Try reference', (tester) async {
-    await loadTrialFonts();
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(844, 310);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    final session = _Session();
-    for (final cue in ['pen', 'water']) {
-      session.boardState.board.value = {'en': 'You: "… $cue …"', 'zh': '向我礼貌开口'};
-      session.speaking.modelAnswer.value = '';
-      await tester.pumpWidget(_frame(session, const Size(844, 310), const EdgeInsets.fromLTRB(47, 0, 47, 21)));
-      await tester.pump();
-      expect(find.text('Your turn · 自由表达'), findsOneWidget);
-      expect(find.text('You: "… $cue …"'), findsOneWidget);
-      expect(find.byKey(const ValueKey('open-dialogue-context')), findsNothing);
-      session.speaking.modelAnswer.value = 'Could I borrow a pen, please?';
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Try: "Could I borrow a pen, please?"'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    }
-    await tester.pumpWidget(const SizedBox());
-    session.dispose();
-  });
+  testWidgets(
+    'compact initiating turns show English slots and delayed Try reference',
+    (tester) async {
+      await loadTrialFonts();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(844, 310);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final session = _Session();
+      for (final cue in ['pen', 'water']) {
+        session.boardState.board.value = {
+          'en': 'You: "… $cue …"',
+          'zh': '向我礼貌开口',
+        };
+        session.speaking.modelAnswer.value = '';
+        await tester.pumpWidget(
+          _frame(
+            session,
+            const Size(844, 310),
+            const EdgeInsets.fromLTRB(47, 0, 47, 21),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Your turn · 自由表达'), findsOneWidget);
+        expect(find.text('You: "… $cue …"'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('open-dialogue-context')),
+          findsNothing,
+        );
+        session.speaking.modelAnswer.value = 'Could I borrow a pen, please?';
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.text('Try: "Could I borrow a pen, please?"'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpWidget(const SizedBox());
+      session.dispose();
+    },
+  );
   for (final size in [
     const Size(844, 310),
     const Size(832, 364),
@@ -268,76 +288,184 @@ void main() {
     },
   );
 
-  testWidgets(
-    '844x310 Safari summary keeps complete review in one scroll area',
-    (tester) async {
+  for (final size in [const Size(844, 310), const Size(832, 322)]) {
+    testWidgets(
+      '$size compact Safari summary keeps a complete long review in one scroll area',
+      (tester) async {
+        await loadTrialFonts();
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final session = _Session()..showSummary();
+        await tester.pumpWidget(
+          _frame(session, size, const EdgeInsets.fromLTRB(47, 0, 47, 21)),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('本次实际表现'), findsOneWidget);
+        expect(find.text('跟读 2 · 提示表达 1 · 变式 0'), findsOneWidget);
+        expect(find.text('待复习：Thank you.'), findsOneWidget);
+        expect(find.text('跳过 1 段，未记作完成。'), findsOneWidget);
+        final countsPosition = tester.getTopLeft(
+          find.text('跟读 2 · 提示表达 1 · 变式 0'),
+        );
+        const review =
+            '莉莉，今天你把 A pen, please. 用在借笔的对话里，还愿意耐心听清楚，再开口说出自己的需要。下次可以把 Thank you. 也接在后面，等对方递笔时再自然说出来。平时想借纸或者借橡皮，也可以先用这句开头试一次，把要借的东西换成手边的东西。';
+        session.lessonReview.value = review;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text(review), findsOneWidget);
+        final summaryScroll = find.byKey(
+          const ValueKey('lesson-summary-scroll'),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(review),
+        );
+        expect(paragraph.maxLines, isNull);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        final painter = TextPainter(
+          text: paragraph.text,
+          textDirection: paragraph.textDirection,
+          textScaler: paragraph.textScaler,
+        )..layout(maxWidth: paragraph.size.width);
+        expect(painter.computeLineMetrics().length, inInclusiveRange(4, 5));
+        painter.dispose();
+        final scrollable = find.descendant(
+          of: summaryScroll,
+          matching: find.byType(Scrollable),
+        );
+        final position = tester.state<ScrollableState>(scrollable).position;
+        expect(position.viewportDimension, greaterThan(90));
+        expect(position.maxScrollExtent, greaterThan(0));
+        await tester.drag(summaryScroll, const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.text(review)).bottom,
+          lessThanOrEqualTo(tester.getRect(summaryScroll).bottom + 1),
+        );
+        position.jumpTo(0);
+        await tester.pump();
+        expect(
+          tester.getTopLeft(find.text('跟读 2 · 提示表达 1 · 变式 0')),
+          countsPosition,
+        );
+        expect(find.byIcon(Icons.east_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.west_rounded), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byIcon(Icons.east_rounded));
+        await tester.pump();
+        expect(find.text('本课完整词表 · 4 词'), findsOneWidget);
+        expect(find.text('本次实际表现'), findsNothing);
+        expect(find.text(review), findsNothing);
+        expect(find.byIcon(Icons.east_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.west_rounded), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byIcon(Icons.west_rounded));
+        await tester.pump();
+        expect(find.text('本次实际表现'), findsOneWidget);
+        expect(find.text(review), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        session.dispose();
+      },
+    );
+  }
+
+  const vocabulary = [
+    'pen',
+    'please',
+    'thank',
+    'you',
+    'book',
+    'card',
+    'desk',
+    'chair',
+    'paper',
+    'cup',
+    'note',
+    'word',
+    'name',
+  ];
+  for (final size in [
+    const Size(844, 310),
+    const Size(832, 322),
+    const Size(600, 270),
+    const Size(1280, 720),
+  ]) {
+    testWidgets('words, IPA, progress and arrows agree at $size', (
+      tester,
+    ) async {
       await loadTrialFonts();
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(844, 310);
+      tester.view.physicalSize = size;
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
-      final session = _Session()..showSummary();
-      await tester.pumpWidget(
-        _frame(
-          session,
-          const Size(844, 310),
-          const EdgeInsets.fromLTRB(47, 0, 47, 21),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('本次实际表现'), findsOneWidget);
-      expect(find.text('跟读 2 · 提示表达 1 · 变式 0'), findsOneWidget);
-      expect(find.text('待复习：Thank you.'), findsOneWidget);
-      expect(find.text('跳过 1 段，未记作完成。'), findsOneWidget);
-      final countsPosition = tester.getTopLeft(
-        find.text('跟读 2 · 提示表达 1 · 变式 0'),
-      );
-      const review =
-          '这次你第一次就说对了 A pen, please.，借笔时也敢主动开口了。回头再顺一遍这句话，下次需要笔时就用它试试。';
-      session.lessonReview.value = review;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text(review), findsOneWidget);
-      final summaryScroll = find.byKey(const ValueKey('lesson-summary-scroll'));
-      final paragraph = tester.renderObject<RenderParagraph>(find.text(review));
-      expect(paragraph.maxLines, isNull);
-      expect(paragraph.didExceedMaxLines, isFalse);
-      final scrollable = find.descendant(
-        of: summaryScroll,
-        matching: find.byType(Scrollable),
-      );
-      final position = tester.state<ScrollableState>(scrollable).position;
-      expect(position.viewportDimension, greaterThan(90));
-      await tester.drag(summaryScroll, const Offset(0, -400));
+      final session = _Session(words: vocabulary)..showSummary();
+      const safe = EdgeInsets.fromLTRB(47, 0, 47, 21);
+      await tester.pumpWidget(_frame(session, size, safe));
       await tester.pumpAndSettle();
-      expect(
-        tester.getRect(find.text(review)).bottom,
-        lessThanOrEqualTo(tester.getRect(summaryScroll).bottom + 1),
+      final next = find.byIcon(Icons.east_rounded);
+      final previous = find.byIcon(Icons.west_rounded);
+      final grid = find.byKey(const ValueKey('lesson-vocabulary-grid'));
+      final progress = find.byKey(
+        const ValueKey('trial-vocabulary-page-progress'),
       );
-      position.jumpTo(0);
-      await tester.pump();
-      expect(
-        tester.getTopLeft(find.text('跟读 2 · 提示表达 1 · 变式 0')),
-        countsPosition,
-      );
-      expect(find.byIcon(Icons.east_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.west_rounded), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.byIcon(Icons.east_rounded));
-      await tester.pump();
-      expect(find.text('本课完整词表 · 4 词'), findsOneWidget);
-      expect(find.text('本次实际表现'), findsNothing);
-      expect(find.text(review), findsNothing);
-      expect(find.byIcon(Icons.east_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.west_rounded), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.byIcon(Icons.west_rounded));
-      await tester.pump();
+      final rendered = <String>[];
+      final capacity = session.reviewPageSize;
+      expect(capacity, size.width == 600 ? inInclusiveRange(1, 5) : 6);
+      final pages = session.reviewPageCount - 1;
+      for (var page = 1; page <= pages; page++) {
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('$page / $pages'), findsOneWidget);
+        expect(
+          tester.widget<LinearProgressIndicator>(progress).value,
+          page / pages,
+        );
+        final lane = LessonLayout(size, safe: safe).reading;
+        final words = find.descendant(
+          of: grid,
+          matching: find.byType(LearningText),
+        );
+        final phonetics = find.descendant(
+          of: grid,
+          matching: find.byType(IpaText),
+        );
+        expect(words.evaluate().length, inInclusiveRange(1, 6));
+        expect(phonetics.evaluate().length, words.evaluate().length);
+        for (final word in tester.widgetList<LearningText>(words)) {
+          rendered.add(word.text);
+          final wordBox = tester.getRect(find.byWidget(word));
+          expect(lane.contains(wordBox.center), isTrue);
+          expect(wordBox.bottom, lessThanOrEqualTo(lane.bottom));
+          final kind = session.teachingWordClass(word.text)!;
+          expect(
+            find.descendant(of: find.byWidget(word), matching: find.text(kind)),
+            findsOneWidget,
+          );
+        }
+        for (final ipa in tester.widgetList<IpaText>(phonetics)) {
+          expect(ipa.singleLine, isTrue);
+          expect(ipa.text, '/pen/');
+          final ipaBox = tester.getRect(find.byWidget(ipa));
+          expect(lane.contains(ipaBox.center), isTrue);
+          expect(ipaBox.bottom, lessThanOrEqualTo(lane.bottom));
+        }
+      }
+      expect(rendered, vocabulary);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(session.reviewPage, pages);
+      for (var page = pages; page > 0; page--) {
+        await tester.tap(previous);
+        await tester.pumpAndSettle();
+        expect(session.reviewPage, page - 1);
+      }
       expect(find.text('本次实际表现'), findsOneWidget);
-      expect(find.text(review), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       session.dispose();
-    },
-  );
+    });
+  }
 }

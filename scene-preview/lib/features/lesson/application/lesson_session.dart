@@ -759,11 +759,15 @@ class LessonSession extends LessonController {
           .timeout(const Duration(seconds: 7));
       if (_closed || response.statusCode != 200) return;
       final payload = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
-      final review = payload['review'];
-      if (review is String &&
-          review.runes.length >=
-              (payload['source'] == 'deterministic' ? 1 : 45) &&
-          review.runes.length <= 80 &&
+      final rawReview = payload['review'];
+      if (rawReview is! String) return;
+      final review = rawReview.trim();
+      final length = review
+          .replaceAll(RegExp(r'\s+', unicode: true), '')
+          .runes
+          .length;
+      if (length >= (payload['source'] == 'deterministic' ? 1 : 90) &&
+          length <= 170 &&
           !RegExp(
             r'分数|得分|评分|音素|音标|语法|置信|模型|百分之|[%％]|\d+(?:\.\d+)?\s*分(?!钟)|[零〇一二两三四五六七八九十百千万点]+分(?!钟)',
           ).hasMatch(review)) {

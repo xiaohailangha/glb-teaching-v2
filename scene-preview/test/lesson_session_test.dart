@@ -727,21 +727,48 @@ void main() {
     );
   });
 
+  const longReview =
+      '莉莉，今天你把 2 pens 放进借笔的对话里，还愿意停下来听清楚，再开口说出自己的需要。下次可以把 Thank you. 也接在后面，等对方递笔时再自然说出来。平时想借纸或借橡皮，也可以先用这句开头试一次，把要借的东西换成手边的东西。';
   for (final sample in [
     (
-      text: '这次你练习了 2 pens，并完成了课堂中的实际表达。下次把 2 pens 放回借笔的情境里，先听清老师再自然地说出来。',
+      name: 'a long review with a teaching number',
+      text: '  $longReview  ',
       source: 'llm',
       accepted: true,
     ),
     (
-      text: '这次你的得分是 90 分，已经完成了本课的英语表达。下次先听清老师的话，再把借笔的英语完整地说出来，继续练习这句熟悉的话。',
+      name: 'score wording in an otherwise valid review',
+      text: '你的得分是 90 分。$longReview',
       source: 'llm',
       accepted: false,
     ),
-    (text: '本课还没有已确认的作答记录。可以再选这节课练习。', source: 'deterministic', accepted: true),
+    (
+      name: 'a short AI review',
+      text: '这次练过了借笔。下次试着对同学说一遍。',
+      source: 'llm',
+      accepted: false,
+    ),
+    (
+      name: 'a review over the limit',
+      text: '$longReview$longReview',
+      source: 'llm',
+      accepted: false,
+    ),
+    (
+      name: 'a longer fallback',
+      text: longReview,
+      source: 'deterministic',
+      accepted: true,
+    ),
+    (
+      name: 'a legacy no-evidence fallback',
+      text: '本课还没有已确认的作答记录。可以再选这节课练习。',
+      source: 'deterministic',
+      accepted: true,
+    ),
   ]) {
     test(
-      'review display ${sample.accepted ? 'accepts' : 'rejects'} ${sample.source} teaching-number or score case',
+      'review display ${sample.accepted ? 'accepts' : 'rejects'} ${sample.name}',
       () async {
         final rig = _Rig(
           [_practice('turn')],
@@ -760,7 +787,7 @@ void main() {
         await _flush();
         expect(
           rig.session.lessonReview.value,
-          sample.accepted ? sample.text : isEmpty,
+          sample.accepted ? sample.text.trim() : isEmpty,
         );
       },
     );
@@ -1364,8 +1391,7 @@ void main() {
       'sessionId': _trialServerSession,
     });
     rig.session.navigateCourse(1);
-    const review =
-        '这次你第一次就说对了 A pen, please.，借笔时也敢主动开口了。回头再顺一遍这句话，下次需要笔时就用它试试。';
+    const review = longReview;
     final reviewReady = Completer<void>();
     rig.session.lessonReview.addListener(() {
       if (rig.session.lessonReview.value.isNotEmpty &&
@@ -1418,8 +1444,7 @@ void main() {
         if (!completesBeforeDeadline) {
           await tester.pump(const Duration(milliseconds: 1));
         }
-        const review =
-            '这次你第一次就说对了 A pen, please.，借笔时也敢主动开口了。回头再顺一遍这句话，下次需要笔时就用它试试。';
+        const review = longReview;
         pending.complete(
           http.Response.bytes(
             utf8.encode(jsonEncode({'review': review})),

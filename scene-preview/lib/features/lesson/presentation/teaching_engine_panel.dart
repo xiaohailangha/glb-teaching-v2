@@ -5,6 +5,7 @@ import '../../../core/classroom_perf.dart';
 import 'package:flutter/material.dart';
 
 import '../application/lesson_controller.dart';
+import '../application/lesson_session.dart';
 import '../application/guided_track_controller.dart';
 import '../domain/ipa_units.dart';
 import 'ipa_text.dart';
@@ -646,8 +647,12 @@ class _VocabularyLayout {
     this.geometry,
     this.words,
   ) {
-    final titleHeight = t.caption * 1.4 + t.gap,
-        footerHeight = t.caption * 1.4 + t.gap;
+    final compactTrial = c is LessonSession && t.compact;
+    final scaler = MediaQuery.textScalerOf(context);
+    final columnGap = compactTrial ? 10.0 : t.sectionGap;
+    final chromeHeight =
+        scaler.scale(t.caption) * 1.4 + (compactTrial ? 0.0 : t.gap);
+    final ipaTargetHeight = compactTrial ? 24.0 : 44.0;
     final wordSize = math.max(17.0, 22 * t.scale);
     final ipaSize = math.max(16.0, 19 * t.scale);
     double width(
@@ -675,12 +680,14 @@ class _VocabularyLayout {
 
     // Reserve the real shaped word, class chip and intact IPA before paging.
     // Long vocabulary uses fewer columns, never smaller text or split phonemes.
-    var minimumWidth = math.max(180.0, 180 * t.scale);
+    var minimumWidth = compactTrial ? 110.0 : math.max(180.0, 180 * t.scale);
     for (final word in words) {
       final label = c.teachingWordClass(word);
       final englishWidth =
           width(word, wordSize, bold: true) +
-          (label == null ? 0 : width(label, t.tag, chinese: true) + 3 * t.gap);
+          (TeachingEnginePanel.isWordClass(label)
+              ? width(label!, t.tag, chinese: true) + 3 * t.gap
+              : 0);
       final ipaWidth = ipaUnits(c.reviewIpa(word)).fold<double>(
         0,
         (sum, unit) => sum + width(unit.text, ipaSize) + (unit.isSound ? 4 : 0),
@@ -690,31 +697,40 @@ class _VocabularyLayout {
         math.max(englishWidth, ipaWidth) + 2,
       );
     }
-    final columns =
-        ((box.maxWidth + t.sectionGap) / (minimumWidth + t.sectionGap))
-            .floor()
-            .clamp(1, 3);
-    final ipaInset = math.max(0.0, (44 - (ipaSize * 1.15 + 2)) / 2);
-    final ipaGap = math.max(0.0, t.gap - ipaInset);
-    final rowHeight =
-        wordSize * LearningText.lineHeight +
-        ipaGap +
-        math.max(44.0, ipaSize * 1.3) +
-        t.sectionGap -
-        ipaInset;
-    final rows = ((box.maxHeight - titleHeight - footerHeight) / rowHeight)
+    final columns = ((box.maxWidth + columnGap) / (minimumWidth + columnGap))
         .floor()
-        .clamp(1, 20);
+        .clamp(1, 3);
+    final ipaLine = scaler.scale(ipaSize);
+    final ipaInset = math.max(
+      0.0,
+      (ipaTargetHeight - (ipaLine * 1.15 + 2)) / 2,
+    );
+    final ipaGap = compactTrial ? 1.0 : math.max(0.0, t.gap - ipaInset);
+    final wordHeight = math.max(
+      scaler.scale(wordSize) * LearningText.lineHeight,
+      scaler.scale(t.tag) * 1.35 + 4,
+    );
+    final rowHeight =
+        wordHeight +
+        ipaGap +
+        math.max(ipaTargetHeight, ipaLine * 1.3 + 2) +
+        (compactTrial ? 1.0 : t.sectionGap - ipaInset);
+    final rows = ((box.maxHeight - 2 * chromeHeight) / rowHeight).floor().clamp(
+      1,
+      6 ~/ columns,
+    );
 
     this.columns = columns;
     this.rows = rows;
     this.rowHeight = rowHeight;
-    this.titleHeight = titleHeight;
-    this.footerHeight = footerHeight;
+    this.titleHeight = chromeHeight;
+    this.footerHeight = chromeHeight;
     this.wordSize = wordSize;
     this.ipaSize = ipaSize;
     this.ipaGap = ipaGap;
-    this.ipaInset = ipaInset;
+    this.minimumWidth = minimumWidth;
+    this.columnGap = columnGap;
+    this.ipaTargetHeight = ipaTargetHeight;
   }
   late final int columns, rows;
   final String key;
@@ -726,7 +742,9 @@ class _VocabularyLayout {
       wordSize,
       ipaSize,
       ipaGap,
-      ipaInset;
+      minimumWidth,
+      columnGap,
+      ipaTargetHeight;
   int get size => rows * columns;
 }
 
@@ -758,86 +776,125 @@ class _Vocabulary extends StatelessWidget {
       final current = words.skip(page * size).take(size).toList();
       final counts =
           c.teachingCard?['learningSummary']?['counts'] as Map? ?? {};
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: titleHeight,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '本课完整词表 · ${words.length} 词',
-                    style: TextStyle(
-                      fontFamily: 'NotoSansSC',
-                      fontSize: t.caption,
-                      color: _mint,
-                    ),
-                  ),
+      final title = SizedBox(
+        height: titleHeight,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '本课完整词表 · ${words.length} 词',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'NotoSansSC',
+                  fontSize: t.caption,
+                  color: _mint,
                 ),
-                Text(
-                  '${page + 1} / $pages',
-                  style: TextStyle(fontSize: t.caption, color: Colors.white54),
-                ),
-              ],
+              ),
             ),
-          ),
+            Text(
+              '${page + 1} / $pages',
+              style: TextStyle(fontSize: t.caption, color: Colors.white54),
+            ),
+          ],
+        ),
+      );
+      final grid = Column(
+        key: const ValueKey('lesson-vocabulary-grid'),
+        children: [
           for (var row = 0; row < rows && row * columns < current.length; row++)
-            SizedBox(
-              height: rowHeight,
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: rowHeight),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (var col = 0; col < columns; col++)
+                  for (var col = 0; col < columns; col++) ...[
+                    if (col > 0) SizedBox(width: layout.columnGap),
                     Expanded(
                       child: col + row * columns >= current.length
                           ? const SizedBox()
-                          : Padding(
-                              padding: EdgeInsets.only(
-                                right: col == columns - 1 ? 0 : t.sectionGap,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  TeachingEnginePanel(controller: c).english(
-                                    current[row * columns + col],
-                                    t,
-                                    size: wordSize,
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                TeachingEnginePanel(controller: c).english(
+                                  current[row * columns + col],
+                                  t,
+                                  size: wordSize,
+                                ),
+                                SizedBox(height: ipaGap),
+                                IpaText(
+                                  c.reviewIpa(current[row * columns + col]),
+                                  controller: c,
+                                  compact: true,
+                                  singleLine: true,
+                                  minimumTargetHeight: layout.ipaTargetHeight,
+                                  style: TextStyle(
+                                    fontFamily: 'NotoSansIPA',
+                                    fontSize: ipaSize,
+                                    color: Colors.white60,
                                   ),
-                                  SizedBox(height: ipaGap),
-                                  IpaText(
-                                    c.reviewIpa(current[row * columns + col]),
-                                    controller: c,
-                                    compact: true,
-                                    singleLine: true,
-                                    minimumTargetHeight: 44,
-                                    style: TextStyle(
-                                      fontFamily: 'NotoSansIPA',
-                                      fontSize: ipaSize,
-                                      color: Colors.white60,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                     ),
+                  ],
                 ],
               ),
             ),
-          const Spacer(),
-          SizedBox(
-            height: footerHeight,
-            child: Text(
-              counts.isEmpty
-                  ? '支持级别按实际表现记录'
-                  : '跟读 ${counts['follow'] ?? 0} · 提示表达 ${counts['supported'] ?? 0} · 变式 ${counts['transfer'] ?? 0}',
-              style: TextStyle(
-                fontFamily: 'NotoSansSC',
-                fontSize: t.caption,
-                color: Colors.white54,
+        ],
+      );
+      final gridContent = box.maxWidth >= layout.minimumWidth
+          ? grid
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(width: layout.minimumWidth, child: grid),
+            );
+      final footer = SizedBox(
+        height: footerHeight,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                counts.isEmpty
+                    ? '支持级别按实际表现记录'
+                    : '跟读 ${counts['follow'] ?? 0} · 提示表达 ${counts['supported'] ?? 0} · 变式 ${counts['transfer'] ?? 0}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'NotoSansSC',
+                  fontSize: t.caption,
+                  color: Colors.white54,
+                ),
               ),
             ),
-          ),
+            if (c is LessonSession) ...[
+              SizedBox(width: t.gap),
+              SizedBox(
+                width: math.min(64.0, box.maxWidth * .2),
+                child: LinearProgressIndicator(
+                  key: const ValueKey('trial-vocabulary-page-progress'),
+                  semanticsLabel: '词表页进度，第 ${page + 1} 页，共 $pages 页',
+                  value: (page + 1) / pages,
+                  minHeight: 1.5,
+                  color: _mint.withValues(alpha: .75),
+                  backgroundColor: Colors.white12,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+      if (box.maxHeight <= titleHeight + footerHeight) {
+        return SingleChildScrollView(
+          child: Column(children: [title, gridContent, footer]),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          title,
+          Expanded(child: SingleChildScrollView(child: gridContent)),
+          footer,
         ],
       );
     },
@@ -916,7 +973,8 @@ class _Summary extends StatelessWidget {
         review = List<String>.from(s['review'] ?? []);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = MediaQuery.sizeOf(context).height < 440 ||
+        final compact =
+            MediaQuery.sizeOf(context).height < 440 ||
             constraints.maxHeight < 280;
         final gap = compact ? 4.0 : t.gap;
         Widget copy(String value, {Color color = Colors.white70}) => Text(
@@ -963,9 +1021,13 @@ class _Summary extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                key: const ValueKey('lesson-summary-scroll'),
-                child: content,
+              child: Semantics(
+                identifier: 'lesson-summary-scroll',
+                child: SingleChildScrollView(
+                  key: const ValueKey('lesson-summary-scroll'),
+                  padding: EdgeInsets.only(bottom: gap),
+                  child: content,
+                ),
               ),
             ),
             SizedBox(height: gap),

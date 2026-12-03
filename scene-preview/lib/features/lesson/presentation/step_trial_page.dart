@@ -785,13 +785,16 @@ class _LessonReview extends StatelessWidget {
             top: compact ? 2 : 8,
             bottom: compact ? 0 : 6,
           ),
-          child: Text(
-            review,
-            style: TextStyle(
-              fontFamily: 'NotoSansSC',
-              fontSize: compact ? 13 : 16,
-              height: 1.4,
-              color: const Color(0xFFBDE5DD),
+          child: Semantics(
+            identifier: 'lesson-review-copy',
+            child: Text(
+              review,
+              style: TextStyle(
+                fontFamily: 'NotoSansSC',
+                fontSize: compact ? 13 : 16,
+                height: 1.4,
+                color: const Color(0xFFBDE5DD),
+              ),
             ),
           ),
         ),
