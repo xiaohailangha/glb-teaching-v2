@@ -1,168 +1,91 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-02T09:41:29.109Z",
-  "status": "v12-formal-pilot-released-awaiting-iphone-acceptance",
+  "verifiedAt": "2026-12-03T02:20:09.061Z",
+  "status": "v13-duplex-and-repeat-cues-released-awaiting-iphone-acceptance",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v12",
-    "mainSha256": "e3f8ff1f79fe9c43a223dbe2f567abe21392165478103c4b1067fe47c5070502",
-    "mainFile": "main.e3f8ff1f79fe9c43.dart.js",
-    "bootstrapFile": "flutter_bootstrap.6a6944198b3d7715.js",
-    "indexFile": "index.8502300e7c42985c.html"
+    "revision": "step-trial-20261201-v13",
+    "mainSha256": "219258b24ef20893f3d8b6d720d9fba87388969c5c5a13f61b6198f2d80bc5b0",
+    "mainFile": "main.219258b24ef20893.dart.js",
+    "bootstrapFile": "flutter_bootstrap.a4f694a5b0efc6f3.js",
+    "indexFile": "index.1b61e6edfe21ed9a.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "approvedAuthoredAppRevision": "fff0035",
-    "app": "a9132fef40ce3d389188ada098a321f2c9d346b3",
-    "server": "8f0a88f977d60addd7e8564307b216910f2b804d"
+    "app": "11410e8fbbceae45161e5fde9a09a403f848f753",
+    "server": "3a2a590ccc435b5162ec54dd06d1242901729272"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v11",
-      "mainSha256": "64595ab578d0dcf846a58534ac46c62248cf6281980ed1346f5ff2848b4c1ec6",
-      "mainFile": "main.64595ab578d0dcf8.dart.js",
-      "bootstrapFile": "flutter_bootstrap.aa24ef5d2b92b04d.js",
-      "indexFile": "index.590721f6857a007e.html"
+      "revision": "step-trial-20261201-v12",
+      "mainSha256": "e3f8ff1f79fe9c43a223dbe2f567abe21392165478103c4b1067fe47c5070502",
+      "mainFile": "main.e3f8ff1f79fe9c43.dart.js",
+      "bootstrapFile": "flutter_bootstrap.6a6944198b3d7715.js",
+      "indexFile": "index.8502300e7c42985c.html"
     },
-    "backendContentSha256": "6782b679212970db92b74f9a4254d7393ff5c98c83e4c489ae915e6fae60efda",
+    "backendContentSha256": "edc482e150569cdf8c7b41021b58512783d234e875946ced6c367ac7acd0b17c",
     "iphoneAcceptedEngineV11": true,
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v12-edc482e15056"
+    "v12CompleteIphoneAcceptance": false,
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v13-c0c608ba564a"
   },
   "lessons": [
     {
       "id": "U01-01",
       "title": "第一次见面，互相问到名字",
-      "registrySha256": "5e6e1eef705c193b8d580ea987a6c4b3fd05d618463dac4dda342acf41f122a0",
+      "registrySha256": "776c1b0315e56891ed8015f75371a99b9b04769c0a8ff699376387368f23e67b",
       "archive": "media/lessons/U01-01",
-      "uniqueMp3": 73,
+      "archiveManifestSha256": "b60935d1ccaf615c88f030998ef389b97ef6a2aeff1bd4d47aed5362795e7266",
       "clips": 75,
       "prosodyChecks": 50,
-      "sceneResults": [],
-      "recordings": 50,
-      "generated": 50,
-      "reused": 0,
-      "minCorrelation": 0.9980748614325586,
-      "assetManifestSha256": "e7139a82daebf7a175c9ad4f9a336d128c3847d8be24e532fa419b8ac3878bc6",
-      "archiveManifestSha256": "cdc421c85caea818ffbc44a22dadb4d9a424ccce497ad765916165321690ee46",
-      "mediaBytes": 1283948
+      "newChineseRecordings": 11,
+      "retainedCourseMp3": 62,
+      "lintErrors": 0,
+      "lintWarnings": 0
     },
     {
       "id": "U02-01",
       "title": "完全没听清时，请对方重说",
-      "registrySha256": "6811aaf58e94a5d94fc8b0baf7e1116c406c6739d4caba199a5e969fe8264f6d",
+      "registrySha256": "93b39fcf3aa6455e215e1768184ff0aa4eadf253bdd09ececcb45f84263ddbe9",
       "archive": "media/lessons/U02-01",
-      "uniqueMp3": 62,
+      "archiveManifestSha256": "bf40db6dff59134be9a3f09fc7574a7326e473525854b38773cad7831d8bced9",
       "clips": 62,
       "prosodyChecks": 42,
-      "sceneResults": [
-        {
-          "stepId": "s30",
-          "style": "clear-introduction",
-          "audioSha256": "ea294084a42f4ba46d10e78bb1088830e9bbdfa37f4307cfa0be3c0cbc407167",
-          "correlation": 0.999577265074426,
-          "rate": 16000,
-          "drySamples": 32951,
-          "mixedSamples": 32951,
-          "peak": 18664,
-          "maskFromSample": null,
-          "fadeStartSample": null,
-          "dropoutSample": null,
-          "roomRms": 84.33,
-          "maximumRoomSampleDelta": 229.904,
-          "maskedVoicePeak": 0
-        },
-        {
-          "stepId": "context_s33",
-          "style": "interrupted-introduction",
-          "audioSha256": "77b82452a3b695cccb88aec99e6fa3ab4a3f4d4d7c4d1ba8bee4dcd4812da746",
-          "correlation": 0.9998293564754437,
-          "rate": 16000,
-          "drySamples": 9545,
-          "mixedSamples": 17545,
-          "peak": 19816,
-          "maskFromSample": null,
-          "fadeStartSample": 8985,
-          "dropoutSample": null,
-          "roomRms": 536.503,
-          "maximumRoomSampleDelta": 1306.732,
-          "maskedVoicePeak": 0
-        }
-      ],
-      "recordings": 39,
-      "generated": 37,
-      "reused": 2,
-      "minCorrelation": 0.9958085991364976,
-      "assetManifestSha256": "8004ad5cb702b68098790fceb8bc1e633d83e4014580ebf9130d584ba22e2f9f",
-      "archiveManifestSha256": "f2fa10973c47121373567dc85ba1558896403652e5b5a81513c9eccbf45ced66",
-      "mediaBytes": 1150408
+      "newChineseRecordings": 5,
+      "retainedCourseMp3": 57,
+      "lintErrors": 0,
+      "lintWarnings": 0
     },
     {
       "id": "U02-02",
       "title": "只听清一部分时，把猜测说出来",
-      "registrySha256": "dd9adc71f01dfa15b47094952d5f74d89636df09e974b5a6e371a22a5936f75f",
+      "registrySha256": "03665ca2128c7b92788d86ad6703e70b334ea2060364c33b768da962f9609086",
       "archive": "media/lessons/U02-02",
-      "uniqueMp3": 74,
+      "archiveManifestSha256": "400137462283c0c80873b50269a9694f9c7a3ef5dcff58a3c9cf42d7b846b5ea",
       "clips": 77,
       "prosodyChecks": 55,
-      "sceneResults": [
-        {
-          "stepId": "s40",
-          "style": "guest-audio-dropout",
-          "audioSha256": "0f18a80c880e8f357b0fdf970c5e36132f9e0ae99f4a364acff3c6b091a6ce0a",
-          "correlation": 0.999171574512198,
-          "rate": 16000,
-          "drySamples": 59252,
-          "mixedSamples": 66612,
-          "peak": 20607,
-          "maskFromSample": null,
-          "fadeStartSample": 58836,
-          "dropoutSample": 62612,
-          "roomRms": 140.378,
-          "maximumRoomSampleDelta": 856.567,
-          "maskedVoicePeak": 0
-        },
-        {
-          "stepId": "context_s36",
-          "style": "masked-name-ending",
-          "audioSha256": "005c6b86693260857cd08f991df36c11a9e1d01dd7bcff6bf68acde4a361756e",
-          "correlation": 0.9995429255404693,
-          "rate": 16000,
-          "drySamples": 19061,
-          "mixedSamples": 22101,
-          "peak": 18962,
-          "maskFromSample": 15781,
-          "fadeStartSample": 15397,
-          "dropoutSample": null,
-          "roomRms": 351.192,
-          "maximumRoomSampleDelta": 1920.7,
-          "maskedVoicePeak": 0
-        }
-      ],
-      "recordings": 51,
-      "generated": 47,
-      "reused": 4,
-      "minCorrelation": 0.9971533259196363,
-      "assetManifestSha256": "ae266fe30c8c9baa47779b03e4a02cb2fe12a74ef5f6e5bee1140613b03dd363",
-      "archiveManifestSha256": "fc8fe0e66494498d4e2923c0ffb73e13466d304509613e680a2c596d353778b3",
-      "mediaBytes": 1296952
+      "newChineseRecordings": 9,
+      "retainedCourseMp3": 65,
+      "lintErrors": 0,
+      "lintWarnings": 0
     }
   ],
   "media": {
     "uniquePublishedMp3": 161,
     "publicFiles": 165,
-    "publicBytes": 3565960,
-    "combinedManifestSha256": "73e94fc536e4175923d79b75c76bef2c67f7eb48ed1521cee5b8ee9b1945750e",
-    "newlyProducedRecordingEntries": 134,
-    "alignedClips": 214,
-    "prosodyChecks": 147,
-    "minimumRecordedCorrelation": 0.9958085991364976,
+    "publicBytes": 3669534,
+    "combinedManifestSha256": "ee67e36d1fa3b6999354fcf760a62c207ea974b4b27332973cea13b6edb87d2b",
+    "newlyProducedChineseRecordings": 25,
+    "reusedOriginalMp3": 136,
+    "newlyProducedEnglishRecordings": 0,
+    "minimumNewCueDecodedCorrelation": 0.997915734697597,
     "voice": 403008,
     "speed": 0,
-    "narrationDerivedSceneMixes": 4
+    "prosodyChecks": 147,
+    "alignedClips": 214
   },
   "asr": {
     "engine": "16k_en_large",
@@ -177,27 +100,47 @@
     "lateTeacherFramesExcludedBySampleFence": true,
     "addedEchoDelayMs": 0,
     "residentMicrophoneAndWebSocketKeptWarm": true,
-    "earlyAnswerRemoved": true
+    "earlyAnswerRemoved": true,
+    "audioSessionEstablishedBeforeCapturePreparation": true,
+    "audioSessionHeldThroughLesson": true,
+    "audioSessionRestoredOnRelease": true,
+    "browserVerifiedNoTurnTimeSwitches": true
   },
   "tests": {
-    "flutterPassed": 306,
+    "flutterPassed": 307,
+    "flutterExistingSkipped": 1,
     "appWebPassed": 7,
     "serverPassed": 168,
     "adminPassed": 9,
-    "toolsPassed": 74,
+    "toolsPassed": 77,
     "failures": 0,
     "completeLessonBrowserClips": [
       {
-        "courseId": "U01-01",
-        "speechClips": 39
+        "id": "U01-01",
+        "clips": 39,
+        "browserFixture": true,
+        "enabledAt": 38257,
+        "micAt": 41414.09999999963,
+        "firstVoiceAt": 46153.5,
+        "turnTimeSwitches": 0
       },
       {
-        "courseId": "U02-01",
-        "speechClips": 29
+        "id": "U02-01",
+        "clips": 29,
+        "browserFixture": true,
+        "enabledAt": 175422.69999999972,
+        "micAt": 177155.7999999998,
+        "firstVoiceAt": 181650.2999999998,
+        "turnTimeSwitches": 0
       },
       {
-        "courseId": "U02-02",
-        "speechClips": 33
+        "id": "U02-02",
+        "clips": 33,
+        "browserFixture": true,
+        "enabledAt": 283818.8999999999,
+        "micAt": 286911,
+        "firstVoiceAt": 291040.8999999999,
+        "turnTimeSwitches": 0
       }
     ],
     "hotPathAudioGets": 0,
@@ -206,17 +149,18 @@
     "realIphoneAcceptance": false
   },
   "backend": {
-    "contentSha256": "edc482e150569cdf8c7b41021b58512783d234e875946ced6c367ac7acd0b17c",
+    "contentSha256": "c0c608ba564a8cae740c135e366f8ea1df33b44362480a1eb2fd47d3cb72f818",
     "listen": "127.0.0.1:5298",
     "independentEntry": true,
     "readonlyExistingLoginDatabase": true,
     "productionLearningWrites": 0,
     "nicknameSynthesisDisabled": true,
     "exactRegistryVersions": {
-      "U01-01": "5e6e1eef705c193b8d580ea987a6c4b3fd05d618463dac4dda342acf41f122a0",
-      "U02-01": "6811aaf58e94a5d94fc8b0baf7e1116c406c6739d4caba199a5e969fe8264f6d",
-      "U02-02": "dd9adc71f01dfa15b47094952d5f74d89636df09e974b5a6e371a22a5936f75f"
-    }
+      "U01-01": "776c1b0315e56891ed8015f75371a99b9b04769c0a8ff699376387368f23e67b",
+      "U02-01": "93b39fcf3aa6455e215e1768184ff0aa4eadf253bdd09ececcb45f84263ddbe9",
+      "U02-02": "03665ca2128c7b92788d86ad6703e70b334ea2060364c33b768da962f9609086"
+    },
+    "unchangedNonRegistryFiles": 35
   },
   "protection": {
     "formalTree": {
@@ -239,7 +183,7 @@
     },
     "formalPublicContinuity": {
       "intervalMs": 500,
-      "probes": 12,
+      "probes": 14,
       "routes": [
         "/scene/",
         "/api/auth/status"
@@ -258,29 +202,29 @@
     }
   },
   "evidence": {
-    "mediaQa": {
-      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/media-qa-summary.json",
-      "sha256": "9572bff448cc2efcb4a7f8676969a63535849c284f320af46910d09eeed1e8c3"
+    "cueChanges": {
+      "path": "../media/trial-releases/step-trial-20261201-v13/source/repeat-invitation-changes.json",
+      "sha256": "074008d9250658f3d059d88fa88a8cd7f63d352b0e751453ba03f6621ab85d06"
     },
     "aggregate": {
-      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/verification.json",
-      "sha256": "4eb411f362c379bd70cf7629669c515be8aa2e4966d4f576238019f2fc462e89"
+      "path": "../media/trial-releases/step-trial-20261201-v13/evidence/verification.json",
+      "sha256": "67dfe98051a01decde17f8ae443ecaba4ab47f8d3bd1086e591114e5ea6f260a"
     },
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v12/deploy/published.json",
-      "sha256": "c60ee8b7e984b43d91b6fc4fdda63dc0df4ed3446a1902c094adac7ccb93e574"
+      "path": "../media/trial-releases/step-trial-20261201-v13/deploy/published.json",
+      "sha256": "633add3252988d41d122ab32342e8e3afe1c4054bd292fab7a89cc38c83c5bf9"
     },
     "publicAssets": {
-      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/probes/release-post.json",
-      "sha256": "afaac2f874c6f059375d0b792408e30a7f238e855ed814626f76b138dfe1a4cb"
+      "path": "../media/trial-releases/step-trial-20261201-v13/evidence/probes/release-post.json",
+      "sha256": "74634001f1b778e0c1b2c4a8dbf11d57e6f0790c20d74e92982de17af6db7b57"
     },
     "publicModel": {
-      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/probes/public-post.json",
-      "sha256": "4f088441c8273c1fbf46e35e907e123d87e5767d811229f39a418391bc647eb9"
+      "path": "../media/trial-releases/step-trial-20261201-v13/evidence/probes/model-post.json",
+      "sha256": "5f981fc1fd3d0978170fa450f4d616364b3b3be9cc6cee13da0d94b06be12c8b"
     },
     "coldBrowser": {
-      "path": "../media/trial-releases/step-trial-20261201-v12/evidence/probes/cold-browser-post.json",
-      "sha256": "ed2c2838ea2d7e33a0b4f62d7696c7d560d99caa8e0f86d2456b572dc70b90a7"
+      "path": "../media/trial-releases/step-trial-20261201-v13/evidence/probes/cold-browser-post.json",
+      "sha256": "393d418ad4802f74fad904ad678a134dbbf05e65cb62dcb008d9858ed1d17aa9"
     }
   },
   "rollout": {
@@ -294,6 +238,6 @@
     ],
     "browserUsesSyntheticMicAndAsrFixtures": true,
     "formalPilotRealPhoneAcceptance": false,
-    "next": "Evaluate the three pilot lessons on physical iPhone Safari at the isolated trial URL. Other lessons remain paused."
+    "next": "Retest the first Hi! and repeat invitations in the three pilot lessons on physical iPhone Safari. Other lessons remain paused."
   }
 }
