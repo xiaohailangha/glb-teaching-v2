@@ -16,6 +16,7 @@ import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 import 'package:snow_speaks/features/lesson/application/step_player.dart';
 import 'package:snow_speaks/features/lesson/application/step_address_prefix.dart';
+import 'package:snow_speaks/core/avatar/scene/step_playback_contract.dart';
 import 'package:snow_speaks/features/lesson/application/leo_classroom_address.dart';
 
 const _trialVersion =
@@ -49,7 +50,10 @@ class _Player extends Fake implements StepPlayer {
   }
 
   int stopped = 0, preparations = 0;
-  int tones = 0, duplexRequests = 0;
+  int duplexRequests = 0;
+  final events = <String>[];
+  final effectBarriers = <StepEffect, Completer<void>>{};
+  String route = 'auto';
   bool disposed = false;
   Completer<void>? preparationBarrier;
   @override
@@ -61,8 +65,12 @@ class _Player extends Fake implements StepPlayer {
   @override
   void Function(Map<String, dynamic>)? onClipStarted;
   @override
-  void feedbackTone({bool early = false}) {
-    tones++;
+  Future<void> playEffect(StepEffect effect) async {
+    events.add('effect:${effect.name}:$route');
+    onPlaybackChanged?.call(true);
+    await effectBarriers[effect]?.future;
+    onPlaybackChanged?.call(false);
+    events.add('ended:${effect.name}');
   }
 
   @override
@@ -73,8 +81,21 @@ class _Player extends Fake implements StepPlayer {
   Future<void> warmFeedback({String? category}) async {}
   @override
   void useDuplexSession() {
-    duplexRequests++;
+    if (route != 'play-and-record') {
+      duplexRequests++;
+      route = 'play-and-record';
+      events.add('route:$route');
+    }
   }
+
+  @override
+  void usePlaybackSession() {
+    route = 'playback';
+    events.add('route:$route');
+  }
+
+  @override
+  Map<String, dynamic>? phoneticClip(String symbol) => _audio('ipa-$symbol');
 
   @override
   Future<void> prefetch(List<Map<String, dynamic>> steps, int index) async {}
@@ -101,6 +122,7 @@ class _Player extends Fake implements StepPlayer {
   Future<bool> play(Map<String, dynamic> step, {double from = 0}) {
     final value = _Play(step['id'] as String, from, step);
     plays.add(value);
+    events.add('voice:${value.id}:$route');
     lastPlaybackNamed = step['addressPrefix'] != null;
     if (failingIds.contains(value.id))
       value.completed.completeError(StateError('Isolated unavailable audio'));
@@ -114,6 +136,11 @@ class _Player extends Fake implements StepPlayer {
   @override
   void stop() {
     stopped++;
+    final barriers = effectBarriers.values.toList();
+    effectBarriers.clear();
+    for (final barrier in barriers) {
+      if (!barrier.isCompleted) barrier.complete();
+    }
   }
 
   @override
@@ -147,7 +174,9 @@ class _Speaking extends Fake implements SpeakingSession {
   int captureReleases = 0;
   int _generation = 0;
   final suspended = <int>[], resumed = <int>[], resumeAttempts = <int>[];
-  Completer<void>? capturePreparationBarrier, resumeBarrier;
+  Completer<void>? capturePreparationBarrier, resumeBarrier, releaseBarrier;
+  bool teacherPlaying = false;
+  List<String>? audioEvents;
   String? resumeFailure;
   @override
   String? get trialSessionId => _trialServerSession;
@@ -165,7 +194,7 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   final voiceDetected = ValueNotifier<bool>(false);
   @override
-  void setTeacherPlaying(bool playing) {}
+  void setTeacherPlaying(bool playing) => teacherPlaying = playing;
   @override
   Future<void> prepareCapture() async {
     capturePreparations++;
@@ -240,6 +269,9 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   Future<void> releaseCapture() async {
     captureReleases++;
+    audioEvents?.add('release:start');
+    await releaseBarrier?.future;
+    audioEvents?.add('release:done');
   }
 
   @override
@@ -339,7 +371,7 @@ class _Rig {
       leoAddress: leoAddress,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
-          speaking = _Speaking(answer, inputError),
+          speaking = _Speaking(answer, inputError)..audioEvents = player.events,
     );
   }
   final avatar = LessonController();
@@ -456,6 +488,162 @@ TrialFeedbackBank _testBank(Map<String, dynamic> pools) => TrialFeedbackBank(
 )..deck = TrialFeedbackDeck(pools);
 
 void main() {
+  test('summary releases the mic before playback mode, completion chime, and closing voice', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      feedback: {
+        'closing': [_audio('farewell')],
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    final release = rig.speaking.releaseBarrier = Completer<void>();
+    rig.session.navigateCourse(1);
+    await _flush();
+    expect(rig.session.phase, LessonPhase.complete);
+    expect(rig.player.route, 'play-and-record');
+    expect(rig.player.plays, isEmpty);
+    final chime = rig.player.effectBarriers[StepEffect.complete] =
+        Completer<void>();
+    release.complete();
+    await _flush();
+    expect(
+      rig.player.events,
+      containsAllInOrder([
+        'release:start',
+        'release:done',
+        'route:playback',
+        'effect:complete:playback',
+      ]),
+    );
+    expect(rig.player.plays, isEmpty);
+    chime.complete();
+    await _flush();
+    expect(
+      rig.player.events,
+      containsAllInOrder(['ended:complete', 'voice:farewell:playback']),
+    );
+    rig.player.plays.last.finish();
+    await _flush();
+    rig.session.navigateCourse(1);
+    rig.session.previewWord('pen');
+    await _flush();
+    expect(rig.player.events.last, 'voice:replay-pen:playback');
+    rig.player.plays.last.finish();
+    await _flush();
+    rig.session.previewIpa('p');
+    await _flush();
+    expect(rig.player.events.last, 'voice:ipa-p:playback');
+    rig.player.plays.last.finish();
+    await _flush();
+    await rig.session.start();
+    expect(rig.player.route, 'play-and-record');
+    expect(rig.speaking.began.length, 2);
+  });
+
+  test('a vocabulary preview requested during teardown also waits for playback mode', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      feedback: {
+        'closing': [_audio('farewell')],
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    final release = rig.speaking.releaseBarrier = Completer<void>();
+    rig.session.navigateCourse(1);
+    rig.session.previewWord('pen');
+    await _flush();
+    expect(rig.player.plays, isEmpty);
+    release.complete();
+    await _flush();
+    expect(
+      rig.player.events,
+      containsAllInOrder([
+        'release:done',
+        'route:playback',
+        'voice:replay-pen:playback',
+      ]),
+    );
+    expect(rig.player.events, isNot(contains('effect:complete:playback')));
+  });
+
+  test('the micReady run keeps initial and retried answer windows closed until it ends', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      feedback: {
+        'unclear': [_audio('retry')],
+      },
+    );
+    addTearDown(rig.dispose);
+    final preparation = rig.player.preparationBarrier = Completer<void>();
+    final starting = rig.session.start();
+    await _flush();
+    final first = rig.player.effectBarriers[StepEffect.micReady] =
+        Completer<void>();
+    preparation.complete();
+    await _flush();
+    expect(rig.speaking.teacherPlaying, isTrue);
+    expect(rig.speaking.active.value, isFalse);
+    expect(rig.speaking.began, isEmpty);
+    first.complete();
+    await starting;
+    expect(rig.speaking.active.value, isTrue);
+    rig.speaking.answer(const SpeakingResult(passed: false, confirmed: true));
+    await _flush();
+    expect(rig.player.events, contains('effect:softRetry:play-and-record'));
+    final next = rig.player.effectBarriers[StepEffect.micReady] =
+        Completer<void>();
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.speaking.teacherPlaying, isTrue);
+    expect(rig.speaking.active.value, isFalse);
+    expect(rig.speaking.resumeAttempts, isEmpty);
+    next.complete();
+    await _flush();
+    expect(rig.speaking.active.value, isTrue);
+    expect(rig.speaking.resumeAttempts.length, 1);
+  });
+
+  test(
+    'repeat passes use pass, a third pass or an open pass celebrates',
+    () async {
+      final rig = _Rig(
+        [
+          _practice('first'),
+          _practice('second'),
+          _practice('third'),
+          _practice('open', 'open'),
+          _practice('after'),
+        ],
+        feedback: {
+          'correct': [_audio('encouragement')],
+        },
+      );
+      addTearDown(rig.dispose);
+      await rig.session.start();
+      for (var i = 0; i < 4; i++) {
+        rig.speaking.answer(
+          const SpeakingResult(passed: true, confirmed: true),
+        );
+        await _flush();
+        rig.player.plays.last.finish();
+        await _flush();
+      }
+      expect(
+        rig.player.events.where(
+          (event) => event.startsWith('effect:') && !event.contains('micReady'),
+        ),
+        [
+          'effect:pass:play-and-record',
+          'effect:pass:play-and-record',
+          'effect:celebrate:play-and-record',
+          'effect:celebrate:play-and-record',
+        ],
+      );
+    },
+  );
+
   test('cold opening plays a public recording without waiting, then cheer and warm use the same body paths', () async {
     final bank = _testBank({
       'opening': [_audio('opening-body')],

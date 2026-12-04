@@ -11,6 +11,7 @@ process.chdir(root);
 const args=process.argv.slice(2),options={};
 for(let i=0;i<args.length;i++){
   if(args[i]==='--apply')options.apply=true;
+  else if(args[i]==='--frontend-only')options.frontendOnly=true;
   else if(['--build','--backend','--media','--verification','--baseline-dir'].includes(args[i]))options[args[i].slice(2)]=path.resolve(args[++i]);
   else throw Error('Unknown publisher option: '+args[i]);
 }
@@ -28,7 +29,7 @@ if(release.revision===formalPilotRevision){
 if(!(await fs.readFile(path.join(options.build,'index.html'),'utf8')).includes('<base href="/scene/step-trial/">'))throw Error('Independent trial base is missing');
 for(const name of ['main.dart.js',release.mainFile])if(sha(await fs.readFile(path.join(options.build,name)))!==release.mainSha256)throw Error('Frontend hash mismatch');
 const backend=await readJSON(options.backend),verification=await readJSON(options.verification);
-if(release.revision===formalPilotRevision&&
+if(release.revision===formalPilotRevision&&!options.frontendOnly&&
  (path.dirname(await fs.realpath(backend.directory))!==path.join(formalPilotReleaseRoot,'backend')||
  path.dirname(await fs.realpath(backend.archive))!==path.join(formalPilotReleaseRoot,'backend')))throw Error('Formal pilot backend archive must stay in the external release root');
 const {manifest:media,manifestBytes:mediaBytes,index}=readTrialMedia(options.media);
@@ -60,6 +61,7 @@ for(const entry of neural.files){
 }
 const folder=options['baseline-dir'],baseline=await readJSON(path.join(folder,'remote-baseline.json'));
 const protection=await readJSON(path.join(folder,'protection-baseline.json'));
+if(options.frontendOnly&&baseline.trialUpgrade?.backendContentSha256!==backend.contentSha256)throw Error('Frontend-only publication must use the exact live backend');
 const legacy=baseline.protection??baseline;
 const snippet='/etc/nginx/snippets/pillrill-glb-teaching.conf';
 const nginx=baseline.trialUpgrade?baseline.nginx[snippet]:rewriteTrialSnippet(baseline.nginx[snippet]);
@@ -78,7 +80,7 @@ await walk(options.build);
 const webArchive=path.join(folder,'web.tar.gz');
 await command('tar',['-czf',webArchive,'-C',options.build,'.']);
 const manifest={schema:'snow-speaks.step-natural-publication/1',release,backend,media:media.files,neural,
-  nicknameCacheOnly:false,
+  nicknameCacheOnly:false,frontendOnly:options.frontendOnly===true,
   trialUpgrade:baseline.trialUpgrade??null,
   verification,webFiles:inventory,webArchiveSha256:sha(await fs.readFile(webArchive)),
   baseline:{...protection,formalTree:baseline.formalTree,trialRelease:baseline.trialRelease,
@@ -94,7 +96,8 @@ const id=release.revision+'-'+backend.contentSha256.slice(0,12),destination='/ro
 await remote(`set -eu\ntest ! -L '${destination}'\ninstall -d -m 700 '${destination}'`,'snow-step-natural-stage-directory');
 // The upload helper grants one short-lived key and removes it in finally;
 // concurrent invocations would race, so this is deliberately one serial batch.
-await upload([[webArchive,destination+'/web.tar.gz'],[backend.archive,destination+'/backend.tar.gz'],
+await upload([[webArchive,destination+'/web.tar.gz'],
+  ...(!options.frontendOnly?[[backend.archive,destination+'/backend.tar.gz']]:[]),
   [path.join(folder,'publication-manifest.json'),destination+'/manifest.json'],
   [path.join(root,'tools/apply-step-natural-trial.py'),destination+'/apply.py']]);
 const output=await remote(`set -eu\npython3 '${destination}/apply.py' '${destination}'`,'snow-step-natural-isolated-publication');

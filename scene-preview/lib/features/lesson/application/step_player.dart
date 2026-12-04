@@ -50,7 +50,7 @@ class StepPlayer {
   late final StreamSubscription<bool> _audibility;
   void Function(bool playing)? onPlaybackChanged;
   void Function(Map<String, dynamic> clip)? onClipStarted;
-  void feedbackTone({bool early = false}) => _audio.feedbackTone(early: early);
+  Future<void> playEffect(StepEffect effect) => _audio.playEffect(effect);
   StepAudioRun? _playback;
   StepPlaybackResult? lastPlaybackResult;
   Future<void>? _releasing;
@@ -69,6 +69,7 @@ class StepPlayer {
 
   Future<void> unlock() => _audio.unlockFromGesture();
   void useDuplexSession() => _audio.useDuplexSession();
+  void usePlaybackSession() => _audio.usePlaybackSession();
 
   bool addressReady(StepAddressPrefix prefix) =>
       !_closed && _audio.hasPreparedAddress(prefix.hash);

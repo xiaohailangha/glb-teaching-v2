@@ -138,11 +138,12 @@ class StepAudioPlayer {
     if (!_audibility.isClosed) _audibility.add(false);
   }
 
-  void feedbackTone({bool early = false}) {}
+  Future<void> playEffect(StepEffect effect) async {}
   void cancelEffects() {}
   void releasePreparedMedia(String hash) {}
   void retainSharedMedia(String hash) {}
   void useDuplexSession() => _player.useDuplexSession();
+  void usePlaybackSession() {}
   void restoreAudioSession() => _player.restoreAudioSession();
   Future<void> dispose() => _releasing ??= _dispose();
   Future<void> _dispose() async {

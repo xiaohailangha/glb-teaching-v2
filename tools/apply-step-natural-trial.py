@@ -62,10 +62,10 @@ def tree(directory, excluded=()):
     return dict(files=len(rows), bytes=size, sha256=hashlib.sha256(value).hexdigest())
 
 
-def processes():
+def processes(ports=(5296, 5297)):
     listening = run(['ss', '-ltnp'])
     result = {}
-    for port in [5296, 5297]:
+    for port in ports:
         line = next(line for line in listening.splitlines() if re.search(':' + str(port) + r'\s', line))
         pid = int(re.search(r'pid=(\d+)', line).group(1))
         stat = pathlib.Path('/proc/' + str(pid) + '/stat').read_text().rsplit(')', 1)[1].split()
@@ -247,6 +247,8 @@ def main(upload):
     protect(base, snippet, manifest['nginxOriginal'], require_original_snippet=True)
     require(json.loads((TRIAL / 'scene-release.json').read_text()) == base['trialRelease'], 'Current trial changed concurrently')
     upgrade = manifest.get('trialUpgrade')
+    frontend_only = manifest.get('frontendOnly') is True
+    require(not frontend_only or upgrade, 'Frontend-only staging requires an installed trial backend')
     previous_current = None
     if upgrade:
         require(UNIT.is_file() and digest(UNIT) == upgrade['unitSha256'], 'Trial unit changed concurrently')
@@ -259,14 +261,26 @@ def main(upload):
         require(not UNIT.exists(), 'Trial systemd unit already exists; require an explicit upgrade plan')
         require(':5298 ' not in run(['ss', '-ltnp']), 'Independent trial port is busy')
     require(digest(upload / 'web.tar.gz') == manifest['webArchiveSha256'], 'Web upload mismatch')
-    require(digest(upload / 'backend.tar.gz') == backend['archiveSha256'], 'Backend upload mismatch')
     identifier = release['revision'] + '-' + backend['contentSha256'][:12]
     destination = INSTALL / 'releases' / identifier
-    require(not destination.exists() and (bool(upgrade) or not (INSTALL / 'current').exists()), 'Immutable candidate path already exists')
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    extract(upload / 'backend.tar.gz', destination)
-    validate_inventory(destination, backend['files'], ['backend-manifest.json'])
-    require(json.loads((destination / 'backend-manifest.json').read_text())['contentSha256'] == backend['contentSha256'], 'Backend manifest differs')
+    trial_process = None
+    if frontend_only:
+        require(upgrade['backendContentSha256'] == backend['contentSha256'], 'Frontend-only cannot change the trial backend')
+        destination = previous_current
+        installed = json.loads((destination / 'backend-manifest.json').read_text())
+        require(installed['files'] == backend['files'], 'Trial backend inventory differs')
+        for entry in backend['files']:
+            file = destination / entry['path']
+            require(file.resolve().is_relative_to(destination) and file.is_file() and
+                    digest(file) == entry['sha256'], 'Installed trial backend differs: ' + entry['path'])
+        trial_process = processes((5298,))
+    else:
+        require(digest(upload / 'backend.tar.gz') == backend['archiveSha256'], 'Backend upload mismatch')
+        require(not destination.exists() and (bool(upgrade) or not (INSTALL / 'current').exists()), 'Immutable candidate path already exists')
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        extract(upload / 'backend.tar.gz', destination)
+        validate_inventory(destination, backend['files'], ['backend-manifest.json'])
+        require(json.loads((destination / 'backend-manifest.json').read_text())['contentSha256'] == backend['contentSha256'], 'Backend manifest differs')
     candidate = FORMAL / ('.step-natural-web-' + identifier)
     extract(upload / 'web.tar.gz', candidate)
     validate_inventory(candidate, manifest['webFiles'])
@@ -292,11 +306,12 @@ def main(upload):
         os.chmod(directory, 0o755)
         for name in files:
             os.chmod(pathlib.Path(directory) / name, 0o644)
-    (destination / 'node_modules').symlink_to(FORMAL / 'node_modules', target_is_directory=True)
-    (destination / '.secrets').mkdir(mode=0o700)
-    (destination / '.secrets/tencent.json').symlink_to(FORMAL / '.secrets/tencent.json')
-    cache = pathlib.Path('/var/cache/snow-speaks-step-trial')
-    cache.mkdir(mode=0o700, exist_ok=True)
+    if not frontend_only:
+        (destination / 'node_modules').symlink_to(FORMAL / 'node_modules', target_is_directory=True)
+        (destination / '.secrets').mkdir(mode=0o700)
+        (destination / '.secrets/tencent.json').symlink_to(FORMAL / '.secrets/tencent.json')
+        cache = pathlib.Path('/var/cache/snow-speaks-step-trial')
+        cache.mkdir(mode=0o700, exist_ok=True)
     rollback = INSTALL / 'rollback' / identifier
     rollback.mkdir(parents=True)
     if upgrade:
@@ -304,8 +319,9 @@ def main(upload):
         (rollback / 'current.previous.txt').write_text(str(previous_current))
     (rollback / 'nginx.original.conf').write_text(manifest['nginxOriginal'])
     (rollback / 'nginx.closed.conf').write_text(manifest['nginxClosed'])
-    nickname_policy = 'Environment=SNOW_STEP_TRIAL_ADDRESS_CACHE_ONLY=1\n' if manifest.get('nicknameCacheOnly') else ''
-    unit = f'''[Unit]
+    if not frontend_only:
+        nickname_policy = 'Environment=SNOW_STEP_TRIAL_ADDRESS_CACHE_ONLY=1\n' if manifest.get('nicknameCacheOnly') else ''
+        unit = f'''[Unit]
 Description=Snow Speaks independent Step Trial protocol 2
 After=network-online.target
 Wants=network-online.target
@@ -334,22 +350,23 @@ TasksMax=128
 [Install]
 WantedBy=multi-user.target
 '''
-    (rollback / 'unit.conf').write_text(unit)
+        (rollback / 'unit.conf').write_text(unit)
     routed, swapped = False, False
     service_switched = False
     continuity = FormalContinuity()
     try:
         continuity.start()
-        service_switched = True
-        if upgrade:
-            run(['systemctl', 'stop', SERVICE])
-        link = INSTALL / '.current-candidate'
-        require(not link.exists() and not link.is_symlink(), 'Concurrent trial link switch')
-        link.symlink_to(destination, target_is_directory=True)
-        os.replace(link, INSTALL / 'current')
-        atomic_text(UNIT, unit)
-        run(['systemctl', 'daemon-reload'])
-        run(['systemctl', 'start', SERVICE])
+        if not frontend_only:
+            service_switched = True
+            if upgrade:
+                run(['systemctl', 'stop', SERVICE])
+            link = INSTALL / '.current-candidate'
+            require(not link.exists() and not link.is_symlink(), 'Concurrent trial link switch')
+            link.symlink_to(destination, target_is_directory=True)
+            os.replace(link, INSTALL / 'current')
+            atomic_text(UNIT, unit)
+            run(['systemctl', 'daemon-reload'])
+            run(['systemctl', 'start', SERVICE])
         for attempt in range(30):
             try:
                 status, data, _ = http('/internal/step-trial-health', 5298)
@@ -413,7 +430,11 @@ WantedBy=multi-user.target
         protect(base, snippet, manifest['nginxCandidate'], require_original_snippet=bool(upgrade))
         continuity_report = continuity.stop()
         require(continuity_report['failed'] == 0 and continuity_report['probes'] >= 2, 'Formal public availability interrupted')
-        run(['systemctl', 'enable', SERVICE])
+        if frontend_only:
+            require(processes((5298,)) == trial_process and digest(UNIT) == upgrade['unitSha256'] and
+                    (INSTALL / 'current').resolve() == previous_current, 'Trial backend changed during frontend publication')
+        else:
+            run(['systemctl', 'enable', SERVICE])
         health = json.loads(http('/internal/step-trial-health', 5298)[1])
         require(health['productionLearningWrites'] == 0, 'Trial recorded a formal learning write')
         require(health['address']['cacheOnly'] is bool(manifest.get('nicknameCacheOnly')),
@@ -425,6 +446,8 @@ WantedBy=multi-user.target
                       modelContractUnchanged=True, modelCorsUnchanged=True, tlsUnchanged=True,
                       intentionalNginxChanges=[] if upgrade else [str(snippet)], nonTrialNginxBytesUnchanged=True,
                       trialUpgrade=bool(upgrade), previousTrialRestorable=bool(upgrade),
+                      frontendOnly=frontend_only, trialBackendRestarts=0 if frontend_only else None,
+                      trialProcess=trial_process,
                       nicknameCacheIndependent=True, loginDatabaseReadOnly=True, productionLearningWrites=0,
                       previousClientAssetsRetained=True, registryVersions={pathlib.Path(e['path']).stem: e['sha256'] for e in lessons},
                       publicMediaFilesVerified=len(manifest['media']), neuralMimeChecks=checks,

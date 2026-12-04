@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/scheduler.dart';
+
+import '../../../core/avatar/scene/step_playback_contract.dart';
 
 import '../../auth/auth_api.dart';
 import '../domain/course_catalog.dart';
@@ -131,6 +132,7 @@ class LessonSession extends LessonController {
   final lessonReview = LessonReviewStream();
   final _retryPending = <String>{};
   int _openFailures = 0;
+  int _consecutive = 0;
   bool _opened = false, _reviewRequested = false;
   bool _classroomPrepared = false;
   Future<void>? _audioHandoff, _capturePreparation, _lessonPreparation;
@@ -141,6 +143,7 @@ class LessonSession extends LessonController {
   LessonPhase phase = LessonPhase.preparing;
   int _stepIndex = 0, _generation = 0;
   int _previewSerial = 0;
+  int _pauseEpoch = 0;
   bool _closed = false;
   final _pauseReasons = <String>{};
   final _settledAttempts = <String>{};
@@ -148,6 +151,8 @@ class LessonSession extends LessonController {
   LessonPhase? _pausedPhase;
   _LessonClip? _activeClip;
   Future<void>? _backgroundRelease, _release;
+  Future<void>? _captureRelease;
+  Future<bool>? _summaryAudioReady;
   String failure = '';
   final deferred = <String>{}, skipped = <String>{}, passed = <String>{};
   final _supported = <String>{};
@@ -308,6 +313,7 @@ class LessonSession extends LessonController {
     Future<void>? afterRelease,
     Future<Map<String, dynamic>?>? addressPreparation,
   }) {
+    _consecutive = 0;
     _addressPreparation = addressPreparation;
     _audioHandoff = _player.unlock().then<void>((_) async {
       await afterRelease;
@@ -411,6 +417,52 @@ class LessonSession extends LessonController {
     }
   }
 
+  bool _current(int generation) => !_closed && generation == _generation;
+
+  Future<bool> _cueForAnswer(int generation) async {
+    while (_current(generation)) {
+      if (_pauseReasons.isNotEmpty) await _pauseRelease?.future;
+      if (!_current(generation)) return false;
+      if (_pauseReasons.isNotEmpty) continue;
+      final pauseEpoch = _pauseEpoch;
+      _player.useDuplexSession();
+      // The reader stays muted until the last cue sample and output tail end.
+      await _player.playEffect(StepEffect.micReady);
+      if (_current(generation) && _pauseEpoch == pauseEpoch) return true;
+    }
+    return false;
+  }
+
+  Future<bool> _prepareSummaryAudio(int generation) async {
+    final preparation = _capturePreparation;
+    _capturePreparation = null;
+    final releasing = _captureRelease = () async {
+      await preparation;
+      await _backgroundRelease;
+      await speaking.releaseCapture();
+    }();
+    try {
+      await releasing;
+      if (!_current(generation)) return false;
+      _player.usePlaybackSession();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (identical(_captureRelease, releasing)) _captureRelease = null;
+    }
+  }
+
+  Future<void> _finishSummary(int generation, Future<bool> ready) async {
+    final pauseEpoch = _pauseEpoch;
+    if (!await ready || !_current(generation) || pauseEpoch != _pauseEpoch) {
+      return;
+    }
+    await _player.playEffect(StepEffect.complete);
+    if (_current(generation) && pauseEpoch == _pauseEpoch)
+      await _closing(generation);
+  }
+
   Future<void> _go(
     int nextIndex, {
     double from = 0,
@@ -442,17 +494,11 @@ class LessonSession extends LessonController {
       phase = LessonPhase.complete;
       reviewPage = 0;
       boardState.board.value = {'en': 'Thank you.', 'zh': '本次练习结束'};
+      final ready = _summaryAudioReady = _prepareSummaryAudio(generation);
       notifyListeners();
       lessonReview.show();
-      final scheduler = SchedulerBinding.instance;
-      scheduler.addPostFrameCallback((_) {
-        if (!_closed && generation == _generation) {
-          unawaited(speaking.releaseCapture());
-        }
-      });
-      scheduler.ensureVisualUpdate();
       unawaited(_requestReview());
-      unawaited(_closing(generation));
+      unawaited(_finishSummary(generation, ready));
       return;
     }
     _stepIndex = nextIndex.clamp(0, steps.length - 1);
@@ -462,6 +508,19 @@ class LessonSession extends LessonController {
     final current = currentStep;
     boardState.show(current);
     try {
+      final releasing = _captureRelease;
+      if (releasing != null) {
+        await releasing;
+        if (!_current(generation)) return;
+      }
+      final background = _backgroundRelease;
+      if (background != null) {
+        await background;
+        if (!_current(generation)) return;
+        if (identical(background, _backgroundRelease))
+          _backgroundRelease = null;
+      }
+      _summaryAudioReady = null;
       if (!_classroomPrepared) {
         phase = LessonPhase.preparing;
         notifyListeners();
@@ -550,6 +609,9 @@ class LessonSession extends LessonController {
             if (_closed || generation != _generation) return;
           }
         }
+        phase = LessonPhase.playing;
+        notifyListeners();
+        if (!await _cueForAnswer(generation)) return;
         phase = LessonPhase.waiting;
         notifyListeners();
         await speaking.begin(courseId, current['id'] as String, practice);
@@ -578,6 +640,7 @@ class LessonSession extends LessonController {
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
     final id = currentStep['id'] as String;
+    _consecutive = result.passed ? _consecutive + 1 : 0;
     if (!result.passed && result.confirmed) {
       _retryPending.add(id);
     }
@@ -601,6 +664,10 @@ class LessonSession extends LessonController {
     speaking.cancel();
     final reply = (lesson['replyClips'] as Map?)?[result.replyKey];
     final generation = ++_generation;
+    final effect =
+        currentStep['practice']?['mode'] == 'open' || _consecutive >= 3
+        ? StepEffect.celebrate
+        : StepEffect.pass;
     if (result.passed)
       _pendingReaction = (
         step: id,
@@ -611,7 +678,8 @@ class LessonSession extends LessonController {
     notifyListeners();
     if (_stepIndex == _lastPracticeIndex) unawaited(_requestReview());
     unawaited(() async {
-      if (result.passed) _player.feedbackTone();
+      if (result.passed) await _player.playEffect(effect);
+      if (!_current(generation)) return;
       String? completedReplyKey;
       if (reply is Map<String, dynamic>) {
         try {
@@ -704,7 +772,13 @@ class LessonSession extends LessonController {
         ? _feedback.openHint(practice['feedbackKey'] as String?) ??
               _nextFeedback('unclear')
         : _nextFeedback('unclear');
-    if (!openRetry && clip == null && guide == null && word.isEmpty) return;
+    final corrected = practice['mode'] == 'repeat' && result.confirmed;
+    if (!openRetry &&
+        !corrected &&
+        clip == null &&
+        guide == null &&
+        word.isEmpty)
+      return;
     final board = Map<String, dynamic>.from(boardState.board.value);
     final position = mark?['position'] as int? ?? 0;
     final target = currentStep['practice']?['target'] as String? ?? '';
@@ -753,6 +827,10 @@ class LessonSession extends LessonController {
     notifyListeners();
     unawaited(() async {
       try {
+        if (openRetry || corrected) {
+          await _player.playEffect(StepEffect.softRetry);
+          if (!_current(generation)) return;
+        }
         if (needsDemo && fullExpression == null) {
           throw StateError('完整示范声音未能准备好，请重试本段');
         }
@@ -798,6 +876,7 @@ class LessonSession extends LessonController {
       }
       if (_closed || generation != _generation) return;
       try {
+        if (!await _cueForAnswer(generation)) return;
         await speaking.resumeAfterModel(captureToken);
         if (_closed || generation != _generation) return;
         failure = '';
@@ -943,6 +1022,7 @@ class LessonSession extends LessonController {
     bool releaseCapture = false,
   }) {
     if (_closed || !_pauseReasons.add(reason)) return;
+    _pauseEpoch++;
     if (_pauseRelease == null) {
       _pausedPhase = phase;
       _pauseRelease = Completer<void>();
@@ -959,7 +1039,7 @@ class LessonSession extends LessonController {
       if (phase != LessonPhase.complete) phase = LessonPhase.paused;
       notifyListeners();
     }
-    if (releaseCapture) {
+    if (releaseCapture && phase != LessonPhase.complete) {
       _backgroundRelease ??= speaking.releaseCapture();
     }
   }
@@ -973,12 +1053,22 @@ class LessonSession extends LessonController {
         final release = _backgroundRelease;
         if (release != null) {
           await release;
-          if (_pausedPhase != LessonPhase.complete)
+          if (!_current(generation) || _pauseReasons.isNotEmpty) return;
+          if (_pausedPhase != LessonPhase.complete) {
+            _player.useDuplexSession();
             await speaking.resumeCaptureAfterBackground();
+          }
           _backgroundRelease = null;
         }
         if (_closed || generation != _generation || _pauseReasons.isNotEmpty)
           return;
+        if (_pausedPhase == LessonPhase.waiting) {
+          final pauseEpoch = _pauseEpoch;
+          _player.useDuplexSession();
+          await _player.playEffect(StepEffect.micReady);
+          if (pauseEpoch != _pauseEpoch) return;
+        }
+        if (!_current(generation) || _pauseReasons.isNotEmpty) return;
         // Restore phase before releasing a retained judgement: its callback
         // must see this same question, not a synthetic new answer window.
         phase = _pausedPhase ?? phase;
@@ -1019,6 +1109,7 @@ class LessonSession extends LessonController {
         currentStep['practice'] != null &&
         !passed.contains(currentStep['id'])) {
       skipped.add(currentStep['id'] as String);
+      _consecutive = 0;
     }
     unawaited(_go(_stepIndex + direction.sign));
   }
@@ -1054,43 +1145,36 @@ class LessonSession extends LessonController {
     if (_closed) return;
     final clip = _player.phoneticClip(symbol);
     if (clip == null) return;
-    final board = Map<String, dynamic>.from(boardState.board.value);
-    final reason = 'preview:${++_previewSerial}';
-    pauseForOverlay(reason: reason);
-    final generation = _generation;
-    unawaited(() async {
-      avatar.setRenderIdle(false);
-      try {
-        await _player.play({...clip, 'board': board});
-      } catch (_) {}
-      if (!_closed && generation == _generation) {
-        resumeFromOverlay(reason: reason);
-        avatar.setRenderIdle(
-          phase != LessonPhase.playing && phase != LessonPhase.feedback,
-        );
-      }
-    }());
+    _playPreview(clip);
   }
 
   void _preview(String text, {int? occurrence}) {
     final replay = _replay(text);
     if (_closed || replay == null) return;
+    _playPreview({
+      ...replay,
+      if (occurrence != null)
+        'focusTimeline': [
+          for (final mark in replay['focusTimeline'] as List? ?? [])
+            [mark[0], mark[1], mark[1] == '' ? null : occurrence],
+        ],
+    });
+  }
+
+  void _playPreview(Map<String, dynamic> clip) {
     final original = Map<String, dynamic>.from(boardState.board.value);
-    final reason = 'preview:${++_previewSerial}';
+    final summaryReady = _summaryAudioReady;
+    final serial = ++_previewSerial;
+    final reason = 'preview:$serial';
     pauseForOverlay(reason: reason);
     final generation = _generation;
     unawaited(() async {
       avatar.setRenderIdle(false);
       try {
-        await _player.play({
-          ...replay,
-          'board': original,
-          if (occurrence != null)
-            'focusTimeline': [
-              for (final mark in replay['focusTimeline'] as List? ?? [])
-                [mark[0], mark[1], mark[1] == '' ? null : occurrence],
-            ],
-        });
+        final ready = summaryReady == null || await summaryReady;
+        if (ready && _current(generation) && serial == _previewSerial) {
+          await _player.play({...clip, 'board': original});
+        }
       } catch (_) {}
       if (!_closed && generation == _generation) {
         resumeFromOverlay(reason: reason);

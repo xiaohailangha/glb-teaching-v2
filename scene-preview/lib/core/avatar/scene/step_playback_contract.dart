@@ -2,6 +2,8 @@ import 'dart:async';
 
 const stepAddressGapSeconds = .08;
 
+enum StepEffect { pass, celebrate, softRetry, complete, micReady }
+
 /// One immutable clip identity; native `ended` callbacks never complete another
 /// clip, even when cancellation and a new source happen in the same event loop.
 enum StepPlaybackOutcome { completed, cancelled, interrupted, failed }

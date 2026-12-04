@@ -8,6 +8,7 @@ import 'package:web/web.dart' as web;
 import 'step_playback_contract.dart';
 import 'step_feedback_splice_web.dart';
 import 'step_shared_media_pool.dart';
+import 'step_web_effects.dart';
 
 extension type _StepNavigator(JSObject _) implements JSObject {
   external _StepAudioSession? get audioSession;
@@ -57,12 +58,13 @@ class StepAudioPlayer {
   final _states = StreamController<ProcessingState>.broadcast();
   final _audibility = StreamController<bool>.broadcast();
   final _speechTracks = <web.AudioBufferSourceNode, web.GainNode>{};
-  final _effects = <web.OscillatorNode, web.GainNode>{};
+  late final _effects = StepWebEffects(_context, _refreshAudibility);
+  int _effectRequest = 0;
   web.AudioBufferSourceNode? _source;
   StepAudioRun? _run;
   Timer? _watchdog;
   Future<void>? _releasing;
-  String? _selected, _previousSessionType;
+  String? _selected, _previousSessionType, _managedSessionType;
   web.AudioBuffer? _selectedFeedback;
   web.AudioBuffer? get _selectedBuffer =>
       _selectedFeedback ?? _buffers[_selected];
@@ -70,6 +72,9 @@ class StepAudioPlayer {
   int _generation = 0;
   bool _playing = false, _closed = false, _audible = false;
   Stream<bool> get playbackStateStream => _audibility.stream;
+  void _refreshAudibility() =>
+      _setAudible(_speechTracks.isNotEmpty || _effects.playing);
+
   void _setAudible(bool value) {
     if (_audible == value) return;
     _audible = value;
@@ -265,7 +270,7 @@ class StepAudioPlayer {
         _speechTracks.remove(source);
         source.disconnect();
         gain.disconnect();
-        _setAudible(_speechTracks.isNotEmpty);
+        _refreshAudibility();
         if (_closed || generation != _generation || !identical(source, _source))
           return;
         if (!run.hasStarted && _context.currentTime > _startedAt + _offset)
@@ -364,14 +369,8 @@ class StepAudioPlayer {
   }
 
   void cancelEffects() {
-    for (final entry in _effects.entries.toList()) {
-      try {
-        entry.key.stop();
-      } catch (_) {}
-      entry.key.disconnect();
-      entry.value.disconnect();
-    }
-    _effects.clear();
+    ++_effectRequest;
+    _effects.cancel();
   }
 
   Future<void> pause() async {
@@ -406,59 +405,45 @@ class StepAudioPlayer {
         Timer(const Duration(milliseconds: 55), () {
           if (!identical(source, _source)) {
             _removeSpeech(source);
-            _setAudible(_speechTracks.isNotEmpty);
+            _refreshAudibility();
           }
         });
       }
     }
   }
 
-  /// A separate quiet local track mixes with speech without network or TTS.
-  void feedbackTone({bool early = false}) {
-    if (_closed || _context.state != 'running') return;
-    for (var i = 0; i < 2; i++) {
-      final oscillator = _context.createOscillator(),
-          gain = _context.createGain();
-      final start = _context.currentTime + i * .055;
-      oscillator.type = 'sine';
-      oscillator.frequency.value =
-          (early ? 880.0 : 660.0) * (i == 0 ? 1 : 1.25);
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(.014, start + .012);
-      gain.gain.linearRampToValueAtTime(0, start + .105);
-      oscillator.connect(gain);
-      gain.connect(_context.destination);
-      _effects[oscillator] = gain;
-      oscillator.addEventListener(
-        'ended',
-        ((web.Event _) {
-          _effects.remove(oscillator);
-          oscillator.disconnect();
-          gain.disconnect();
-        }).toJS,
-      );
-      oscillator.start(start);
-      oscillator.stop(start + .11);
+  Future<void> playEffect(StepEffect effect) async {
+    if (_closed) return;
+    final request = ++_effectRequest;
+    // An interrupted clip may still have a short fade on this same context.
+    while (_speechTracks.isNotEmpty && !_closed && request == _effectRequest) {
+      await Future<void>.delayed(const Duration(milliseconds: 8));
     }
+    if (!_closed && request == _effectRequest) await _effects.play(effect);
   }
 
-  void useDuplexSession() {
-    if (_previousSessionType != null) return;
+  void useDuplexSession() => _useAudioSession('play-and-record');
+  void usePlaybackSession() => _useAudioSession('playback');
+
+  void _useAudioSession(String type) {
+    if (_closed) return;
     try {
       final session = _StepNavigator(web.window.navigator).audioSession;
       if (session == null) return;
-      _previousSessionType = session.type;
-      session.type = 'play-and-record';
+      _previousSessionType ??= session.type;
+      if (session.type != type) session.type = type;
+      _managedSessionType = type;
     } catch (_) {}
   }
 
   void restoreAudioSession() {
-    final previous = _previousSessionType;
+    final previous = _previousSessionType, managed = _managedSessionType;
     _previousSessionType = null;
+    _managedSessionType = null;
     if (previous == null) return;
     try {
       final session = _StepNavigator(web.window.navigator).audioSession;
-      if (session?.type == 'play-and-record') session!.type = previous;
+      if (session?.type == managed) session!.type = previous;
     } catch (_) {}
   }
 
@@ -466,6 +451,7 @@ class StepAudioPlayer {
   Future<void> _dispose() async {
     if (_closed) return;
     _closed = true;
+    _effects.dispose();
     await pause();
     await Future<void>.delayed(const Duration(milliseconds: 50));
     for (final entry in _speechTracks.entries.toList()) {
@@ -475,15 +461,7 @@ class StepAudioPlayer {
       entry.key.disconnect();
       entry.value.disconnect();
     }
-    for (final entry in _effects.entries.toList()) {
-      try {
-        entry.key.stop();
-      } catch (_) {}
-      entry.key.disconnect();
-      entry.value.disconnect();
-    }
     _speechTracks.clear();
-    _effects.clear();
     _setAudible(false);
     restoreAudioSession();
     _buffers.clear();
