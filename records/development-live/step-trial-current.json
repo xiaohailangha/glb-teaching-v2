@@ -1,38 +1,38 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-04T03:23:46.123Z",
-  "status": "v23-sample-aligned-nickname-prefixes",
+  "verifiedAt": "2026-12-04T06:02:28.545Z",
+  "status": "v24-ios-playback-route-and-local-classroom-effects",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v23",
-    "mainSha256": "b0944ec6a0d724abe0721004b17329af7067b423f985aaf888a422c670885767",
-    "mainFile": "main.b0944ec6a0d724ab.dart.js",
-    "bootstrapFile": "flutter_bootstrap.ec7bba6d7e4cdad4.js",
-    "indexFile": "index.4e7f5d0ae543c758.html"
+    "revision": "step-trial-20261201-v24",
+    "mainSha256": "611cea962b481a4d50e041a74dc9ea0fc4cc2596d04d79d5e3f4e7dbca05017f",
+    "mainFile": "main.611cea962b481a4d.dart.js",
+    "bootstrapFile": "flutter_bootstrap.553ab4e8fa3e3c90.js",
+    "indexFile": "index.c574e38ff642678d.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "cd9ff6edff85778c8ac1230d598a518347e1325a",
+    "app": "6a7b5dff14cc709f5eafd6dbf36eb33bbae394a7",
     "server": "7ad023e9d7a8cba526259ae14d360f0b91abf206"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v22",
-      "mainSha256": "580cf7417d9c3c8593610d77e4658c163ce346d0acd903bb2eea60f04f23d085",
-      "mainFile": "main.580cf7417d9c3c85.dart.js",
-      "bootstrapFile": "flutter_bootstrap.edfefae4c3d2cebb.js",
-      "indexFile": "index.1111781f2263629a.html"
+      "revision": "step-trial-20261201-v23",
+      "mainSha256": "b0944ec6a0d724abe0721004b17329af7067b423f985aaf888a422c670885767",
+      "mainFile": "main.b0944ec6a0d724ab.dart.js",
+      "bootstrapFile": "flutter_bootstrap.ec7bba6d7e4cdad4.js",
+      "indexFile": "index.4e7f5d0ae543c758.html"
     },
-    "backendContentSha256": "fc23e0879ecd16eddb4d53d057cc1f677257332f4468567c5abc91daaa35b47c",
+    "backendContentSha256": "86f3274df5c8b0e49cb1590f21d6c1fb3fa58a45b26f0db99c05641cfdd06b87",
     "evidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v23/evidence/previous-v22-status.json",
-      "sha256": "b9718e33a665e86cd85d6f5f6195de843e89a3a927e4d65e6245f02edf88ad80"
+      "path": "../media/trial-releases/step-trial-20261201-v24/evidence/previous-v23-status.json",
+      "sha256": "234c0ed63d3766055af5bb00e429f2d763543a1c51955c21a8a02eb747ebf000"
     },
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v23-86f3274df5c8"
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v24-86f3274df5c8"
   },
   "lessons": [
     {
@@ -98,7 +98,7 @@
     "publicFiles": 506,
     "unchangedTeachingMp3": 79,
     "publicFeedbackCount": 422,
-    "combinedManifestSha256": "c441be46f73dbd911d1ad256be7a60abaa34518e8593fc6565cdb0e234f9e0a7",
+    "combinedManifestSha256": "925a54fdedf97cc08cdd279216d9a39092ddd83361d5a8c6a275de58c619335d",
     "voice": 403008,
     "feedbackPools": {
       "path": "feedback-pools.json",
@@ -122,11 +122,11 @@
       "closing": 35
     },
     "teachingProof": {
-      "path": "../media/trial-releases/step-trial-20261201-v23/media-assembly.json",
-      "sha256": "0816285d70cc98be392f909793cde39d6c54a4097b843df38c6dcfd3c3533fd7"
+      "path": "../media/trial-releases/step-trial-20261201-v24/media-assembly.json",
+      "sha256": "8e698307a8711923cc6f3d73e64f282a29d22d5434f60e8054b537c259543bca"
     },
     "legacyPoolsSynthesized": 0,
-    "unchangedFeedbackMp3": 410,
+    "unchangedFeedbackMp3": 422,
     "unchangedLessonFiles": 3,
     "openingProduction": {
       "path": "../media/trial-releases/step-trial-20261201-v23/evidence/feedback-audio.json",
@@ -333,14 +333,14 @@
     "keepsDistinctAudioAcrossDeckCycles": true
   },
   "localVerification": {
-    "server": 195,
     "app": 7,
     "tools": 80,
-    "flutter": 336,
+    "flutter": 340,
     "flutterTrial": 3,
+    "serverBaselineFromV23": 195,
     "verification": {
-      "path": "../media/trial-releases/step-trial-20261201-v23/evidence/verification.json",
-      "sha256": "af623d573677a5b36c14e102f7f822d7eade0d5980b43e510905ad73103b2ed7"
+      "path": "../media/trial-releases/step-trial-20261201-v24/evidence/verification.json",
+      "sha256": "4d93a4c537b08a3676ecd387506299cc914d24522662bbbfffa4ec7dd4abbb16"
     }
   },
   "publicVerification": {
@@ -365,7 +365,7 @@
     "formalAdminRestarts": 0,
     "continuity": {
       "intervalMs": 500,
-      "probes": 16,
+      "probes": 14,
       "routes": [
         "/scene/",
         "/api/auth/status"
@@ -375,16 +375,24 @@
     "modelParts": 89,
     "modelContractUnchanged": true,
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v23/deploy/published.json",
-      "sha256": "bd2e59e6dfa971019944ce9dd91cd061b32260784a0940391ea7de0eea74830c"
+      "path": "../media/trial-releases/step-trial-20261201-v24/deploy/published.json",
+      "sha256": "07a8e14b16afadf61061ce3e3f446ba2fb8f93eed285104bc55cd88606b14ce6"
     },
     "releaseProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v23/evidence/probes/release-post.json",
-      "sha256": "b506020709bec827497b5ffb76775bf768ecc65a183aef22060c85af49502c72"
+      "path": "../media/trial-releases/step-trial-20261201-v24/evidence/probes/release-post.json",
+      "sha256": "a407010bbd150be9099e4af7b7f3744d8e9b059b29a55c2122ffcef8769d65ac"
     },
     "finalProtection": {
-      "path": "../media/trial-releases/step-trial-20261201-v23/evidence/formal-final/remote-baseline.json",
-      "sha256": "dc2ac0687ae83abe5d88570cca82619496ce5cb2667ae7d61bd75b31de4ef1e8"
+      "path": "../media/trial-releases/step-trial-20261201-v24/evidence/formal-final/remote-baseline.json",
+      "sha256": "5368583c7aa6f631e9d18fe81611f6f108c49781788f41bff192fccd91baa882"
+    },
+    "frontendOnly": true,
+    "trialBackendRestarts": 0,
+    "trialBackendProcess": {
+      "5298": {
+        "pid": 3213115,
+        "startTicks": "303185195"
+      }
     }
   },
   "rollout": {
@@ -400,7 +408,67 @@
     "formalPilotRealPhoneAcceptance": false,
     "iphoneAcceptancePending": true,
     "realIphoneV22Verified": false,
-    "next": "V23 awaits an iPhone listening check for the named opening, correct-answer feedback and closing.",
-    "realIphoneV23Verified": false
+    "next": "V24 awaits iPhone Safari speaker-volume checks at closing and vocabulary word/IPA replay, and subjective Leo/effect loudness checks.",
+    "realIphoneV23Verified": false,
+    "realIphoneV24Verified": false
+  },
+  "audioSession": {
+    "completeSequence": [
+      "releaseCapture",
+      "playback",
+      "completeEffect",
+      "closingVoice"
+    ],
+    "vocabularyWordAndIpaRoute": "playback",
+    "practiceCaptureRoute": "play-and-record",
+    "micReadyEndsBeforeCapture": true,
+    "micReadyOutputDrainMsRange": [
+      30,
+      120
+    ],
+    "browserUsesInstrumentedAudioSession": true,
+    "classroomBrowser": {
+      "path": "../media/trial-releases/step-trial-20261201-v24/evidence/browser-v24-layout.json",
+      "sha256": "ecd190d7451f69fd297c360ef69b98c02117a16c23eeb508e28c8d8b70e87885"
+    }
+  },
+  "effects": {
+    "pass": {
+      "nodes": 2,
+      "durationMs": 180,
+      "peakGain": 0.23,
+      "route": "play-and-record"
+    },
+    "celebrate": {
+      "nodes": 4,
+      "durationMs": 268,
+      "peakGain": 0.23,
+      "route": "play-and-record"
+    },
+    "softRetry": {
+      "nodes": 2,
+      "durationMs": 122,
+      "peakGain": 0.17,
+      "route": "play-and-record"
+    },
+    "complete": {
+      "nodes": 4,
+      "durationMs": 412.00000000000006,
+      "peakGain": 0.22000000000000003,
+      "route": "playback"
+    },
+    "micReady": {
+      "nodes": 1,
+      "durationMs": 56.00000000000005,
+      "peakGain": 0.17,
+      "route": "play-and-record"
+    },
+    "localSynthesis": true,
+    "downloadedFiles": 0,
+    "cancelDisconnectsNodes": true,
+    "probe": {
+      "path": "../media/trial-releases/step-trial-20261201-v24/evidence/browser-effects.json",
+      "sha256": "f6b35fcd50d0713fe9849acb74daac9b456b07f695a32a7e0f98582e7dded43c"
+    }
   }
 }
