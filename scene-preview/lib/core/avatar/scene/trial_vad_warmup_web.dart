@@ -7,8 +7,8 @@ Future<void>? _warming;
 final _warmed = <String>{};
 const _resources = [
   'ort.wasm.min.js',
-  'ort.wasm-simd-threaded.mjs',
-  'ort.wasm-simd-threaded.wasm',
+  'ort-wasm-simd-threaded.mjs',
+  'ort-wasm-simd-threaded.wasm',
   'silero_vad.onnx',
 ];
 

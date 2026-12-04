@@ -270,3 +270,11 @@ test('disposing aborts an in-flight download and prevents retry or initializatio
  assert.equal(aborted,true);
  assert.deepEqual(h.messages.map(event=>event.type),['disposed']);
 });
+
+test('page warmup uses the exact published ORT and Silero filenames',()=>{
+ const warmup=fs.readFileSync(new URL('../scene-preview/lib/core/avatar/scene/trial_vad_warmup_web.dart',import.meta.url),'utf8');
+ const resources=warmup.match(/const _resources = \[([\s\S]*?)\];/)[1];
+ const names=[...resources.matchAll(/'([^']+)'/g)].map(row=>row[1]);
+ assert.deepEqual(names,['ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','silero_vad.onnx']);
+ for(const name of names)assert(fs.existsSync(new URL(name,directory)),name);
+});
