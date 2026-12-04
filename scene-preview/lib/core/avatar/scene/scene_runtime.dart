@@ -1456,6 +1456,7 @@ class SceneRuntime extends ChangeNotifier {
   ValueListenable<TrialTilt>? spatialView;
 
   final trialCameraFocus = TrialCameraFocus();
+  TrialCameraViewport? trialViewport;
 
   PerspectiveCamera camera() {
     final tilt = spatialView?.value ?? neutralTrialTilt;
@@ -1469,7 +1470,7 @@ class SceneRuntime extends ChangeNotifier {
         math.max(1, .59 / (aspect * (centeredTeaching ? .9 : .55)));
     if (welcomeMix > 0) {
       final portrait = aspect < 1;
-      return _WelcomeCamera(
+      return _StageCamera(
         ui.lerpDouble(distance, portrait ? 3.8 : 2.35, welcomeMix)!,
         ui.lerpDouble(
           1.64 - (distance - baseDistance) * .195,
@@ -1479,15 +1480,18 @@ class SceneRuntime extends ChangeNotifier {
         ui.lerpDouble(-.56, portrait ? 0 : -.45, welcomeMix)!,
         (portrait ? .20 : 0) * welcomeMix,
         tilt,
+        trialViewport,
       );
     }
-    return _TeachingCamera(
+    return _StageCamera(
       distance,
       1.64 - (distance - baseDistance) * .195,
       // Center the complete silhouette in its lane. Left-edge alignment used
       // to push animated hair against the viewport and visibly crop it.
       centeredTeaching ? 0 : -.56,
+      0,
       tilt,
+      trialViewport,
     );
   }
 
@@ -1549,17 +1553,42 @@ class _PoseDriver extends Component {
   void tick(double dt) => runtime.applyProceduralPose(dt);
 }
 
-class _TeachingProjection extends PerspectiveProjection {
-  _TeachingProjection(this.offset)
+/// Projects the original teaching rectangle onto the full scene surface.
+class TrialCameraViewport {
+  TrialCameraViewport(ui.Rect framing, ui.Size surface)
+    : widthRatio = framing.width / surface.width,
+      heightRatio = framing.height / surface.height,
+      centerX = 2 * framing.center.dx / surface.width - 1,
+      centerY = 1 - 2 * framing.center.dy / surface.height;
+
+  final double widthRatio, heightRatio, centerX, centerY;
+}
+
+class _StageProjection extends PerspectiveProjection {
+  _StageProjection(this.x, this.y, this.viewport)
     : super(fovRadiansY: 30 * math.pi / 180, near: .05, far: 12);
+
+  final double x, y;
+  final TrialCameraViewport? viewport;
+
   @override
   vm.Matrix4 getProjectionMatrix(double aspectRatio, {vm.Vector2? jitter}) {
     final m = super.getProjectionMatrix(aspectRatio, jitter: jitter);
-    m[8] += offset;
+    final framing = viewport;
+    if (framing == null) {
+      m[8] += x;
+      m[9] += y;
+      return m;
+    }
+    // The base lens already widens with the full surface's aspect. Scale
+    // both axes by the height ratio to retain the original pixels per meter.
+    // Reproject the old lens shift and then place its center in full-screen NDC.
+    m[0] *= framing.heightRatio;
+    m[5] *= framing.heightRatio;
+    m[8] += x * framing.widthRatio + framing.centerX;
+    m[9] += y * framing.heightRatio + framing.centerY;
     return m;
   }
-
-  final double offset;
 }
 
 class TrialCameraFocus {
@@ -1593,37 +1622,20 @@ vm.Vector3 trialOrbit(double distance, double height, TrialTilt tilt) {
   return vm.Vector3(radius * math.sin(yaw), height, -radius * math.cos(yaw));
 }
 
-class _TeachingCamera extends PerspectiveCamera {
-  _TeachingCamera(double distance, double height, this.offset, TrialTilt tilt)
-    : super(
+class _StageCamera extends PerspectiveCamera {
+  _StageCamera(
+    double distance,
+    double height,
+    double x,
+    double y,
+    TrialTilt tilt,
+    TrialCameraViewport? viewport,
+  ) : projection = _StageProjection(x, y, viewport),
+      super(
         position: trialOrbit(distance, height, tilt),
         target: vm.Vector3(0, height - .02, 0),
       );
-  @override
-  PerspectiveProjection get projection => _TeachingProjection(offset);
-  final double offset;
-}
 
-class _WelcomeProjection extends PerspectiveProjection {
-  _WelcomeProjection(this.x, this.y)
-    : super(fovRadiansY: 30 * math.pi / 180, near: .05, far: 12);
-  final double x, y;
   @override
-  vm.Matrix4 getProjectionMatrix(double aspectRatio, {vm.Vector2? jitter}) {
-    final m = super.getProjectionMatrix(aspectRatio, jitter: jitter);
-    m[8] += x;
-    m[9] += y;
-    return m;
-  }
-}
-
-class _WelcomeCamera extends PerspectiveCamera {
-  _WelcomeCamera(double distance, double height, this.x, this.y, TrialTilt tilt)
-    : super(
-        position: trialOrbit(distance, height, tilt),
-        target: vm.Vector3(0, height - .02, 0),
-      );
-  final double x, y;
-  @override
-  PerspectiveProjection get projection => _WelcomeProjection(x, y);
+  final PerspectiveProjection projection;
 }

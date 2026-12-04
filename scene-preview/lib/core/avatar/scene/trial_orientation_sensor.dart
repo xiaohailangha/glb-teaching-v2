@@ -1,10 +1,4 @@
-typedef TrialGravitySample = ({
-  double x,
-  double y,
-  double z,
-  int angle,
-  double seconds,
-});
+typedef TrialGravitySample = ({double x, double y, double z, int angle});
 
 int trialScreenAngle({int? screen, int? legacy, bool apple = false}) {
   // Apple's original ScreenOrientation and window.orientation used opposite

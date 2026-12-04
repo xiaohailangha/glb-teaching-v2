@@ -132,10 +132,19 @@ class _AvatarViewState extends State<AvatarView>
         final layout = LessonLayout(size.biggest, safe: safe);
         // Balance visible space from the safe screen edge to the teaching
         // text, rather than centering inside an already inset hit target.
-        final area = widget.teachingLayout
-            ? layout.avatarViewport
-            : Offset.zero & size.biggest;
-        runtime.aspect = area.width / area.height;
+        final full = Offset.zero & size.biggest;
+        final framing = widget.teachingLayout ? layout.avatarViewport : full;
+        // Preserve the teaching camera's original framing while removing its
+        // rectangular clip. Formal and portrait views use their existing area.
+        final wideTrial =
+            widget.weatherMode != null &&
+            widget.teachingLayout &&
+            full.width > full.height;
+        runtime.trialViewport = wideTrial
+            ? TrialCameraViewport(framing, full.size)
+            : null;
+        final area = wideTrial ? full : framing;
+        runtime.aspect = framing.width / framing.height;
         runtime.centeredTeaching = widget.teachingLayout;
         runtime.background.enabled = !widget.teachingLayout;
         runtime.background.reduced = MediaQuery.disableAnimationsOf(context);
@@ -145,14 +154,6 @@ class _AvatarViewState extends State<AvatarView>
         if (!showScene && weather == null) {
           return const SizedBox.expand();
         }
-        final textShade = weather == null
-            ? Colors.transparent
-            : trialStudioReadingShade(_studioGradient);
-        final shadeLeft = (layout.reading.left - 32.0).clamp(
-          0.0,
-          size.maxWidth,
-        );
-        final shadeWidth = size.maxWidth - shadeLeft;
         return DecoratedBox(
           decoration: BoxDecoration(gradient: _studioGradient),
           child: Stack(
@@ -172,14 +173,12 @@ class _AvatarViewState extends State<AvatarView>
                       return ListenableBuilder(
                         listenable: Listenable.merge([
                           spatial,
-                          snow?.voiceLevel,
                           snow?.gustPulse,
                         ]),
                         builder: (_, _) => WeatherAtmosphere(
                           mode: mode,
                           paused: (paused?.value ?? false) || !_foreground,
                           tiltX: spatial?.value.x ?? 0,
-                          voiceLevel: snow?.voiceLevel.value ?? 0,
                           gustPulse: snow?.gustPulse.value ?? 0,
                         ),
                       );
@@ -208,23 +207,6 @@ class _AvatarViewState extends State<AvatarView>
                                   cold: event.cold,
                                 ),
                         ),
-                ),
-              if (textShade != Colors.transparent && shadeWidth > 0)
-                Positioned(
-                  left: shadeLeft,
-                  right: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Colors.transparent, textShade, textShade],
-                          stops: [0, (32 / shadeWidth).clamp(0.0, 1.0), 1],
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
               if (showScene)
                 Positioned.fromRect(

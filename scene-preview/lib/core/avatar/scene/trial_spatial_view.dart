@@ -24,73 +24,51 @@ double screenLateralGravity(TrialGravitySample sample) =>
 double _gravityDegrees(double lateral) =>
     math.asin((lateral / _standardGravity).clamp(-1.0, 1.0)) * 180 / math.pi;
 
-/// Center on the current grip. Track it gently while moving, and recenter
-/// once the new grip has held still long enough to be intentional.
+/// Screen-relative roll around the real horizon. Holding an angle does
+/// not affect the zero point used for subsequent readings.
 class TrialTiltFilter {
-  static const _recenterAfter = 3.2;
-  double? _raw, _baseline, _held, _filteredLateral;
-  int? _orientation;
-  double _stationary = 0, _velocity = 0;
+  double _target = 0, _smoothed = 0, _velocity = 0;
   TrialTilt value = neutralTrialTilt;
 
   bool sample(TrialGravitySample sample) {
-    final lateral = screenLateralGravity(sample);
-    if (_orientation != sample.angle || _baseline == null) {
-      _orientation = sample.angle;
-      _filteredLateral = lateral;
-      _raw = _baseline = _held = _gravityDegrees(lateral);
-      _stationary = 0;
-    } else {
-      final old = _filteredLateral!;
-      // Projection is linear, so smoothing the screen component before asin
-      // filters the gravity vector without any angle wrap or Euler conversion.
-      final gain = 1 - math.exp(-sample.seconds.clamp(.001, .10) / .115);
-      _filteredLateral = old + (lateral - old) * gain;
-      _raw = _gravityDegrees(_filteredLateral!);
-    }
-    return value.x != 0 || _velocity != 0 || (_raw! - _held!).abs() > .5;
+    final degrees = _gravityDegrees(screenLateralGravity(sample));
+    _target = degrees.sign * ((degrees.abs() - 2) / 20).clamp(0.0, 1.0);
+    if (_target.abs() < 1e-10) _target = 0.0;
+    return !settled;
   }
 
-  void recenter() {
-    _raw = _baseline = _held = _filteredLateral = null;
-    _stationary = 0;
+  void clear() {
+    _target = _smoothed = 0;
   }
 
   TrialTilt advance(double seconds) {
-    var target = 0.0;
-    if (_raw case final raw?) {
-      if ((raw - (_held ?? raw)).abs() > .5) {
-        _held = raw;
-        _stationary = 0;
-      }
-      _stationary += seconds;
-      final base = _baseline ?? raw;
-      final dx = raw - base;
-      if (_stationary >= _recenterAfter) {
-        _baseline = raw;
-      } else {
-        _baseline = base + dx * (1 - math.exp(-seconds / 4.5));
-        target = (dx / 12).clamp(-1.0, 1.0);
-      }
+    var position = value.x;
+    if (_target * position < 0 || _target * _smoothed < 0) {
+      // A real crossover cannot keep presenting the previous direction.
+      position = _smoothed = _velocity = 0;
     }
+    final gain = 1 - math.exp(-seconds / .12);
+    _smoothed += (_target - _smoothed) * gain;
+    if ((_target - _smoothed).abs() < .0001) _smoothed = _target;
+
     // Exact critically damped spring for stable updates across frame rates.
     final decay = math.exp(-18 * seconds);
-    final error = value.x - target;
+    final error = position - _smoothed;
     final impulse = _velocity + 18 * error;
     final offset = (error + impulse * seconds) * decay;
     final speed = (_velocity - 18 * impulse * seconds) * decay;
-    if (offset.abs() < .0005 && speed.abs() < .01) {
+    final next = _smoothed + offset;
+    final side = _target == 0 ? position.sign : _target.sign;
+    if (next * side <= 0 || (offset.abs() < .0005 && speed.abs() < .01)) {
       _velocity = 0;
-      return value = (x: target, y: 0.0);
+      return value = (x: _smoothed, y: 0.0);
     }
     _velocity = speed;
-    return value = (x: (target + offset).clamp(-1.0, 1.0), y: 0.0);
+    return value = (x: next.clamp(-1.0, 1.0), y: 0.0);
   }
 
   bool get settled =>
-      (_raw == null || _stationary >= _recenterAfter) &&
-      value == neutralTrialTilt &&
-      _velocity == 0;
+      value.x == _target && _smoothed == _target && _velocity == 0;
 }
 
 class TrialSpatialView extends ValueNotifier<TrialTilt> {
@@ -145,7 +123,7 @@ class TrialSpatialView extends ValueNotifier<TrialTilt> {
     _unlisten?.call();
     _unlisten = null;
     _signalTimer?.cancel();
-    _filter.recenter();
+    _filter.clear();
     if (value != neutralTrialTilt) _animate();
   }
 

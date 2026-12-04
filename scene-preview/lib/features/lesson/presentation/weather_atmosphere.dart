@@ -17,7 +17,6 @@ class WeatherAtmosphere extends StatefulWidget {
     required this.mode,
     this.paused = false,
     this.tiltX = 0.0,
-    this.voiceLevel = 0.0,
     this.gustPulse = 0,
   });
 
@@ -25,7 +24,7 @@ class WeatherAtmosphere extends StatefulWidget {
   final bool paused;
 
   /// Normalized horizontal device tilt in [-1.0, 1.0] for Snow Globe drift.
-  final double tiltX, voiceLevel;
+  final double tiltX;
   final int gustPulse;
 
   @override
@@ -69,7 +68,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
 
   Size _size = Size.zero;
   Duration? _lastTick;
-  double _elapsed = 0, _voiceWind = 0, _nextVoiceGustAt = 0;
+  double _elapsed = 0;
   bool _gustPending = false;
 
   bool get _active =>
@@ -94,8 +93,6 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
   void didUpdateWidget(covariant WeatherAtmosphere oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mode != widget.mode) {
-      _voiceWind = 0;
-      _nextVoiceGustAt = 0;
       _gustPending = false;
       if (widget.mode == WeatherAtmosphereMode.snow) {
         _initSnowbank();
@@ -257,12 +254,10 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     }
   }
 
-  void _liftSnowGust({bool fromVoice = false}) {
+  void _liftSnowGust() {
     final r = _gustRandom;
-    final count = fromVoice ? 6 + r.nextInt(3) : 14 + r.nextInt(5);
-    final center = fromVoice
-        ? .21 + r.nextDouble() * .49
-        : .30 + (r.nextDouble() - .5) * .12;
+    final count = 14 + r.nextInt(5);
+    final center = .30 + (r.nextDouble() - .5) * .12;
     for (var i = 0; i < count; i++) {
       final spread = (r.nextDouble() - .5) * .34;
       final x = _size.width * (center + spread);
@@ -271,13 +266,12 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
         _SnowSpark(
           x: x,
           y: _size.height - _snowHeightAt(x) - .8,
-          vx: (fromVoice ? 38 : 13) + r.nextDouble() * 26 + spread * 68,
+          vx: 13 + r.nextDouble() * 26 + spread * 68,
           vy: -_gustGravity * life * .60,
           r: .54 + r.nextDouble() * .72,
           alpha: .25 + r.nextDouble() * .29,
           life: life,
           gust: true,
-          fromVoice: fromVoice,
         ),
       );
     }
@@ -287,14 +281,6 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     if (_gustPending) {
       _gustPending = false;
       _liftSnowGust();
-    }
-    final voice = widget.voiceLevel.clamp(0.0, 1.0);
-    final targetWind = voice > .05 ? math.pow(voice, .75).toDouble() : 0.0;
-    _voiceWind += (targetWind - _voiceWind) * (1 - math.exp(-dt * 14));
-    if (_voiceWind < .001) _voiceWind = 0;
-    if (targetWind > 0 && _voiceWind > .42 && _elapsed >= _nextVoiceGustAt) {
-      _nextVoiceGustAt = _elapsed + .18;
-      _liftSnowGust(fromVoice: true);
     }
     final target = _targetFlakeCount;
     if (_flakes.length < target) {
@@ -315,11 +301,6 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
             (math.sin(_elapsed * f.swayFreq + f.swayPhase) * f.swayAmp +
                 tilt * (26 + f.z * 28)) *
             dt;
-        if (_voiceWind > 0) {
-          final swirl = math.sin(_elapsed * 2.6 + f.y * .025 + f.swayPhase);
-          f.x += _voiceWind * (110 + f.z * 145 + swirl * 12) * dt;
-          f.y += _voiceWind * (-22 + swirl * 4) * dt;
-        }
       } else {
         f.vy += _snowGravity * dt;
         f.y += f.vy * dt;
@@ -543,11 +524,10 @@ class _SnowSpark {
     required this.alpha,
     required this.life,
     this.gust = false,
-    this.fromVoice = false,
   });
   double x, y, vx, vy, age = 0;
   final double r, alpha, life;
-  final bool gust, fromVoice;
+  final bool gust;
 }
 
 class _SnowPuff {

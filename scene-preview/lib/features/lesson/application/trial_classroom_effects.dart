@@ -18,7 +18,6 @@ class TrialClassroomEffects {
       milestones.contains(count) || count > 100 && count % 20 == 0;
 
   final Future<SharedPreferences>? _preferences;
-  final voiceLevel = ValueNotifier<double>(0);
   final gustPulse = ValueNotifier<int>(0);
   final fireworks = ValueNotifier<TrialFirework?>(null);
   Future<void> _writes = Future<void>.value();
@@ -28,7 +27,6 @@ class TrialClassroomEffects {
 
   void resetPresentation() {
     _epoch++;
-    voiceLevel.value = 0;
     fireworks.value = null;
     _cold?.cancel();
     _cold = null;
@@ -63,7 +61,6 @@ class TrialClassroomEffects {
   void dispose() {
     _disposed = true;
     _cold?.cancel();
-    voiceLevel.dispose();
     gustPulse.dispose();
     fireworks.dispose();
   }

@@ -62,7 +62,6 @@ class _WebOrientationSensor implements TrialOrientationSensor {
     // Android exposes the accelerometer convention (screen-up Z is positive).
     // Normalize the whole vector once; its instantaneous Z cannot set polarity.
     final polarity = apple ? -1.0 : 1.0;
-    double? lastTime;
     final callback = ((web.DeviceMotionEvent event) {
       final gravity = event.accelerationIncludingGravity;
       final x = gravity?.x, y = gravity?.y, z = gravity?.z;
@@ -74,17 +73,11 @@ class _WebOrientationSensor implements TrialOrientationSensor {
           !z.isFinite ||
           x * x + y * y + z * z < 1)
         return;
-      final now = event.timeStamp;
-      final seconds = lastTime == null || now <= lastTime!
-          ? 1.0 / 60
-          : ((now - lastTime!) / 1000).clamp(.001, .10);
-      lastTime = now;
       onSample((
         x: x * polarity,
         y: y * polarity,
         z: z * polarity,
         angle: _screenAngle(apple),
-        seconds: seconds,
       ));
     }).toJS;
     web.window.addEventListener('devicemotion', callback);

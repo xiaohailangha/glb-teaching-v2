@@ -262,7 +262,6 @@ class LessonSession extends LessonController {
   bool get waiting => phase == LessonPhase.waiting;
   @override
   void notifyListeners() {
-    if (!waiting) classroomEffects?.voiceLevel.value = 0;
     avatar.setRenderIdle(
       phase != LessonPhase.playing &&
           phase != LessonPhase.feedback &&
@@ -546,12 +545,6 @@ class LessonSession extends LessonController {
     final level = waiting && speaking.active.value
         ? speaking.micLevel.value.clamp(0.0, 1.0)
         : 0.0;
-    final visual = classroomEffects?.voiceLevel;
-    if (visual != null) {
-      visual.value = level == 0
-          ? 0
-          : visual.value + (level - visual.value) * .62;
-    }
     final raised = level >= .08;
     if (_micRaised == raised) return;
     _micRaised = raised;
@@ -610,7 +603,6 @@ class LessonSession extends LessonController {
         !speaking.active.value ||
         _publicDeck == null) {
       if (!waiting || !speaking.active.value) {
-        classroomEffects?.voiceLevel.value = 0;
         _micRaised = false;
       }
       return;

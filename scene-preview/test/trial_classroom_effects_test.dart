@@ -9,107 +9,69 @@ import 'package:snow_speaks/features/lesson/presentation/lesson_fireworks.dart';
 import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart';
 
 void main() {
-  testWidgets(
-    'strong voice substantially pushes and lifts snow, and separately throttles snowbank bursts',
-    (tester) async {
-      const size = Size(844, 310);
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = size;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('only a pass pulse emits the short celebratory snow gust', (
+    tester,
+  ) async {
+    const size = Size(844, 310);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      Future<void> weather(
-        String key,
-        double voice,
-        int gust, [
-        WeatherAtmosphereMode mode = WeatherAtmosphereMode.snow,
-      ]) => tester.pumpWidget(
-        MaterialApp(
-          home: WeatherAtmosphere(
-            key: ValueKey(key),
-            mode: mode,
-            voiceLevel: voice,
-            gustPulse: gust,
-          ),
+    Future<void> weather(
+      String key,
+      int gust, [
+      WeatherAtmosphereMode mode = WeatherAtmosphereMode.snow,
+    ]) => tester.pumpWidget(
+      MaterialApp(
+        home: WeatherAtmosphere(
+          key: ValueKey(key),
+          mode: mode,
+          gustPulse: gust,
         ),
-      );
-      dynamic painter() => tester
-          .widget<CustomPaint>(
-            find.descendant(
-              of: find.byType(WeatherAtmosphere),
-              matching: find.byType(CustomPaint),
-            ),
-          )
-          .painter;
-      Future<void> frame([int count = 1]) async {
-        for (var i = 0; i < count; i++) {
-          await tester.pump(const Duration(milliseconds: 16));
-        }
+      ),
+    );
+    dynamic painter() => tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(WeatherAtmosphere),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter;
+    Future<void> frame([int count = 1]) async {
+      for (var i = 0; i < count; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
       }
+    }
 
-      Future<Offset> drift(String key, double voice) async {
-        await weather(key, voice, 0);
-        await frame(18);
-        final dynamic flake = (painter().flakes as List).first;
-        return Offset(flake.x as double, flake.y as double);
-      }
-
-      final still = await drift('still', 0);
-      expect(await drift('below-threshold', .05), still);
-      expect(
-        (await drift('above-threshold', .055)).dx,
-        greaterThan(still.dx + 3),
-      );
-      final blown = await drift('spoken', .80);
-      expect(blown.dx, greaterThan(still.dx + 28));
-      expect(blown.dy, lessThan(still.dy - 3));
-      Iterable<dynamic> sparks() => (painter().snowSparks as List).where(
-        (spark) => (spark.gust as bool) && !(spark.fromVoice as bool),
-      );
-      Iterable<dynamic> breath() => (painter().snowSparks as List).where(
-        (spark) => spark.fromVoice as bool,
-      );
-      await weather('throttled', 0, 0);
-      await frame(2);
-      await weather('throttled', .8, 0);
-      for (var i = 0; i < 10 && breath().isEmpty; i++) {
-        await frame();
-      }
-      final first = breath().length;
-      expect(first, inInclusiveRange(6, 8));
-      expect(breath().every((spark) => spark.vy < 0), isTrue);
-      await frame(10); // 160 ms cannot launch a second burst.
-      expect(breath().length, first);
-      await frame(3);
-      expect(breath().length - first, inInclusiveRange(6, 8));
-      await weather('throttled', 0, 0);
-      final remaining = breath().length;
-      await frame(15);
-      expect(breath().length, remaining);
-      expect(sparks(), isEmpty);
-      await weather('throttled', 0, 1);
-      await frame();
-      expect(sparks().length, inInclusiveRange(14, 18));
-      expect(
-        sparks().every((s) => s.life >= .65 && s.life <= 1.05 && s.vy < 0),
-        isTrue,
-      );
-      final x = sparks().first.x as double;
-      await frame(4);
-      expect(sparks().first.x, isNot(x));
-      final count = sparks().length;
-      await weather('throttled', 0, 1);
-      await frame();
-      expect(sparks().length, count);
-      await frame(72);
-      expect(sparks(), isEmpty);
-      await weather('throttled', 1, 2, WeatherAtmosphereMode.rain);
-      await frame(3);
-      expect((painter().drops as List), isNotEmpty);
-      expect(sparks(), isEmpty);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+    Iterable<dynamic> sparks() =>
+        (painter().snowSparks as List).where((spark) => spark.gust as bool);
+    await weather('studio', 0);
+    await frame(20);
+    expect(sparks(), isEmpty);
+    await weather('studio', 1);
+    await frame();
+    expect(sparks().length, inInclusiveRange(14, 18));
+    expect(
+      sparks().every((s) => s.life >= .65 && s.life <= 1.05 && s.vy < 0),
+      isTrue,
+    );
+    final x = sparks().first.x as double;
+    await frame(4);
+    expect(sparks().first.x, isNot(x));
+    final count = sparks().length;
+    await weather('studio', 1);
+    await frame();
+    expect(sparks().length, count);
+    await frame(72);
+    expect(sparks(), isEmpty);
+    await weather('studio', 2, WeatherAtmosphereMode.rain);
+    await frame(3);
+    expect((painter().drops as List), isNotEmpty);
+    expect(sparks(), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   test('board attention is an independent arc and idle reactions ease out before resuming', () {
     final reaction = TrialReaction();

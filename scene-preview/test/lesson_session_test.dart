@@ -2750,7 +2750,6 @@ void main() {
         expect(rig.player.plays, hasLength(2));
         expect(rig.speaking.active.value, isTrue);
         rig.speaking.micLevel.value = .23;
-        expect(effects.voiceLevel.value, closeTo(.23 * .62, 1e-8));
         expect(commands.last['type'], 'trial-idle-stop');
         expect(rig.speaking.active.value, isTrue);
         rig.speaking.voiceDetected.value = true;
