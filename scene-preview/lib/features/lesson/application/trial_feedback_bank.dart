@@ -23,6 +23,7 @@ class TrialFeedbackBank {
   Future<void>? _loading;
   bool _closed = false;
   final _reads = <String, Future<Uint8List>>{};
+  final _cachePauses = <Timer, Completer<void>>{};
 
   Future<void> load(Map descriptor) => _loading ??= _load(descriptor);
 
@@ -64,12 +65,24 @@ class TrialFeedbackBank {
         } catch (_) {
           // Playback can fetch and verify the same clip on demand.
         }
-        await Future<void>.delayed(const Duration(milliseconds: 25));
+        if (_closed) return;
+        final paused = Completer<void>();
+        final timer = Timer(const Duration(milliseconds: 25), paused.complete);
+        _cachePauses[timer] = paused;
+        await paused.future;
+        _cachePauses.remove(timer);
       }
     }
 
     await Future.wait([worker(), worker()]);
   }
 
-  void dispose() => _closed = true;
+  void dispose() {
+    _closed = true;
+    for (final entry in _cachePauses.entries) {
+      entry.key.cancel();
+      if (!entry.value.isCompleted) entry.value.complete();
+    }
+    _cachePauses.clear();
+  }
 }

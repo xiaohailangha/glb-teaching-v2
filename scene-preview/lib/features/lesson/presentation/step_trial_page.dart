@@ -71,6 +71,8 @@ class _StepTrialPageState extends State<StepTrialPage>
   TrialFeedbackDeck _addressDeck = TrialFeedbackDeck({});
   late TrialAddressCache _addressCache = TrialAddressCache(widget.auth);
   Future<void>? _addressRequest;
+  Timer? _addressPoll;
+  Completer<void>? _addressWait;
   bool _addressesComplete = false;
   var _leoAddress = LeoClassroomAddress(trialMode: true);
   LessonSession? _session;
@@ -207,10 +209,22 @@ class _StepTrialPageState extends State<StepTrialPage>
       } catch (_) {
         if (!current()) return;
       }
-      await Future<void>.delayed(
+      if (!current()) return;
+      final wait = _addressWait = Completer<void>();
+      _addressPoll = Timer(
         Duration(milliseconds: attempt < 4 ? 500 : 1500),
+        wait.complete,
       );
+      await wait.future;
     }
+  }
+
+  void _cancelAddressWait() {
+    _addressPoll?.cancel();
+    final wait = _addressWait;
+    if (wait != null && !wait.isCompleted) wait.complete();
+    _addressPoll = null;
+    _addressWait = null;
   }
 
   @override
@@ -223,6 +237,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     }
     if (oldWidget.account?.nickname != widget.account?.nickname ||
         oldWidget.account?.id != widget.account?.id) {
+      _cancelAddressWait();
       _addressCache.dispose();
       _addressCache = TrialAddressCache(widget.auth);
       _addressDeck = TrialFeedbackDeck({});
@@ -485,6 +500,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _session?.dispose();
+    _cancelAddressWait();
     _addressCache.dispose();
     _settings.removeListener(_applySettings);
     _settings.dispose();
