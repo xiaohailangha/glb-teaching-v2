@@ -6,12 +6,11 @@ import 'package:snow_speaks/core/avatar/scene/trial_motion.dart';
 import 'package:snow_speaks/core/avatar/scene/trial_reaction.dart';
 import 'package:snow_speaks/features/lesson/application/trial_classroom_effects.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_fireworks.dart';
-import 'package:snow_speaks/features/lesson/presentation/trial_aurora_atmosphere.dart';
 import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart';
 
 void main() {
   testWidgets(
-    'voice moves only falling snow and a new gust lifts 14 to 18 sparks',
+    'strong voice substantially pushes and lifts snow, and separately throttles snowbank bursts',
     (tester) async {
       const size = Size(844, 310);
       tester.view.devicePixelRatio = 1;
@@ -48,19 +47,47 @@ void main() {
         }
       }
 
-      Future<double> drift(String key, double voice) async {
+      Future<Offset> drift(String key, double voice) async {
         await weather(key, voice, 0);
         await frame(18);
-        return (painter().flakes as List).first.x as double;
+        final dynamic flake = (painter().flakes as List).first;
+        return Offset(flake.x as double, flake.y as double);
       }
 
       final still = await drift('still', 0);
-      expect(await drift('below-threshold', .06), closeTo(still, 1e-6));
-      expect(await drift('spoken', .80), greaterThan(still + 4));
-      Iterable<dynamic> sparks() =>
-          (painter().snowSparks as List).where((spark) => spark.gust as bool);
+      expect(await drift('below-threshold', .05), still);
+      expect(
+        (await drift('above-threshold', .055)).dx,
+        greaterThan(still.dx + 3),
+      );
+      final blown = await drift('spoken', .80);
+      expect(blown.dx, greaterThan(still.dx + 28));
+      expect(blown.dy, lessThan(still.dy - 3));
+      Iterable<dynamic> sparks() => (painter().snowSparks as List).where(
+        (spark) => (spark.gust as bool) && !(spark.fromVoice as bool),
+      );
+      Iterable<dynamic> breath() => (painter().snowSparks as List).where(
+        (spark) => spark.fromVoice as bool,
+      );
+      await weather('throttled', 0, 0);
+      await frame(2);
+      await weather('throttled', .8, 0);
+      for (var i = 0; i < 10 && breath().isEmpty; i++) {
+        await frame();
+      }
+      final first = breath().length;
+      expect(first, inInclusiveRange(6, 8));
+      expect(breath().every((spark) => spark.vy < 0), isTrue);
+      await frame(10); // 160 ms cannot launch a second burst.
+      expect(breath().length, first);
+      await frame(3);
+      expect(breath().length - first, inInclusiveRange(6, 8));
+      await weather('throttled', 0, 0);
+      final remaining = breath().length;
+      await frame(15);
+      expect(breath().length, remaining);
       expect(sparks(), isEmpty);
-      await weather('spoken', 0, 1);
+      await weather('throttled', 0, 1);
       await frame();
       expect(sparks().length, inInclusiveRange(14, 18));
       expect(
@@ -71,84 +98,15 @@ void main() {
       await frame(4);
       expect(sparks().first.x, isNot(x));
       final count = sparks().length;
-      await weather('spoken', 0, 1);
+      await weather('throttled', 0, 1);
       await frame();
       expect(sparks().length, count);
       await frame(72);
       expect(sparks(), isEmpty);
-      await weather('spoken', 1, 2, WeatherAtmosphereMode.rain);
+      await weather('throttled', 1, 2, WeatherAtmosphereMode.rain);
       await frame(3);
       expect((painter().drops as List), isNotEmpty);
       expect(sparks(), isEmpty);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
-
-  testWidgets(
-    'aurora fades up at three, grows, fades on a broken streak and supports URL preview',
-    (tester) async {
-      Future<void> aurora(
-        int consecutive, {
-        bool preview = false,
-        bool paused = false,
-        bool reduced = false,
-      }) => tester.pumpWidget(
-        MaterialApp(
-          home: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduced),
-            child: TrialAuroraAtmosphere(
-              consecutive: consecutive,
-              preview: preview,
-              paused: paused,
-            ),
-          ),
-        ),
-      );
-      final paint = find.descendant(
-        of: find.byType(TrialAuroraAtmosphere),
-        matching: find.byType(CustomPaint),
-      );
-      double strength() {
-        final dynamic painter = tester.widget<CustomPaint>(paint).painter;
-        return painter.light.value.strength as double;
-      }
-
-      await aurora(2);
-      await tester.pump(const Duration(seconds: 1));
-      expect(strength(), 0);
-      await aurora(3);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
-      expect(strength(), closeTo(.045, .005));
-      await tester.pump(const Duration(milliseconds: 450));
-      expect(strength(), closeTo(.09, .001));
-      await aurora(4);
-      await tester.pump(const Duration(milliseconds: 900));
-      expect(strength(), closeTo(.125, .001));
-      await aurora(7);
-      await tester.pump(const Duration(milliseconds: 900));
-      expect(strength(), closeTo(.16, .001));
-      await aurora(0);
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(strength(), closeTo(.08, .005));
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(strength(), 0);
-      final preview = TrialAuroraAtmosphere.previewFrom(
-        Uri.parse('https://example.test/scene/step-trial/?aurora=1'),
-      );
-      expect(preview, isTrue);
-      expect(
-        TrialAuroraAtmosphere.previewFrom(Uri.parse('?aurora=0')),
-        isFalse,
-      );
-      await aurora(0, preview: preview);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 900));
-      expect(strength(), closeTo(.125, .001));
-      await aurora(5, paused: true);
-      expect(paint, findsNothing);
-      await aurora(5, reduced: true);
-      expect(paint, findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -194,6 +152,27 @@ void main() {
     expect(focus.at(1.87), closeTo(1, 1e-9));
     focus.retarget(false, 2);
     expect(focus.at(2.35), closeTo(0, 1e-9));
+  });
+
+  test('camera scrub follows immediately, clamps, and resumes its smooth snap from the finger value', () {
+    final focus = TrialCameraFocus();
+    focus.scrub(.30, 1);
+    expect(focus.at(1), .30);
+    focus.scrub(.64, 1.12);
+    expect(focus.at(1.12), .64);
+    expect(focus.at(1.2), .64);
+    focus.retarget(true, 1.2);
+    expect(focus.at(1.2), .64);
+    expect(focus.at(1.375), closeTo(.82, 1e-9));
+    expect(focus.at(1.55), closeTo(1, 1e-9));
+    focus.scrub(.2, 2);
+    focus.retarget(false, 2);
+    expect(focus.at(2.175), closeTo(.1, 1e-9));
+    expect(focus.at(2.35), closeTo(0, 1e-9));
+    focus.scrub(4, 3);
+    expect(focus.at(3), 1);
+    focus.scrub(-4, 4);
+    expect(focus.at(4), 0);
   });
 
   test(

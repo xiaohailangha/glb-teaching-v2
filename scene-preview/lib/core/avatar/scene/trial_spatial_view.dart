@@ -11,54 +11,61 @@ import 'trial_orientation_sensor_stub.dart'
 typedef TrialTilt = ({double x, double y});
 const neutralTrialTilt = (x: 0.0, y: 0.0);
 
-TrialTilt screenTilt(double beta, double gamma, int angle) =>
-    switch ((angle % 360 + 360) % 360) {
-      90 => (x: beta, y: -gamma),
-      180 => (x: -gamma, y: -beta),
-      270 => (x: -beta, y: gamma),
-      _ => (x: gamma, y: beta),
+const _standardGravity = 9.81;
+
+double screenLateralGravity(TrialGravitySample sample) =>
+    switch (sample.angle) {
+      90 => sample.y,
+      180 => -sample.x,
+      270 => -sample.y,
+      _ => sample.x,
     };
 
-double _angleDelta(double angle, double origin) =>
-    ((angle - origin + 180) % 360) - 180;
+double _gravityDegrees(double lateral) =>
+    math.asin((lateral / _standardGravity).clamp(-1.0, 1.0)) * 180 / math.pi;
 
 /// Center on the current grip. Track it gently while moving, and recenter
 /// once the new grip has held still long enough to be intentional.
 class TrialTiltFilter {
   static const _recenterAfter = 3.2;
-  double? _raw, _baseline, _held;
+  double? _raw, _baseline, _held, _filteredLateral;
   int? _orientation;
   double _stationary = 0, _velocity = 0;
   TrialTilt value = neutralTrialTilt;
 
-  bool sample(TrialOrientationSample sample) {
-    final next = screenTilt(sample.beta, sample.gamma, sample.angle).x;
-    _raw = next;
+  bool sample(TrialGravitySample sample) {
+    final lateral = screenLateralGravity(sample);
     if (_orientation != sample.angle || _baseline == null) {
       _orientation = sample.angle;
-      _baseline = _held = next;
+      _filteredLateral = lateral;
+      _raw = _baseline = _held = _gravityDegrees(lateral);
       _stationary = 0;
+    } else {
+      final old = _filteredLateral!;
+      // Projection is linear, so smoothing the screen component before asin
+      // filters the gravity vector without any angle wrap or Euler conversion.
+      final gain = 1 - math.exp(-sample.seconds.clamp(.001, .10) / .115);
+      _filteredLateral = old + (lateral - old) * gain;
+      _raw = _gravityDegrees(_filteredLateral!);
     }
-    return value.x != 0 ||
-        _velocity != 0 ||
-        _angleDelta(next, _held!).abs() > .5;
+    return value.x != 0 || _velocity != 0 || (_raw! - _held!).abs() > .5;
   }
 
   void recenter() {
-    _raw = _baseline = _held = null;
+    _raw = _baseline = _held = _filteredLateral = null;
     _stationary = 0;
   }
 
   TrialTilt advance(double seconds) {
     var target = 0.0;
     if (_raw case final raw?) {
-      if (_angleDelta(raw, _held ?? raw).abs() > .5) {
+      if ((raw - (_held ?? raw)).abs() > .5) {
         _held = raw;
         _stationary = 0;
       }
       _stationary += seconds;
       final base = _baseline ?? raw;
-      final dx = _angleDelta(raw, base);
+      final dx = raw - base;
       if (_stationary >= _recenterAfter) {
         _baseline = raw;
       } else {

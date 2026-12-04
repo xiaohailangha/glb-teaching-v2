@@ -6,7 +6,6 @@ import 'package:flutter_scene/scene.dart';
 
 import '../../features/lesson/application/lesson_controller.dart';
 import '../../features/lesson/application/trial_classroom_effects.dart';
-import '../../features/lesson/presentation/trial_aurora_atmosphere.dart';
 import 'scene/scene_runtime.dart';
 import 'trial_studio_light.dart';
 import 'scene/trial_spatial_view.dart';
@@ -158,18 +157,6 @@ class _AvatarViewState extends State<AvatarView>
           decoration: BoxDecoration(gradient: _studioGradient),
           child: Stack(
             children: [
-              if (effects != null)
-                Positioned.fill(
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([effects.streak, paused]),
-                    builder: (_, _) => TrialAuroraAtmosphere(
-                      consecutive: effects.streak.value,
-                      preview:
-                          kIsWeb && TrialAuroraAtmosphere.previewFrom(Uri.base),
-                      paused: (paused?.value ?? false) || !_foreground,
-                    ),
-                  ),
-                ),
               if (weather != null)
                 Positioned.fill(
                   child: ListenableBuilder(

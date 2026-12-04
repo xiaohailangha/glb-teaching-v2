@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -2764,60 +2763,54 @@ void main() {
     },
   );
 
-  test('only first attempts build the aura and a retry breaks the classroom streak', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final effects = TrialClassroomEffects(preferences: Future.value(prefs));
-    final rig = _Rig([
-      for (var i = 1; i <= 5; i++) _practice('turn$i'),
-    ], classroomEffects: effects);
-    addTearDown(effects.dispose);
+  test('pinch progress is bounded and a release snaps at 35 percent', () async {
+    final rig = _Rig([_practice('turn')]);
     addTearDown(rig.dispose);
+    final scrubs = <double>[], snaps = <bool>[], reactions = <Object?>[];
+    double camera = 0;
+    rig.avatar.ready = true;
+    rig.avatar.attach((command) {
+      switch (command['type']) {
+        case 'trial-focus-read':
+          (command['read'] as void Function(double))(camera);
+        case 'trial-focus-scrub':
+          camera = command['progress'] as double;
+          scrubs.add(camera);
+        case 'trial-focus':
+          snaps.add(command['closeUp'] as bool);
+        case 'trial-react':
+          if (command['kind'] == 'close-up-shy')
+            reactions.add(command['motion']);
+      }
+    });
     await rig.session.start();
-    for (var i = 1; i <= 3; i++) {
-      rig.speaking.answer(
-        SpeakingResult(
-          passed: true,
-          confirmed: true,
-          stepId: 'turn$i',
-          replyKey: 'ok',
-        ),
-      );
-      await _flush();
-      expect(effects.streak.value, i);
-      expect(effects.gustPulse.value, i);
-      rig.player.plays.last.finish();
-      await _flush();
-    }
-    rig.speaking.answer(
-      const SpeakingResult(passed: false, confirmed: true, stepId: 'turn4'),
-    );
-    expect(effects.streak.value, 0);
-    await _flush();
-    expect(rig.speaking.active.value, isTrue);
-    rig.speaking.answer(
-      const SpeakingResult(
-        passed: true,
-        confirmed: true,
-        stepId: 'turn4',
-        replyKey: 'ok',
-      ),
-    );
-    await _flush();
-    expect(effects.streak.value, 0);
-    expect(effects.gustPulse.value, 4);
-    rig.player.plays.last.finish();
-    await _flush();
-    rig.speaking.answer(
-      const SpeakingResult(passed: true, confirmed: true, stepId: 'turn5'),
-    );
-    await _flush();
-    expect(effects.streak.value, 1);
-    expect(effects.gustPulse.value, 5);
+    final first = rig.session.beginLeoPinch()!;
+    expect(first, 0);
+    rig.session.scrubLeoPinch(first, 1.10);
+    expect(scrubs.last, closeTo(.10 / .45, 1e-8));
+    rig.session.endLeoPinch();
+    expect(snaps, [false]);
+    // Re-grabbing during the snap must start at the rendered distance.
+    camera = .22;
+    final second = rig.session.beginLeoPinch()!;
+    expect(second, .22);
+    rig.session.scrubLeoPinch(second, 1.25);
+    expect(scrubs.last, closeTo(.22 + (.25 / .45) * .78, 1e-8));
+    rig.session.endLeoPinch();
+    expect(snaps, [false, true]);
+    expect(reactions, [TrialMotion.closeUpShy]);
+    camera = 1;
+    final third = rig.session.beginLeoPinch()!;
+    rig.session.scrubLeoPinch(third, .82);
+    expect(scrubs.last, closeTo(1 - .18 / .35, 1e-8));
+    rig.session.scrubLeoPinch(third, .65);
+    expect(scrubs.last, closeTo(0, 1e-8));
+    rig.session.endLeoPinch();
+    expect(snaps.last, isFalse);
   });
 
   testWidgets(
-    'two-finger zoom keeps head and body single-tap gestures separate',
+    'two-finger continuous zoom reaches the wider lane, leaves taps and resets on speech',
     (tester) async {
       final rig = _Rig([_practice('turn')]);
       addTearDown(rig.dispose);
@@ -2827,11 +2820,15 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       final layout = LessonLayout(const Size(844, 310));
       final canvas = layout.avatarViewport;
-      final motions = <TrialMotion>[];
+      final motions = <TrialMotion>[], scrubs = <double>[], snaps = <bool>[];
       rig.avatar.ready = true;
       rig.avatar.attach((command) {
         if (command['kind'] == 'poke')
           motions.add(command['motion'] as TrialMotion);
+        if (command['type'] == 'trial-focus')
+          snaps.add(command['closeUp'] as bool);
+        if (command['type'] == 'trial-focus-scrub')
+          scrubs.add(command['progress'] as double);
       });
       try {
         await rig.session.start();
@@ -2842,10 +2839,35 @@ void main() {
             ),
           ),
         );
+        final x = 844 * .53;
+        expect(x, greaterThan(canvas.right));
+        await tester.tapAt(Offset(x, 40));
+        expect(motions, isEmpty);
+        final upper = await tester.startGesture(Offset(x, 68), pointer: 40);
+        final lower = await tester.startGesture(Offset(x, 168), pointer: 41);
+        for (var i = 0; i < 4; i++) {
+          await upper.moveBy(const Offset(0, -7));
+          await lower.moveBy(const Offset(0, 7));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(snaps, isEmpty);
+        expect(
+          scrubs.where((x) => x > 0 && x < 1).toSet(),
+          hasLength(greaterThan(1)),
+        );
+        expect(scrubs.last, closeTo(1, 1e-6));
+        await upper.up();
+        await lower.up();
+        await tester.pump();
+        expect(snaps, [true]);
+        expect(motions, isEmpty);
+        rig.speaking.voiceDetected.value = true;
+        expect(snaps, [true, false]);
+        rig.speaking.voiceDetected.value = false;
         await tester.tapAt(layout.reading.center);
         expect(motions, isEmpty);
         final finger = await tester.startGesture(
-          Offset(canvas.center.dx, canvas.top + canvas.height * .40),
+          Offset(canvas.center.dx, canvas.top + canvas.height * .4),
         );
         expect(motions, isEmpty);
         await finger.up();
@@ -2857,7 +2879,6 @@ void main() {
         );
         expect(motions.last, isIn(TrialMotion.bodyPokeReactions));
         expect(motions, hasLength(2));
-        expect(rig.player.plays, isEmpty);
       } finally {
         await tester.pumpWidget(const SizedBox());
         rig.closeSession();

@@ -512,6 +512,22 @@ class LessonController extends ChangeNotifier {
     if (!_disposed && ready) _send?.call({'type': 'trial-idle-stop'});
   }
 
+  double? readTrialCloseUp() {
+    if (_disposed || !ready) return null;
+    double? progress;
+    _send?.call({
+      'type': 'trial-focus-read',
+      'read': (double value) => progress = value,
+    });
+    return progress;
+  }
+
+  void scrubTrialCloseUp(double progress) {
+    if (!_disposed && ready) {
+      _send?.call({'type': 'trial-focus-scrub', 'progress': progress});
+    }
+  }
+
   void setTrialCloseUp(bool enabled) {
     if (!_disposed && ready) {
       _send?.call({'type': 'trial-focus', 'closeUp': enabled});

@@ -15,14 +15,14 @@ import 'package:snow_speaks/features/settings/application/app_settings.dart';
 class _Sensor implements TrialOrientationSensor {
   @override
   final bool supported = true;
-  void Function(TrialOrientationSample)? receiver;
+  void Function(TrialGravitySample)? receiver;
   int starts = 0, stops = 0;
 
   @override
   Future<bool> requestPermission() async => true;
 
   @override
-  void Function() listen(void Function(TrialOrientationSample) onSample) {
+  void Function() listen(void Function(TrialGravitySample) onSample) {
     starts++;
     receiver = onSample;
     return () {
@@ -31,64 +31,126 @@ class _Sensor implements TrialOrientationSensor {
     };
   }
 
-  void send({double beta = 25, double gamma = 0, int angle = 0}) =>
-      receiver?.call((beta: beta, gamma: gamma, angle: angle));
+  void send(TrialGravitySample sample) => receiver?.call(sample);
+}
+
+TrialGravitySample inclination(int angle, double degrees) {
+  final radians = degrees * math.pi / 180;
+  final lateral = 9.81 * math.sin(radians);
+  return (
+    x: angle == 0
+        ? lateral
+        : angle == 180
+        ? -lateral
+        : 0.0,
+    y: angle == 90
+        ? lateral
+        : angle == 270
+        ? -lateral
+        : 0.0,
+    z: 9.81 * math.cos(radians),
+    seconds: 1 / 60,
+    angle: angle,
+  );
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('maps both landscape axes and both portrait axes', () {
-    expect(screenTilt(15, 4, 0), (x: 4.0, y: 15.0));
-    expect(screenTilt(15, 4, 90), (x: 15.0, y: -4.0));
-    expect(screenTilt(15, 4, 180), (x: -4.0, y: -15.0));
-    expect(screenTilt(15, 4, 270), (x: -15.0, y: 4.0));
-    expect(screenTilt(15, 4, -90), screenTilt(15, 4, 270));
+
+  test('gravity projects onto the physical right axis in all four screen orientations', () {
+    const sample = (x: 3.0, y: 4.0, z: 8.44, angle: 0, seconds: 1 / 60);
+    for (final (angle, expected) in [
+      (0, 3.0),
+      (90, 4.0),
+      (180, -3.0),
+      (270, -4.0),
+    ]) {
+      expect(
+        screenLateralGravity((
+          x: sample.x,
+          y: sample.y,
+          z: sample.z,
+          angle: angle,
+          seconds: sample.seconds,
+        )),
+        expected,
+      );
+    }
+    expect(trialScreenAngle(screen: 270, legacy: 90, apple: true), 90);
+    expect(trialScreenAngle(screen: 90, legacy: 270), 90);
+    expect(trialScreenAngle(legacy: -90), 270);
+
+    for (final angle in [0, 90, 180, 270]) {
+      for (final side in [-1, 1]) {
+        final filter = TrialTiltFilter()..sample(inclination(angle, 12));
+        for (var i = 0; i < 38; i++) {
+          filter.sample(inclination(angle, 12 + 16.0 * side));
+          filter.advance(1 / 60);
+        }
+        expect(filter.value.x * side, greaterThan(.9));
+        expect(filter.value.y, 0);
+        final leo = trialSpatialMotion(filter.value.x);
+        expect(leo.headYaw * side, lessThan(0));
+        expect(leo.gaze * side, lessThan(0));
+      }
+    }
   });
 
-  test('a tilted grip starts centered, tracks relative movement, and holds its lateral view for 3.2 seconds before recentering', () {
-    final filter = TrialTiltFilter();
-    filter.sample((beta: 125, gamma: -60, angle: 90));
-    expect(filter.advance(.016), neutralTrialTilt);
-    filter.sample((beta: 145, gamma: -49, angle: 90));
-    for (var i = 0; i < 20; i++) {
-      filter.advance(1 / 60);
-    }
-    expect(filter.value.x, greaterThan(.6));
-    expect(filter.value.y, 0);
-    expect(filter.value.x, lessThanOrEqualTo(1));
-    for (var i = 0; i < 170; i++) {
-      filter.sample((beta: 145, gamma: (i % 80).toDouble(), angle: 90));
-      filter.advance(1 / 60);
-    }
-    expect(filter.value.x, greaterThan(.75));
-    expect(filter.value.y, 0);
-    for (var i = 0; i < 44; i++) {
-      filter.advance(1 / 60);
-    }
-    expect(filter.value.x, closeTo(0, .035));
-    expect(filter.value.y, closeTo(0, .035));
-    filter.sample((beta: -179, gamma: 33, angle: 270));
-    filter.advance(1 / 60);
-    expect(filter.value.x, closeTo(0, .03));
-    filter.sample((beta: 179, gamma: 33, angle: 270));
-    filter.advance(.1);
-    expect(filter.value.x.abs(), lessThan(.2));
-  });
-
-  test('vertical-only motion has no effect and twelve degrees approaches full left or right', () {
-    for (final direction in [-1.0, 1.0]) {
+  test('gravity projection stays continuous when front tilt crosses vertical in either landscape', () {
+    for (final angle in [90, 270]) {
       final filter = TrialTiltFilter();
-      filter.sample((beta: 31, gamma: 8, angle: 270));
-      expect(filter.sample((beta: 31, gamma: -25, angle: 270)), isFalse);
-      expect(filter.advance(.5), neutralTrialTilt);
-      filter.sample((beta: 31 - direction * 12.0, gamma: -25, angle: 270));
-      for (var i = 0; i < 25; i++) {
+      for (var degree = 65; degree <= 115; degree++) {
+        final radians = degree * math.pi / 180;
+        final y = angle == 90 ? 2.5 : -2.5;
+        final perpendicular = math.sqrt(9.81 * 9.81 - y * y);
+        filter.sample((
+          x: perpendicular * math.sin(radians),
+          y: y,
+          z: perpendicular * math.cos(radians),
+          seconds: 1 / 60,
+          angle: angle,
+        ));
+        expect(filter.advance(1 / 60), neutralTrialTilt);
+      }
+      filter.sample(inclination(angle == 90 ? 270 : 90, -20));
+      expect(filter.advance(1 / 60), neutralTrialTilt);
+    }
+  });
+
+  test('low-pass suppresses short shake without removing steady 12 degree parallax', () {
+    final filter = TrialTiltFilter()..sample(inclination(90, 0));
+    var jitter = 0.0;
+    for (var i = 0; i < 50; i++) {
+      filter.sample(inclination(90, i.isEven ? 8 : -8));
+      jitter = math.max(jitter, filter.advance(1 / 60).x.abs());
+    }
+    expect(jitter, lessThan(.13));
+    for (var i = 0; i < 45; i++) {
+      filter.sample(inclination(90, 12));
+      filter.advance(1 / 60);
+    }
+    expect(filter.value.x, greaterThan(.85));
+    expect(filter.value.y, 0);
+  });
+
+  test(
+    'a leaned grip holds lateral movement for 3.2 seconds and then recenters',
+    () {
+      final filter = TrialTiltFilter()..sample(inclination(90, 38));
+      expect(filter.advance(.016), neutralTrialTilt);
+      for (var i = 0; i < 162; i++) {
+        filter.sample(inclination(90, 60));
         filter.advance(1 / 60);
       }
-      expect(filter.value.x * direction, greaterThan(.91));
+      expect(filter.value.x, greaterThan(.75));
+      for (var i = 0; i < 94; i++) {
+        filter.sample(inclination(90, 60));
+        filter.advance(1 / 60);
+      }
+      expect(filter.value.x, closeTo(0, .025));
       expect(filter.value.y, 0);
-    }
-  });
+    },
+  );
 
   test(
     'both camera framings and Leo spatial accents stay horizontal and clamped',
@@ -205,10 +267,11 @@ void main() {
       final view = TrialSpatialView(sensor: sensor);
       addTearDown(view.dispose);
       view.configure(enabled: true, paused: false);
-      sensor.send(gamma: -30);
+      sensor.send(inclination(0, -30));
       await tester.pump();
-      sensor.send(gamma: -12);
-      for (var i = 0; i < 15; i++) {
+
+      for (var i = 0; i < 30; i++) {
+        sensor.send(inclination(0, -12));
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(view.value.x, greaterThan(.7));
@@ -224,7 +287,7 @@ void main() {
       expect(view.value, neutralTrialTilt);
       view.configure(enabled: true, paused: false);
       expect(sensor.starts, 2);
-      sensor.send(gamma: 47);
+      sensor.send(inclination(0, 47));
       await tester.pump();
       expect(view.value, neutralTrialTilt);
     },

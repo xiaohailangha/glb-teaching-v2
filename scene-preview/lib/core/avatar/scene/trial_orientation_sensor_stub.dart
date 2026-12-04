@@ -10,6 +10,5 @@ class _UnavailableSensor implements TrialOrientationSensor {
   Future<bool> requestPermission() async => false;
 
   @override
-  void Function() listen(void Function(TrialOrientationSample) onSample) =>
-      () {};
+  void Function() listen(void Function(TrialGravitySample) onSample) => () {};
 }

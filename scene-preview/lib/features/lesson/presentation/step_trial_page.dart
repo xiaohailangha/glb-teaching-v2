@@ -636,9 +636,9 @@ class _StepTrialPageState extends State<StepTrialPage>
 }
 
 class _LeoCanvasGestures extends StatefulWidget {
-  const _LeoCanvasGestures({required this.session, required this.height});
+  const _LeoCanvasGestures({required this.session, required this.avatar});
   final LessonSession session;
-  final double height;
+  final Rect avatar;
 
   @override
   State<_LeoCanvasGestures> createState() => _LeoCanvasGesturesState();
@@ -646,46 +646,74 @@ class _LeoCanvasGestures extends StatefulWidget {
 
 class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   final _pointers = <int>{};
-  bool _pinched = false;
-  int _zoomDirection = 0;
+  bool _pinched = false, _triedPinch = false;
+  double? _origin;
+
+  @override
+  void didUpdateWidget(_LeoCanvasGestures oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      _pointers.clear();
+      _pinched = _triedPinch = false;
+      _origin = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.translucent,
     onPointerDown: (event) {
-      if (_pointers.isEmpty) {
-        _pinched = false;
-        _zoomDirection = 0;
-      }
+      if (_pointers.isEmpty) _pinched = _triedPinch = false;
       _pointers.add(event.pointer);
       if (_pointers.length >= 2) _pinched = true;
     },
     onPointerUp: (event) => _pointers.remove(event.pointer),
     onPointerCancel: (event) => _pointers.remove(event.pointer),
-    child: GestureDetector(
-      excludeFromSemantics: true,
-      behavior: HitTestBehavior.translucent,
-      onTapUp: (details) {
-        if (!_pinched) {
-          widget.session.pokeLeo(
-            LeoPokeZone.forCanvasTap(details.localPosition.dy, widget.height),
-          );
-        }
-      },
-      onScaleUpdate: (details) {
-        if (details.pointerCount < 2) return;
-        _pinched = true;
-        final direction = details.scale > 1.18
-            ? 1
-            : details.scale < .88
-            ? -1
-            : 0;
-        if (direction != 0 && direction != _zoomDirection) {
-          _zoomDirection = direction;
-          widget.session.setLeoCloseUp(direction == 1);
-        }
-      },
-      child: const SizedBox.expand(),
+    child: Stack(
+      children: [
+        Positioned.fromRect(
+          rect: widget.avatar,
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            behavior: HitTestBehavior.translucent,
+            onTapUp: (details) {
+              if (!_pinched) {
+                widget.session.pokeLeo(
+                  LeoPokeZone.forCanvasTap(
+                    details.localPosition.dy,
+                    widget.avatar.height,
+                  ),
+                );
+              }
+            },
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: MediaQuery.sizeOf(context).width * .55,
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            behavior: HitTestBehavior.translucent,
+            dragStartBehavior: DragStartBehavior.down,
+            onScaleUpdate: (details) {
+              if (details.pointerCount < 2) return;
+              _pinched = true;
+              if (!_triedPinch) {
+                _triedPinch = true;
+                _origin = widget.session.beginLeoPinch();
+              }
+              if (_origin case final start?)
+                widget.session.scrubLeoPinch(start, details.scale);
+            },
+            onScaleEnd: (_) {
+              if (_origin != null) widget.session.endLeoPinch();
+              _origin = null;
+            },
+          ),
+        ),
+      ],
     ),
   );
 }
@@ -716,13 +744,6 @@ class StepTrialPanel extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            Positioned.fromRect(
-              rect: layout.avatarViewport,
-              child: _LeoCanvasGestures(
-                session: session,
-                height: layout.avatarViewport.height,
-              ),
-            ),
             Positioned.fromRect(
               rect: lane,
               child: complete
@@ -863,6 +884,12 @@ class StepTrialPanel extends StatelessWidget {
                   ),
                   LessonNavigation(controller: session),
                 ],
+              ),
+            ),
+            Positioned.fill(
+              child: _LeoCanvasGestures(
+                session: session,
+                avatar: layout.avatarViewport,
               ),
             ),
           ],

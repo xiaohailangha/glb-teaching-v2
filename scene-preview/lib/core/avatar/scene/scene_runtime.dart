@@ -790,6 +790,10 @@ class SceneRuntime extends ChangeNotifier {
           _trialReaction.glanceAtBoard(now);
         case 'trial-idle-stop':
           _trialReaction.stopIdle(now);
+        case 'trial-focus-read':
+          (c['read'] as void Function(double))(trialCameraFocus.at(now));
+        case 'trial-focus-scrub':
+          trialCameraFocus.scrub(c['progress'] as double, now);
         case 'trial-focus':
           trialCameraFocus.retarget(c['closeUp'] == true, now);
         case 'focus':
@@ -1564,6 +1568,11 @@ class TrialCameraFocus {
   double at(double now) {
     final t = ((now - _started) / .35).clamp(0.0, 1.0);
     return _origin + (_target - _origin) * t * t * (3 - 2 * t);
+  }
+
+  void scrub(double progress, double now) {
+    _origin = _target = progress.clamp(0.0, 1.0);
+    _started = now;
   }
 
   void retarget(bool closeUp, double now) {

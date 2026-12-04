@@ -98,7 +98,6 @@ class LessonSession extends LessonController {
     void inputError(String message) {
       if (_closed) return;
       failure = message;
-      _breakAuroraStreak();
       if (phase == LessonPhase.waiting) {
         phase = LessonPhase.failed;
         notifyListeners();
@@ -111,7 +110,6 @@ class LessonSession extends LessonController {
           api: api,
           onResult: _answer,
           onInputError: inputError,
-          onCaptureReconnect: _breakAuroraStreak,
           lessonVersion: lesson['packageVersion'] as String? ?? '',
           enableSnowEasterEgg: onSnowEasterEgg != null,
           retryText: (category) =>
@@ -144,8 +142,8 @@ class LessonSession extends LessonController {
   final _nudgesByStep = <String, int>{};
   Timer? _idleNudge, _idleAliveTimer, _pokeThrottle;
   final _idleRandom = math.Random();
-  final _retriedForAurora = <String>{};
-  bool _idleAlivePlaying = false, _micRaised = false, _leoCloseUp = false;
+  bool _idleAlivePlaying = false, _micRaised = false, _scrubbingLeo = false;
+  double _leoFocusProgress = 0;
   bool _heardInWindow = false;
   bool _soundEffectsEnabled = true, _hapticsEnabled = true;
   late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
@@ -355,14 +353,12 @@ class LessonSession extends LessonController {
     Future<Map<String, dynamic>?>? addressPreparation,
   }) {
     _consecutive = 0;
-    _breakAuroraStreak();
     _nudgesByStep.clear();
     _addressPreparation = addressPreparation;
     _audioHandoff = _player.unlock().then<void>((_) async {
       await afterRelease;
     });
     classroomEffects?.resetPresentation();
-    _retriedForAurora.clear();
     return _go(0);
   }
 
@@ -479,7 +475,7 @@ class LessonSession extends LessonController {
         speaking.voiceDetected.value &&
         phase == LessonPhase.waiting) {
       _heardInWindow = true;
-      setLeoCloseUp(false);
+      _resetLeoCloseUp();
       _cancelIdleNudge();
       _act(MotionMoment.listen, kind: 'listening');
     }
@@ -498,22 +494,52 @@ class LessonSession extends LessonController {
     );
   }
 
-  void setLeoCloseUp(bool enabled) {
-    if (_closed || _leoCloseUp == enabled) return;
-    if (enabled &&
-        (_pauseReasons.isNotEmpty ||
-            (phase != LessonPhase.playing && !waiting) ||
-            speaking.voiceDetected.value ||
-            _micRaised))
+  bool get _canFocusLeo =>
+      !_closed &&
+      _pauseReasons.isEmpty &&
+      (phase == LessonPhase.playing || waiting) &&
+      !speaking.voiceDetected.value &&
+      !_micRaised;
+
+  double? beginLeoPinch() {
+    if (!_canFocusLeo) return null;
+    _scrubbingLeo = true;
+    final current = avatar.readTrialCloseUp() ?? _leoFocusProgress;
+    _leoFocusProgress = current;
+    avatar.scrubTrialCloseUp(current);
+    return current;
+  }
+
+  void scrubLeoPinch(double start, double scale) {
+    if (!_scrubbingLeo || !_canFocusLeo) return;
+    final distance = scale >= 1
+        ? (scale - 1) / .45 * (1 - start)
+        : (scale - 1) / .35 * start;
+    final progress = (start + distance).clamp(0.0, 1.0);
+    if (progress == _leoFocusProgress) return;
+    _leoFocusProgress = progress;
+    avatar.scrubTrialCloseUp(progress);
+  }
+
+  void endLeoPinch() {
+    if (!_scrubbingLeo) return;
+    if (!_canFocusLeo) {
+      _resetLeoCloseUp();
       return;
-    _leoCloseUp = enabled;
-    avatar.setTrialCloseUp(enabled);
-    if (enabled)
+    }
+    _scrubbingLeo = false;
+    final close = _leoFocusProgress >= .35;
+    _leoFocusProgress = close ? 1 : 0;
+    avatar.setTrialCloseUp(close);
+    if (close)
       avatar.trialReact('close-up-shy', motion: TrialMotion.closeUpShy);
   }
 
-  void _breakAuroraStreak() {
-    classroomEffects?.streak.value = 0;
+  void _resetLeoCloseUp() {
+    if (_closed || (!_scrubbingLeo && _leoFocusProgress == 0)) return;
+    _scrubbingLeo = false;
+    _leoFocusProgress = 0;
+    avatar.setTrialCloseUp(false);
   }
 
   void _micChanged() {
@@ -530,7 +556,7 @@ class LessonSession extends LessonController {
     if (_micRaised == raised) return;
     _micRaised = raised;
     if (raised) {
-      setLeoCloseUp(false);
+      _resetLeoCloseUp();
       _stopIdleAlive();
     } else if (waiting && (_nudgesByStep[currentStep['id']] ?? 0) >= 2) {
       _scheduleIdleNudge();
@@ -757,7 +783,7 @@ class LessonSession extends LessonController {
     String? completedReplyKey,
   }) async {
     final generation = ++_generation;
-    setLeoCloseUp(false);
+    _resetLeoCloseUp();
     _cancelIdleNudge();
     _stopReviewPlayback();
     _summarySpeaking = false;
@@ -937,7 +963,7 @@ class LessonSession extends LessonController {
     if (result.stepId != null && result.stepId != currentStep['id']) return;
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
-    setLeoCloseUp(false);
+    _resetLeoCloseUp();
     if (result.snowEasterEgg || result.comfortEasterEgg) {
       final snow = result.snowEasterEgg;
       if (snow) onSnowEasterEgg?.call();
@@ -965,10 +991,6 @@ class LessonSession extends LessonController {
     _cancelIdleNudge();
     final id = currentStep['id'] as String;
     _consecutive = result.passed ? _consecutive + 1 : 0;
-    if (!result.passed) {
-      _retriedForAurora.add(id);
-      _breakAuroraStreak();
-    }
     if (!result.passed && result.confirmed) {
       _retryPending.add(id);
     }
@@ -981,8 +1003,6 @@ class LessonSession extends LessonController {
       final newlyPassed = passed.add(id);
       final effects = classroomEffects;
       if (effects != null) {
-        if (newlyPassed && !_retriedForAurora.contains(id))
-          effects.streak.value++;
         unawaited(effects.pass(newlyPassed: newlyPassed));
       }
       if (result.supported)
@@ -1372,7 +1392,7 @@ class LessonSession extends LessonController {
     bool releaseCapture = false,
   }) {
     if (_closed || !_pauseReasons.add(reason)) return;
-    setLeoCloseUp(false);
+    _resetLeoCloseUp();
     _cancelIdleNudge();
     if (phase == LessonPhase.complete) {
       _stopReviewPlayback();
@@ -1469,7 +1489,6 @@ class LessonSession extends LessonController {
         !passed.contains(currentStep['id'])) {
       skipped.add(currentStep['id'] as String);
       _consecutive = 0;
-      _breakAuroraStreak();
     }
     unawaited(_go(_stepIndex + direction.sign));
   }
@@ -1630,7 +1649,7 @@ class LessonSession extends LessonController {
   }
 
   void _playPreview(Map<String, dynamic> clip, {bool lookAtText = false}) {
-    setLeoCloseUp(false);
+    _resetLeoCloseUp();
     if (phase == LessonPhase.complete) {
       _stopReviewPlayback();
       _interruptClosing();

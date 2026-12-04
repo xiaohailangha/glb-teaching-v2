@@ -20,7 +20,6 @@ class TrialClassroomEffects {
   final Future<SharedPreferences>? _preferences;
   final voiceLevel = ValueNotifier<double>(0);
   final gustPulse = ValueNotifier<int>(0);
-  final streak = ValueNotifier<int>(0);
   final fireworks = ValueNotifier<TrialFirework?>(null);
   Future<void> _writes = Future<void>.value();
   Timer? _cold;
@@ -30,7 +29,6 @@ class TrialClassroomEffects {
   void resetPresentation() {
     _epoch++;
     voiceLevel.value = 0;
-    streak.value = 0;
     fireworks.value = null;
     _cold?.cancel();
     _cold = null;
@@ -67,7 +65,6 @@ class TrialClassroomEffects {
     _cold?.cancel();
     voiceLevel.dispose();
     gustPulse.dispose();
-    streak.dispose();
     fireworks.dispose();
   }
 }
