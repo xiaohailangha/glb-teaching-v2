@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../lesson/presentation/lesson_page.dart';
 import '../lesson/presentation/step_trial_page.dart';
+import '../../core/avatar/scene/trial_spatial_view.dart';
 import '../lesson/application/trial_atmosphere.dart';
 import 'auth_api.dart';
 import '../lesson/application/app_session_clock.dart';
@@ -39,6 +40,7 @@ class _AuthGateState extends State<AuthGate> {
   late final shared = widget.controller ?? LessonController();
   final _trialSnowfallPaused = ValueNotifier<bool>(false);
   late final _trialWeather = TrialWeather(api);
+  late final _trialSpatial = TrialSpatialView();
   int sceneAttempt = 0;
   bool waitingForScene = false;
   bool pendingGuest = false;
@@ -396,6 +398,7 @@ class _AuthGateState extends State<AuthGate> {
   void dispose() {
     _trialSnowfallPaused.dispose();
     _trialWeather.dispose();
+    if (_stepTrial) _trialSpatial.dispose();
     timer?.cancel();
     shared.resourceTick.removeListener(_sceneChanged);
     if (widget.controller == null) shared.dispose();
@@ -447,6 +450,9 @@ class _AuthGateState extends State<AuthGate> {
                       weatherMode: inLesson && _stepTrial
                           ? _trialWeather
                           : null,
+                      spatialView: inLesson && _stepTrial
+                          ? _trialSpatial
+                          : null,
                     ),
                   ),
                 if (inLesson && _stepTrial)
@@ -458,6 +464,7 @@ class _AuthGateState extends State<AuthGate> {
                     sharedController: shared,
                     snowfallPaused: _trialSnowfallPaused,
                     weather: _trialWeather,
+                    spatialView: _trialSpatial,
                   ),
                 if (inLesson && !_stepTrial)
                   LessonPage(

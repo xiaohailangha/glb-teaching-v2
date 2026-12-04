@@ -1,4 +1,8 @@
 import 'dart:async';
+
+import 'trial_vad_startup.dart';
+import 'trial_vad_warmup.dart';
+
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:typed_data';
@@ -276,11 +280,6 @@ class _WorkerVad implements TrialNeuralVad, TrialNeuralVadHealth {
   }
 }
 
-class _VadInitializationError extends StateError {
-  _VadInitializationError(super.message, {required this.outOfMemory});
-  final bool outOfMemory;
-}
-
 /// The document owns the ONNX session. The current capture leases its buffers
 /// and maps the reader's generation onto a page-wide generation on the wire.
 class _PageVadWorker {
@@ -362,34 +361,17 @@ class _PageVadWorker {
     return _starting = task;
   }
 
-  Future<void> _initialize(int epoch) async {
-    for (var attempt = 0; ; attempt++) {
+  Future<void> _initialize(int epoch) => startTrialVadWorker(
+    launch: () async {
       await _closing?.done;
       if (epoch != _pageEpoch || _hidden) throw StateError(_cancelled);
-      try {
-        await _launch();
-        return;
-      } catch (error) {
-        if (epoch != _pageEpoch || _hidden) rethrow;
-        final retiring = _retire();
-        if (attempt != 0 ||
-            error is! _VadInitializationError ||
-            !error.outOfMemory) {
-          await retiring;
-          rethrow;
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        await retiring;
-      }
-    }
-  }
-
-  bool _isOutOfMemory(String text) {
-    final error = text.toLowerCase();
-    return error.contains('out of memory') ||
-        error.contains('out-of-memory') ||
-        error.contains('initialization-oom');
-  }
+      await _launch();
+      unawaited(warmTrialVadResources());
+    },
+    retire: _retire,
+    isCurrent: () => epoch == _pageEpoch && !_hidden,
+    cancelledMessage: _cancelled,
+  );
 
   Future<void> _launch() async {
     const key = String.fromEnvironment('SNOW_TRIAL_VAD_ASSET_KEY');
@@ -399,10 +381,7 @@ class _PageVadWorker {
     try {
       worker = _worker = web.Worker(url.toString().toJS);
     } catch (error) {
-      throw _VadInitializationError(
-        _startupFailure,
-        outOfMemory: _isOutOfMemory(error.toString()),
-      );
+      throw StateError(_startupFailure);
     }
     final ready = _ready = Completer<void>();
     worker.onmessage = ((web.MessageEvent event) {
@@ -421,37 +400,24 @@ class _PageVadWorker {
         case 'error':
           final message = data.message ?? _startupFailure;
           if (!ready.isCompleted) {
-            ready.completeError(
-              _VadInitializationError(
-                message,
-                outOfMemory:
-                    data.code == 'oom' ||
-                    _isOutOfMemory(data.code ?? '') ||
-                    _isOutOfMemory(data.detail ?? message),
-              ),
-            );
+            ready.completeError(StateError(message));
           } else if (_initialized && belongsToOwner) {
             unawaited(_retire());
             owner?.error(message);
           }
       }
     }).toJS;
-    worker.onerror = ((web.ErrorEvent event) {
+    worker.onerror = ((web.ErrorEvent _) {
       if (!identical(worker, _worker)) return;
       if (!ready.isCompleted) {
-        ready.completeError(
-          _VadInitializationError(
-            _startupFailure,
-            outOfMemory: _isOutOfMemory(event.message),
-          ),
-        );
+        ready.completeError(StateError(_startupFailure));
       } else if (_initialized) {
         unawaited(_retire());
         _owner?.error(_startupFailure);
       }
     }).toJS;
     try {
-      await ready.future.timeout(const Duration(seconds: 120));
+      await ready.future.timeout(const Duration(seconds: 26));
     } on TimeoutException {
       throw StateError(_startupFailure);
     }

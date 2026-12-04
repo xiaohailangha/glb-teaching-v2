@@ -13,14 +13,60 @@ let pending = [], samples = [];
 let captureCursorSamples = 0, protectUntilSample = 0;
 let conditioner = new self.SnowInputGain();
 const initializedAt = performance.now();
+const startupAbort = new AbortController();
+const fetchBackoffs = [400, 900];
+function startupDelay(milliseconds) {
+  if (disposing) return Promise.resolve();
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      startupAbort.signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, milliseconds);
+    startupAbort.signal.addEventListener('abort', finish, {once:true});
+  });
+}
+async function readModel() {
+  for (let attempt = 0; !disposing; attempt++) {
+    const controller = new AbortController();
+    const abortFetch = () => controller.abort();
+    startupAbort.signal.addEventListener('abort', abortFetch, {once:true});
+    const timeout = setTimeout(abortFetch, 6500);
+    try {
+      const response = await fetch('./silero_vad.onnx', {signal:controller.signal});
+      if (!response.ok || response.status !== 200) throw new Error('ONNX fetch HTTP ' + response.status);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length === 0) throw new Error('Empty ONNX response');
+      return bytes;
+    } catch (error) {
+      if (disposing) return;
+      if (attempt === fetchBackoffs.length) throw error;
+    } finally {
+      clearTimeout(timeout);
+      startupAbort.signal.removeEventListener('abort', abortFetch);
+    }
+    await startupDelay(fetchBackoffs[attempt]);
+  }
+}
 async function initialize() {
   try {
-    session = await ort.InferenceSession.create(new URL('./silero_vad.onnx', self.location.href).href, {
+    const bytes = await readModel();
+    if (disposing) return;
+    const options = {
       executionProviders: ['wasm'],
       graphOptimizationLevel: 'all',
       enableMemPattern: false,
       enableCpuMemArena: false,
-    });
+    };
+    try {
+      session = await ort.InferenceSession.create(bytes, options);
+    } catch (error) {
+      if (disposing) return;
+      await startupDelay(450);
+      if (disposing) return;
+      session = await ort.InferenceSession.create(bytes, options);
+    }
     if (disposing) return;
     model = new self.SnowTrialNeuralModel(ort, session);
     postMessage({type:'ready', model:'silero-5.1.2', frameSamples:512, initializationMs:performance.now()-initializedAt});
@@ -98,6 +144,7 @@ async function drain() {
 async function dispose() {
   if (disposing) return;
   disposing = true;
+  startupAbort.abort();
   pending=[]; samples=[]; requestedRearm=null;
   try {
     // Wait for both an in-flight initialization and any session.run to finish

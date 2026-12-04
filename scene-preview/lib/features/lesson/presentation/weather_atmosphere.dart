@@ -16,10 +16,13 @@ class WeatherAtmosphere extends StatefulWidget {
     super.key,
     required this.mode,
     this.paused = false,
+    this.tiltX = 0.0,
   });
 
   final WeatherAtmosphereMode mode;
   final bool paused;
+  /// Normalized horizontal device tilt in [-1.0, 1.0] for Snow Globe drift.
+  final double tiltX;
 
   @override
   State<WeatherAtmosphere> createState() => _WeatherAtmosphereState();
@@ -27,9 +30,9 @@ class WeatherAtmosphere extends StatefulWidget {
 
 class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     with SingleTickerProviderStateMixin {
-  // ---- Snow constants (V28 balanced compromise between V26 and V27, calibrated for iPhone 844x310) ----
+  // ---- Snow constants (V29 sculpted organic snowdrifts + V28 balanced flakes, calibrated for iPhone 844x310) ----
   static const int _heightBins = 144;
-  static const double _maxSnowPx = 13.8;
+  static const double _maxSnowPx = 28.0;
   static const double _bounceProb = 0.48;
   static const double _sprayProb = 0.85;
   static const double _snowGravity = 260.0;
@@ -47,6 +50,8 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
 
   // Snow state
   final Float32List _snowHeights = Float32List(_heightBins);
+  final Float32List _snowCeiling = Float32List(_heightBins);
+  final Float32List _backSnowHeights = Float32List(_heightBins);
   final List<_SnowFlake> _flakes = [];
   final List<_SnowSpark> _snowSparks = [];
   final List<_SnowPuff> _snowPuffs = [];
@@ -116,15 +121,26 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     for (var i = 0; i < _heightBins; i++) {
       final u = i / (_heightBins - 1);
       final edgeTaper =
-          math.sin(math.min(1.0, u * 18.0) * math.pi * 0.5) *
-          math.sin(math.min(1.0, (1.0 - u) * 18.0) * math.pi * 0.5);
-      final drift =
-          4.0 +
-          math.sin(u * math.pi * 9.0 + 0.5) * 1.65 +
-          math.sin(u * math.pi * 21.0 + 1.9) * 1.05 +
-          math.cos(u * math.pi * 37.0 + 0.7) * 0.65 +
-          math.sin(u * math.pi * 5.0) * 0.8;
-      _snowHeights[i] = math.max(1.0, drift * edgeTaper);
+          math.sin(math.min(1.0, u * 16.0) * math.pi * 0.5) *
+          math.sin(math.min(1.0, (1.0 - u) * 16.0) * math.pi * 0.5);
+      // Organic asymmetric rolling hills + micro-bumps so ground never looks flat
+      final mounds =
+          9.0 +
+          math.sin(u * math.pi * 3.1 + 0.35) * 4.8 +
+          math.sin(u * math.pi * 7.4 + 1.45) * 3.4 +
+          math.cos(u * math.pi * 13.7 + 0.8) * 1.9 +
+          math.sin(u * math.pi * 23.0 + 2.2) * 0.95;
+      final base = math.max(2.2, mounds * (0.28 + 0.72 * edgeTaper));
+      _snowHeights[i] = base;
+      // Per-bin organic ceiling preserves sculpted hills even after heavy snowfall
+      _snowCeiling[i] = math.min(_maxSnowPx, base + 7.5 + math.sin(u * math.pi * 5.3 + 0.9) * 3.2);
+      // Soft distant background snow ridge for 3D depth
+      final backMounds =
+          12.5 +
+          math.sin(u * math.pi * 2.6 + 2.1) * 5.5 +
+          math.cos(u * math.pi * 6.2 + 0.4) * 3.6 +
+          math.sin(u * math.pi * 11.5 + 1.7) * 1.6;
+      _backSnowHeights[i] = math.max(3.0, backMounds * (0.35 + 0.65 * edgeTaper));
     }
   }
 
@@ -164,7 +180,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     for (var i = minI; i <= maxI; i++) {
       final d = (i - center) / spread;
       final weight = math.exp(-0.5 * d * d);
-      _snowHeights[i] = math.min(_maxSnowPx, _snowHeights[i] + amount * weight);
+      _snowHeights[i] = math.min(_snowCeiling[i], _snowHeights[i] + amount * weight);
     }
     for (var pass = 0; pass < 2; pass++) {
       for (
@@ -228,15 +244,19 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     }
     final w = _size.width;
     final h = _size.height;
+    final tilt = widget.tiltX.clamp(-1.0, 1.0);
     for (var i = 0; i < _flakes.length; i++) {
       final f = _flakes[i];
       if (!f.bouncing) {
         f.y += f.vy * dt;
-        f.x += math.sin(_elapsed * f.swayFreq + f.swayPhase) * f.swayAmp * dt;
+        f.x +=
+            (math.sin(_elapsed * f.swayFreq + f.swayPhase) * f.swayAmp +
+                tilt * (26 + f.z * 28)) *
+            dt;
       } else {
         f.vy += _snowGravity * dt;
         f.y += f.vy * dt;
-        f.x += f.vx * dt;
+        f.x += (f.vx + tilt * 18) * dt;
       }
       if (f.x < -10) f.x = w + 10;
       if (f.x > w + 10) f.x = -10;
@@ -334,8 +354,11 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
       }
     }
     final h = _size.height;
+    final tilt = widget.tiltX.clamp(-1.0, 1.0);
+    final wind = _windRatio + tilt * 0.22;
     for (var i = 0; i < _drops.length; i++) {
       final d = _drops[i];
+      d.vx = d.vy * wind;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       final surfaceY = h - _waterlinePx * (0.25 + (1 - d.z) * 0.65);
@@ -410,12 +433,13 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
                 snowSparks: _snowSparks,
                 snowPuffs: _snowPuffs,
                 snowHeights: _snowHeights,
+                backSnowHeights: _backSnowHeights,
                 maxSnowPx: _maxSnowPx,
                 drops: _drops,
                 rainSplashes: _rainSplashes,
                 rainRipples: _rainRipples,
                 waterlinePx: _waterlinePx,
-                windRatio: _windRatio,
+                windRatio: _windRatio + widget.tiltX.clamp(-1.0, 1.0) * 0.22,
               ),
             ),
           );
@@ -480,7 +504,8 @@ class _RainDrop {
     required this.alpha,
   });
   double x, y;
-  final double z, vy, vx, len, width, alpha;
+  double vx;
+  final double z, vy, len, width, alpha;
 }
 
 class _RainSplash {
@@ -519,6 +544,7 @@ class _WeatherPainter extends CustomPainter {
     required this.snowSparks,
     required this.snowPuffs,
     required this.snowHeights,
+    required this.backSnowHeights,
     required this.maxSnowPx,
     required this.drops,
     required this.rainSplashes,
@@ -533,6 +559,7 @@ class _WeatherPainter extends CustomPainter {
   final List<_SnowSpark> snowSparks;
   final List<_SnowPuff> snowPuffs;
   final Float32List snowHeights;
+  final Float32List backSnowHeights;
   final double maxSnowPx;
   final List<_RainDrop> drops;
   final List<_RainSplash> rainSplashes;
@@ -569,6 +596,35 @@ class _WeatherPainter extends CustomPainter {
     }
 
     final step = w / (snowHeights.length - 1);
+    // Distant translucent snow ridge behind the foreground bumpy snowdrifts
+    final backPath = Path()
+      ..moveTo(0, h)
+      ..lineTo(0, h - backSnowHeights[0]);
+    for (var i = 0; i < backSnowHeights.length - 1; i++) {
+      final x0 = i * step, y0 = h - backSnowHeights[i];
+      final x1 = (i + 1) * step, y1 = h - backSnowHeights[i + 1];
+      final mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5;
+      backPath.quadraticBezierTo(x0, y0, mx, my);
+    }
+    backPath
+      ..lineTo(w, h - backSnowHeights.last)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      backPath,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, h - maxSnowPx),
+          Offset(0, h),
+          const [
+            Color.fromRGBO(218, 234, 248, 0.54),
+            Color.fromRGBO(176, 200, 222, 0.42),
+            Color.fromRGBO(142, 168, 194, 0.34),
+          ],
+          const [0.0, 0.55, 1.0],
+        ),
+    );
+
     final fillPath = Path()
       ..moveTo(0, h)
       ..lineTo(0, h - snowHeights[0]);
@@ -593,19 +649,19 @@ class _WeatherPainter extends CustomPainter {
           Offset(0, h - maxSnowPx),
           Offset(0, h),
           const [
-            Color.fromRGBO(248, 252, 255, 0.96),
-            Color.fromRGBO(222, 236, 248, 0.92),
-            Color.fromRGBO(176, 200, 220, 0.86),
+            Color.fromRGBO(250, 253, 255, 0.96),
+            Color.fromRGBO(220, 235, 248, 0.93),
+            Color.fromRGBO(168, 194, 218, 0.88),
           ],
-          const [0.0, 0.42, 1.0],
+          const [0.0, 0.48, 1.0],
         ),
     );
     canvas.drawPath(
       crestPath,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = const Color.fromRGBO(255, 255, 255, 0.95),
+        ..strokeWidth = 1.6
+        ..color = const Color.fromRGBO(255, 255, 255, 0.96),
     );
 
     final puffPaint = Paint()..style = PaintingStyle.fill;

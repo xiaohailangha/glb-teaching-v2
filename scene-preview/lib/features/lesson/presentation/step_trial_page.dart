@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import '../../../core/avatar/avatar_view.dart';
 import '../../../core/avatar/scene/step_audio.dart';
 import '../../../core/avatar/scene/trial_motion.dart';
+import '../../../core/avatar/scene/trial_spatial_view.dart';
 import '../../auth/auth_api.dart';
 import '../../settings/application/app_settings.dart';
 import '../../settings/presentation/settings_panel.dart';
@@ -44,6 +45,7 @@ class StepTrialPage extends StatefulWidget {
     this.assetReader,
     this.snowfallPaused,
     this.weather,
+    this.spatialView,
   });
   final LessonController? sharedController;
   final LearnerAccount? account;
@@ -53,6 +55,7 @@ class StepTrialPage extends StatefulWidget {
   final StepAssetReader? assetReader;
   final ValueNotifier<bool>? snowfallPaused;
   final TrialWeather? weather;
+  final TrialSpatialView? spatialView;
   @override
   State<StepTrialPage> createState() => _StepTrialPageState();
 }
@@ -60,7 +63,11 @@ class StepTrialPage extends StatefulWidget {
 class _StepTrialPageState extends State<StepTrialPage>
     with WidgetsBindingObserver {
   static const accent = Color(0xFFBDE5DD);
-  final _settings = AppSettings();
+  late final _spatial = widget.spatialView ?? TrialSpatialView();
+  late final _settings = AppSettings(
+    requestSpatialPermission: _spatial.requestPermission,
+  );
+  bool _reduceSpatialMotion = false;
   final _motions = MotionDeck();
   late final _avatar = widget.sharedController ?? LessonController();
   late final _root =
@@ -106,6 +113,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncSnow();
     });
+    _spatial.onUnavailable = _spatialUnavailable;
     _settings.addListener(_applySettings);
     _weather.start();
     unawaited(_settings.load());
@@ -430,6 +438,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   }, reason: 'settings');
 
   void _applySettings() {
+    _syncSpatial();
     _session?.setFeedbackPreferences(
       soundEffects: _settings.soundEffects,
       haptics: _settings.haptics,
@@ -442,6 +451,29 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   void _syncSnow() {
     _snowPaused.value = _overlay || _snowBackground || _snowPortrait;
+    _syncSpatial();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceSpatialMotion = MediaQuery.disableAnimationsOf(context);
+    _syncSpatial();
+  }
+
+  void _syncSpatial() {
+    _spatial.configure(
+      enabled: _settings.spatialView,
+      paused:
+          _overlay || _snowBackground || _snowPortrait || _reduceSpatialMotion,
+    );
+  }
+
+  void _spatialUnavailable() {
+    if (!mounted || !_settings.spatialView) return;
+    unawaited(_settings.disableUnavailableSpatialView());
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(_settings.spatialViewNotice!)));
   }
 
   void _resume() {
@@ -493,6 +525,7 @@ class _StepTrialPageState extends State<StepTrialPage>
             controller: _avatar,
             weatherMode: _weather,
             weatherPaused: _snowPaused,
+            spatialView: _spatial,
           ),
         if (current == null)
           Positioned.fromRect(
@@ -570,6 +603,12 @@ class _StepTrialPageState extends State<StepTrialPage>
     _addressCache.dispose();
     _settings.removeListener(_applySettings);
     _settings.dispose();
+    _spatial.onUnavailable = null;
+    if (widget.spatialView == null) {
+      _spatial.dispose();
+    } else {
+      _spatial.configure(enabled: false, paused: true);
+    }
     if (widget.snowfallPaused == null) _snowPaused.dispose();
     if (widget.weather == null) {
       _weather.dispose();

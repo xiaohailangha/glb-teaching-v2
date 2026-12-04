@@ -34,6 +34,7 @@ import 'render_budget.dart';
 import 'narration_timing.dart';
 import 'trial_reaction.dart';
 import 'trial_motion.dart';
+import 'trial_spatial_view.dart';
 import 'trial_vad_warmup.dart';
 
 class SceneRuntime extends ChangeNotifier {
@@ -1420,6 +1421,7 @@ class SceneRuntime extends ChangeNotifier {
       stageElapsed: now - phaseStarted,
       reactionNod: _trialReaction.motion == null ? _trialReaction.nod(now) : 0,
       trialPose: trialPose,
+      spatialFollow: spatialView?.value.x ?? 0,
     );
     // Apply after secondary facial motion so its idle emotion blend cannot
     // erase the live listening/correct-answer reaction. Articulation is kept.
@@ -1439,7 +1441,10 @@ class SceneRuntime extends ChangeNotifier {
     highlights?.update(camera(), motion.weights);
   }
 
+  ValueListenable<TrialTilt>? spatialView;
+
   PerspectiveCamera camera() {
+    final tilt = spatialView?.value ?? neutralTrialTilt;
     final baseDistance = closeUp ? .78 : 1.68;
     final distance =
         baseDistance *
@@ -1455,6 +1460,7 @@ class SceneRuntime extends ChangeNotifier {
         )!,
         ui.lerpDouble(-.56, portrait ? 0 : -.45, welcomeMix)!,
         (portrait ? .20 : 0) * welcomeMix,
+        tilt,
       );
     }
     return _TeachingCamera(
@@ -1463,6 +1469,7 @@ class SceneRuntime extends ChangeNotifier {
       // Center the complete silhouette in its lane. Left-edge alignment used
       // to push animated hair against the viewport and visibly crop it.
       centeredTeaching ? 0 : -.56,
+      tilt,
     );
   }
 
@@ -1537,10 +1544,26 @@ class _TeachingProjection extends PerspectiveProjection {
   final double offset;
 }
 
+vm.Vector3 _trialOrbit(double distance, double height, TrialTilt tilt) {
+  if (tilt == neutralTrialTilt) return vm.Vector3(.025, height, -distance);
+  final horizontal = math.sqrt(distance * distance + .025 * .025);
+  final radius = math.sqrt(horizontal * horizontal + .02 * .02);
+  final yaw =
+      math.atan2(.025, distance) + tilt.x.clamp(-1.0, 1.0) * 5 * math.pi / 180;
+  final pitch =
+      math.atan2(.02, horizontal) + tilt.y.clamp(-1.0, 1.0) * 3 * math.pi / 180;
+  final planar = radius * math.cos(pitch);
+  return vm.Vector3(
+    planar * math.sin(yaw),
+    height - .02 + radius * math.sin(pitch),
+    -planar * math.cos(yaw),
+  );
+}
+
 class _TeachingCamera extends PerspectiveCamera {
-  _TeachingCamera(double distance, double height, this.offset)
+  _TeachingCamera(double distance, double height, this.offset, TrialTilt tilt)
     : super(
-        position: vm.Vector3(.025, height, -distance),
+        position: _trialOrbit(distance, height, tilt),
         target: vm.Vector3(0, height - .02, 0),
       );
   @override
@@ -1562,9 +1585,9 @@ class _WelcomeProjection extends PerspectiveProjection {
 }
 
 class _WelcomeCamera extends PerspectiveCamera {
-  _WelcomeCamera(double distance, double height, this.x, this.y)
+  _WelcomeCamera(double distance, double height, this.x, this.y, TrialTilt tilt)
     : super(
-        position: vm.Vector3(.025, height, -distance),
+        position: _trialOrbit(distance, height, tilt),
         target: vm.Vector3(0, height - .02, 0),
       );
   final double x, y;

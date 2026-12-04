@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {performance} from 'node:perf_hooks';
 const directory=new URL('../scene-preview/web/trial-vad/',import.meta.url);
+const bytesFixture=Uint8Array.of(12,25,38,51);
+const defaultFetch=async()=>({ok:true,status:200,arrayBuffer:async()=>bytesFixture.buffer});
 test('model-only rearm is an inference queue barrier and never duplicates or drops PCM',async()=>{
  let releaseFirst;
  const first=new Promise(resolve=>releaseFirst=resolve),feeds=[],messages=[];
@@ -12,7 +14,7 @@ test('model-only rearm is an inference queue barrier and never duplicates or dro
    if(feeds.length===1)await first;
    return {stateN:{data:new Float32Array(256).fill(input.state.data[0]+1)},output:{data:Float32Array.of(.7)}};
  }};
- const context=vm.createContext({self:{location:{href:new URL('neural-vad-worker.js',directory).href}},performance,URL,
+ const context=vm.createContext({self:{location:{href:new URL('neural-vad-worker.js',directory).href}},performance,URL,AbortController,fetch:defaultFetch,setTimeout,clearTimeout,
   postMessage:message=>messages.push(message),close:()=>{},
   ort:{env:{wasm:{}},Tensor:class{constructor(type,data,dims){this.data=data;this.dims=dims;}},InferenceSession:{async create(){return session;}}},
  });
@@ -35,10 +37,20 @@ test('model-only rearm is an inference queue barrier and never duplicates or dro
  assert.equal(feeds.length,2);assert.deepEqual(feeds.map(f=>f.state),[0,0]);
 });
 
-async function workerHarness({create, close=()=>{}}={}){
+async function workerHarness({create,close=()=>{},fetch=defaultFetch,backoffs=[]}={}){
+ const timers=new Set();
+ function schedule(callback,ms){
+   if(ms===6500)return setTimeout(callback,ms);
+   backoffs.push(ms);
+   const token={};
+   timers.add(token);
+   queueMicrotask(()=>{if(timers.delete(token))callback();});
+   return token;
+ }
+ function cancel(token){ if(!timers.delete(token))clearTimeout(token); }
  const messages=[];
  const session={async run(input){return {stateN:{data:new Float32Array(256)},output:{data:Float32Array.of(.8)}};}};
- const context=vm.createContext({self:{location:{href:new URL('neural-vad-worker.js',directory).href}},performance,URL,
+ const context=vm.createContext({self:{location:{href:new URL('neural-vad-worker.js',directory).href}},performance,URL,AbortController,fetch,setTimeout:schedule,clearTimeout:cancel,
   postMessage:message=>messages.push(message),close,
   ort:{env:{wasm:{}},Tensor:class{constructor(type,data,dims){this.data=data;this.dims=dims;}},InferenceSession:{create:create??(async()=>session)}}});
  context.importScripts=name=>{if(name!=='./ort.wasm.min.js')vm.runInContext(fs.readFileSync(new URL(name,directory),'utf8'),context);};
@@ -68,9 +80,9 @@ test('wall-clock jumps and resampling packet sizes cannot extend a 180ms sample 
 test('each worker initializes one memory-bounded ONNX session and reuses it across course resets',async()=>{
  let creates=0,releases=0,closes=0;
  const h=await workerHarness({
-  create:async(url,options)=>{
+  create:async(bytes,options)=>{
    creates++;
-   assert.equal(url,new URL('silero_vad.onnx',directory).href);
+   assert.deepEqual(Array.from(bytes),Array.from(bytesFixture));
    assert.deepEqual(Array.from(options.executionProviders),['wasm']);
    assert.equal(options.enableCpuMemArena,false);
    assert.equal(options.enableMemPattern,false);
@@ -200,7 +212,7 @@ test('in-flight inference from a cancelled generation cannot emit or contaminate
    if(feeds.length===1)await held;
    return {stateN:{data:new Float32Array(256).fill(99)},output:{data:Float32Array.of(.9)}};
  }};
- const context=vm.createContext({self:{location:{href:new URL('neural-vad-worker.js',directory).href}},performance,URL,
+ const context=vm.createContext({self:{location:{href:new URL('neural-vad-worker.js',directory).href}},performance,URL,AbortController,fetch:defaultFetch,setTimeout,clearTimeout,
   postMessage:m=>messages.push(m),close:()=>{},
   ort:{env:{wasm:{}},Tensor:class{constructor(type,data,dims){this.data=data;this.dims=dims;}},InferenceSession:{async create(){return session;}}}});
  context.importScripts=name=>{if(name!=='./ort.wasm.min.js')vm.runInContext(fs.readFileSync(new URL(name,directory),'utf8'),context);};
@@ -216,4 +228,45 @@ test('in-flight inference from a cancelled generation cannot emit or contaminate
  const frames=messages.filter(m=>m.type==='frame');
  assert.equal(frames.length,1);assert.equal(frames[0].generation,2);
  assert.equal(feeds.length,2);assert.equal(feeds[1].state,0);assert.equal(feeds[1].context,0);
+});
+
+
+test('transient model fetch and incomplete body back off before passing bytes to ORT twice',async()=>{
+ const backoffs=[];
+ let gets=0, creates=0;
+ const h=await workerHarness({backoffs,fetch:async(url,options)=>{
+  assert.equal(url,'./silero_vad.onnx');
+  assert.equal(options.signal.aborted,false);
+  if(++gets===1)return {ok:false,status:503};
+  if(gets===2)return {ok:true,status:200,arrayBuffer:async()=>{throw Error('network body broke');}};
+  return defaultFetch();
+ },create:async bytes=>{
+  assert.deepEqual(Array.from(bytes),Array.from(bytesFixture));
+  if(++creates===1)throw Error('transient WASM allocation');
+  return {async release(){}};
+ }});
+ assert.deepEqual([gets,creates,backoffs],[3,2,[400,900,450]]);
+ assert.deepEqual(h.messages.map(event=>event.type),['ready']);
+ await h.send({type:'dispose'});
+});
+
+test('three fetch failures report init without creating an ORT session',async()=>{
+ let calls=0;
+ const h=await workerHarness({fetch:async()=>{calls++;throw Error('bad network');},
+   create:()=>assert.fail('ORT ran before reading ONNX')});
+ assert.equal(calls,3);
+ assert.deepEqual(h.messages.map(event=>[event.type,event.phase]),[['error','init']]);
+ await h.send({type:'dispose'});
+});
+
+test('disposing aborts an in-flight download and prevents retry or initialization',async()=>{
+ let calls=0,aborted=false;
+ const h=await workerHarness({fetch:(_, {signal})=>new Promise((resolve,reject)=>{
+  calls++;
+  signal.addEventListener('abort',()=>{aborted=true;reject(Error('cancelled'));});
+ }),create:()=>assert.fail('disposed worker initialized')});
+ await h.send({type:'dispose'});
+ assert.equal(calls,1);
+ assert.equal(aborted,true);
+ assert.deepEqual(h.messages.map(event=>event.type),['disposed']);
 });

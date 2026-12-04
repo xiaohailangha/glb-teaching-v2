@@ -170,6 +170,17 @@ class _DisplayPreferences extends StatelessWidget {
             (value) => settings.update(haptics: value),
           ),
         ],
+        if (settings.requestSpatialPermission != null) ...[
+          const SizedBox(height: 12),
+          _toggle(
+            '3D 空间视角',
+            'trial-spatial-view',
+            settings.spatialView,
+            settings.setSpatialView,
+          ),
+          if (settings.spatialViewNotice case final notice?)
+            Text(notice, style: const TextStyle(color: _muted, fontSize: 12)),
+        ],
         if (settings.saveError != null)
           Text(
             settings.saveError!,

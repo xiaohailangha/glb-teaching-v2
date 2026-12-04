@@ -5,13 +5,14 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v28';
+export const formalPilotRevision = 'step-trial-20261201-v29';
+const snowReplyRevision = 'step-trial-20261201-v28';
 const weatherRevision = 'step-trial-20261201-v27';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 export const trialEffectNames = Object.freeze(['pass', 'celebrate', 'softRetry', 'complete', 'micReady']);
-const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, formalPilotRevision]);
-const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, formalPilotRevision]);
-const nudgeRevisions = new Set(['step-trial-20261201-v26', weatherRevision, formalPilotRevision]);
+const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, formalPilotRevision]);
+const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, formalPilotRevision]);
+const nudgeRevisions = new Set(['step-trial-20261201-v26', weatherRevision, snowReplyRevision, formalPilotRevision]);
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -77,7 +78,7 @@ export function readTrialMedia(directory) {
       ? {...poolLimits,opening:[10,15,4,14]}
       : poolLimits;
     if (nudgeRevisions.has(index.revision)) limits.idleNudge = [50,50,5,10];
-    if (index.revision === 'step-trial-20261201-v28') limits.snowEasterEgg = [10,10,12,24];
+    if (index.revision === snowReplyRevision || index.revision === formalPilotRevision) limits.snowEasterEgg = [10,10,12,24];
     assert.deepEqual(Object.keys(feedback.pools).sort(), Object.keys(limits).sort(), 'Invalid public feedback categories');
     const hashes = new Set(), texts = new Set(), ids = new Set();
     for (const [category,[minimum,maximum,shortest,longest]] of Object.entries(limits)) {

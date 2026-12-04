@@ -253,7 +253,9 @@ class SecondaryMotion {
     double stageElapsed = 0,
     double reactionNod = 0,
     TrialPose? trialPose,
+    double spatialFollow = 0,
   }) {
+    final follow = spatialFollow.clamp(-1.0, 1.0);
     final authoredHeadInverse = head == null
         ? null
         : vm.Matrix4.inverted(head!.localTransform);
@@ -337,7 +339,7 @@ class SecondaryMotion {
           ? 0
           : storyTime != null
           ? (track('turn', t) - .30) * .20
-          : intent.head + (trialPose?.headYaw ?? 0),
+          : intent.head + (trialPose?.headYaw ?? 0) + follow * .035,
       20,
       dt,
     );
@@ -494,7 +496,7 @@ class SecondaryMotion {
         gaze,
         storyTime != null
             ? boundedGaze((track('turn', t + .1) - .30) * .4)
-            : boundedGaze(intent.gaze + (trialPose?.gaze ?? 0)),
+            : boundedGaze(intent.gaze + (trialPose?.gaze ?? 0) + follow * .08),
         45,
         dt,
       );

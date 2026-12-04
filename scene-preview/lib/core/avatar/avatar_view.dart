@@ -6,6 +6,7 @@ import 'package:flutter_scene/scene.dart';
 
 import '../../features/lesson/application/lesson_controller.dart';
 import 'scene/scene_runtime.dart';
+import 'scene/trial_spatial_view.dart';
 import 'scene/browser_graphics.dart';
 import '../../features/lesson/presentation/lesson_layout.dart';
 import '../../features/lesson/presentation/lesson_fireworks.dart';
@@ -19,12 +20,14 @@ class AvatarView extends StatefulWidget {
     this.teachingLayout = true,
     this.weatherMode,
     this.weatherPaused,
+    this.spatialView,
   });
   final bool welcome;
   final bool teachingLayout;
   final LessonController controller;
   final ValueListenable<WeatherAtmosphereMode>? weatherMode;
   final ValueListenable<bool>? weatherPaused;
+  final ValueListenable<TrialTilt>? spatialView;
   @override
   State<AvatarView> createState() => _AvatarViewState();
 }
@@ -39,7 +42,7 @@ class _AvatarViewState extends State<AvatarView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    runtime = SceneRuntime(widget.controller);
+    runtime = SceneRuntime(widget.controller)..spatialView = widget.spatialView;
     graphics = BrowserGraphicsWatch(
       () {
         if (!mounted || _graphicsLost) return;
@@ -75,6 +78,7 @@ class _AvatarViewState extends State<AvatarView>
   @override
   void didUpdateWidget(AvatarView old) {
     super.didUpdateWidget(old);
+    runtime.spatialView = widget.spatialView;
     if (old.welcome != widget.welcome) {
       welcome.animateTo(widget.welcome ? 1 : 0, curve: Curves.easeInOutCubic);
     }
@@ -125,10 +129,22 @@ class _AvatarViewState extends State<AvatarView>
                 Positioned.fill(
                   child: ListenableBuilder(
                     listenable: Listenable.merge([weather, paused]),
-                    builder: (context, _) => WeatherAtmosphere(
-                      mode: weather.value,
-                      paused: (paused?.value ?? false) || !_foreground,
-                    ),
+                    builder: (context, _) {
+                      WeatherAtmosphere layer(double tilt) => WeatherAtmosphere(
+                        mode: weather.value,
+                        paused: (paused?.value ?? false) || !_foreground,
+                        tiltX: tilt,
+                      );
+                      final spatial = widget.spatialView;
+                      if (spatial == null ||
+                          weather.value == WeatherAtmosphereMode.none) {
+                        return layer(0);
+                      }
+                      return ValueListenableBuilder<TrialTilt>(
+                        valueListenable: spatial,
+                        builder: (_, tilt, _) => layer(tilt.x),
+                      );
+                    },
                   ),
                 ),
               if (widget.teachingLayout)
