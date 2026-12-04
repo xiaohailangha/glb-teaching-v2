@@ -4,11 +4,14 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:http/http.dart' as http;
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
+import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
+import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
 import 'package:snow_speaks/features/lesson/application/trial_feedback_bank.dart';
 import 'package:snow_speaks/features/lesson/application/trial_feedback_deck.dart';
@@ -218,6 +221,8 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   final voiceDetected = ValueNotifier<bool>(false);
   @override
+  final micLevel = ValueNotifier<double>(0);
+  @override
   bool get canIdleNudge => active.value && !voiceDetected.value && !_paused;
   @override
   void setTeacherPlaying(bool playing) => teacherPlaying = playing;
@@ -315,6 +320,7 @@ class _Speaking extends Fake implements SpeakingSession {
     feedback.dispose();
     active.dispose();
     voiceDetected.dispose();
+    micLevel.dispose();
   }
 }
 
@@ -2612,7 +2618,7 @@ void main() {
   });
 
   testWidgets(
-    'poking Leo rotates three reactions and gates capture through the voice tail',
+    'zone gestures and haptics fire before audio starts and recover capture after the tail',
     (tester) async {
       final bank = _testBank({
         'leoPoke': [for (var i = 0; i < 50; i++) _audio('poke-$i')],
@@ -2627,48 +2633,125 @@ void main() {
       rig.avatar.ready = true;
       rig.avatar.attach((command) {
         if (command['type'] == 'trial-react' && command['kind'] == 'poke') {
+          expect(rig.speaking.active.value, isFalse);
           reactions.add(command['motion'] as TrialMotion);
         }
       });
-      await rig.session.start();
-      rig.speaking.voiceDetected.value = true;
-      rig.session.pokeLeo();
-      expect(rig.player.plays, isEmpty);
-      rig.speaking.voiceDetected.value = false;
-      for (var i = 0; i < 51; i++) {
-        rig.session.pokeLeo();
-        await tester.pump();
-        expect(rig.player.plays, hasLength(i + 1));
-        expect(rig.speaking.active.value, isFalse);
-        expect(rig.session.phase, LessonPhase.feedback);
-        rig.session.pokeLeo();
-        final drain = rig.player.drainBarrier = Completer<void>();
-        rig.player.plays.last.finish();
-        await tester.pump();
-        expect(rig.speaking.active.value, isFalse);
-        drain.complete();
-        await tester.pump();
-        expect(rig.speaking.active.value, isTrue);
-        expect(rig.session.phase, LessonPhase.waiting);
-        expect(rig.speaking.began.last.step, 'turn');
-        rig.session.pokeLeo();
-        expect(rig.player.plays, hasLength(i + 1));
-        await tester.pump(const Duration(milliseconds: 1500));
+      try {
+        await rig.session.start();
+        rig.player.autoStart = false;
+        rig.speaking.voiceDetected.value = true;
+        rig.session.pokeLeo(LeoPokeZone.head);
+        expect(reactions, isEmpty);
+        rig.speaking.voiceDetected.value = false;
+        for (var i = 0; i < 51; i++) {
+          final zone = LeoPokeZone.values[i % 2];
+          final enabled = i < 50;
+          rig.session.setFeedbackPreferences(
+            soundEffects: true,
+            haptics: enabled,
+          );
+          final effects = rig.haptics.effects.length;
+          rig.session.pokeLeo(zone);
+          // Check before even yielding to a microtask or starting the clip.
+          expect(reactions, hasLength(i + 1));
+          expect(
+            reactions.last,
+            isIn(
+              zone == LeoPokeZone.head
+                  ? TrialMotion.headPokeReactions
+                  : TrialMotion.bodyPokeReactions,
+            ),
+          );
+          expect(
+            rig.haptics.effects.skip(effects),
+            enabled ? [StepEffect.pass] : isEmpty,
+          );
+          expect(rig.speaking.active.value, isFalse);
+          expect(rig.session.phase, LessonPhase.feedback);
+          rig.session.pokeLeo(zone);
+          await tester.pump();
+          expect(rig.player.plays, hasLength(i + 1));
+          expect(
+            rig.player.events,
+            isNot(contains('effect:pass:play-and-record')),
+          );
+          final play = rig.player.plays.last;
+          rig.player.onClipStarted?.call(play.step);
+          expect(reactions, hasLength(i + 1));
+          final drain = rig.player.drainBarrier = Completer<void>();
+          play.finish();
+          await tester.pump();
+          expect(rig.speaking.active.value, isFalse);
+          drain.complete();
+          await tester.pump();
+          expect(rig.speaking.active.value, isTrue);
+          expect(rig.session.phase, LessonPhase.waiting);
+          expect(rig.speaking.began.last.step, 'turn');
+          rig.session.pokeLeo(zone);
+          expect(reactions, hasLength(i + 1));
+          await tester.pump(const Duration(milliseconds: 1500));
+        }
+        expect(
+          rig.player.plays.take(50).map((clip) => clip.id).toSet(),
+          hasLength(50),
+        );
+        expect(rig.player.plays[49].id, isNot(rig.player.plays[50].id));
+        expect(rig.session.deferred, isEmpty);
+        expect(rig.session.passed, isEmpty);
+      } finally {
+        rig.closeSession();
       }
-      expect(reactions, [
-        for (var i = 0; i < 51; i++)
-          TrialMotion.pokeReactions[i % TrialMotion.pokeReactions.length],
-      ]);
-      expect(
-        rig.player.plays.take(50).map((clip) => clip.id).toSet(),
-        hasLength(50),
-      );
-      expect(rig.player.plays[49].id, isNot(rig.player.plays[50].id));
-      expect(rig.session.deferred, isEmpty);
-      expect(rig.session.passed, isEmpty);
-      rig.closeSession();
     },
   );
+
+  testWidgets('only the left canvas handles head and body tap-up separately', (
+    tester,
+  ) async {
+    final rig = _Rig([_practice('turn')]);
+    addTearDown(rig.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(844, 310);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final layout = LessonLayout(const Size(844, 310));
+    final canvas = layout.avatarViewport;
+    final motions = <TrialMotion>[];
+    rig.avatar.ready = true;
+    rig.avatar.attach((command) {
+      if (command['kind'] == 'poke')
+        motions.add(command['motion'] as TrialMotion);
+    });
+    try {
+      await rig.session.start();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StepTrialPanel(session: rig.session, layout: layout),
+          ),
+        ),
+      );
+      await tester.tapAt(layout.reading.center);
+      expect(motions, isEmpty);
+      final finger = await tester.startGesture(
+        Offset(canvas.center.dx, canvas.top + canvas.height * .40),
+      );
+      expect(motions, isEmpty);
+      await finger.up();
+      expect(motions.single, isIn(TrialMotion.headPokeReactions));
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+      await tester.tapAt(
+        Offset(canvas.center.dx, canvas.top + canvas.height * .66),
+      );
+      expect(motions.last, isIn(TrialMotion.bodyPokeReactions));
+      expect(motions, hasLength(2));
+      expect(rig.player.plays, isEmpty);
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      rig.closeSession();
+    }
+  });
 
   test(
     'comfort plays support in place without recording a failed turn',

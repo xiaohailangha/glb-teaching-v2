@@ -1421,6 +1421,7 @@ class SceneRuntime extends ChangeNotifier {
       stageElapsed: now - phaseStarted,
       reactionNod: _trialReaction.motion == null ? _trialReaction.nod(now) : 0,
       trialPose: trialPose,
+      pokeMotion: trialPose != null && (_trialReaction.motion?.isPoke ?? false),
       spatialFollow: spatialView?.value.x ?? 0,
     );
     // Apply after secondary facial motion so its idle emotion blend cannot
@@ -1549,7 +1550,7 @@ vm.Vector3 trialOrbit(double distance, double height, TrialTilt tilt) {
   final radius = math.sqrt(distance * distance + .025 * .025);
   final yaw =
       math.atan2(.025, distance) +
-      tilt.x.clamp(-1.0, 1.0) * 8.5 * math.pi / 180;
+      tilt.x.clamp(-1.0, 1.0) * 10.0 * math.pi / 180;
   return vm.Vector3(radius * math.sin(yaw), height, -radius * math.cos(yaw));
 }
 

@@ -5,15 +5,16 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v30';
+export const formalPilotRevision = 'step-trial-20261201-v31';
+const socialRevision = 'step-trial-20261201-v30';
 const spatialRevision = 'step-trial-20261201-v29';
 const snowReplyRevision = 'step-trial-20261201-v28';
 const weatherRevision = 'step-trial-20261201-v27';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 export const trialEffectNames = Object.freeze(['pass', 'celebrate', 'softRetry', 'complete', 'micReady']);
-const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, formalPilotRevision]);
-const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, formalPilotRevision]);
-const nudgeRevisions = new Set(['step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, formalPilotRevision]);
+const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, formalPilotRevision]);
+const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, formalPilotRevision]);
+const nudgeRevisions = new Set(['step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, formalPilotRevision]);
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -79,8 +80,8 @@ export function readTrialMedia(directory) {
       ? {...poolLimits,opening:[10,15,4,14]}
       : poolLimits;
     if (nudgeRevisions.has(index.revision)) limits.idleNudge = [50,50,5,10];
-    if ([snowReplyRevision, spatialRevision, formalPilotRevision].includes(index.revision)) limits.snowEasterEgg = [10,10,12,24];
-    if (index.revision === formalPilotRevision) {
+    if ([snowReplyRevision, spatialRevision, socialRevision, formalPilotRevision].includes(index.revision)) limits.snowEasterEgg = [10,10,12,24];
+    if ([socialRevision, formalPilotRevision].includes(index.revision)) {
       limits.leoPoke = [50,50,4,18];
       limits.comfortEasterEgg = [50,50,6,22];
     }

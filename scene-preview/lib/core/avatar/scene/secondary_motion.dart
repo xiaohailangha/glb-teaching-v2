@@ -110,7 +110,7 @@ class HairRecord extends BonePose {
 
 ({double headYaw, double bodyYaw, double gaze}) trialSpatialMotion(double x) {
   final follow = x.clamp(-1.0, 1.0);
-  return (headYaw: follow * .14, bodyYaw: follow * .06, gaze: follow * .24);
+  return (headYaw: -follow * .22, bodyYaw: -follow * .10, gaze: -follow * .38);
 }
 
 class SecondaryMotion {
@@ -258,6 +258,7 @@ class SecondaryMotion {
     double stageElapsed = 0,
     double reactionNod = 0,
     TrialPose? trialPose,
+    bool pokeMotion = false,
     double spatialFollow = 0,
   }) {
     final follow = trialSpatialMotion(spatialFollow);
@@ -500,11 +501,14 @@ class SecondaryMotion {
       }
       w['SmileLeft'] = math.min(w['SmileLeft']!, 1 - .78 * a);
       w['SmileRight'] = math.min(w['SmileRight']!, 1 - .78 * a);
+      final gazeTarget = intent.gaze + (trialPose?.gaze ?? 0) + follow.gaze;
       gaze = damp(
         gaze,
         storyTime != null
             ? boundedGaze((track('turn', t + .1) - .30) * .4)
-            : boundedGaze(intent.gaze + (trialPose?.gaze ?? 0) + follow.gaze),
+            : pokeMotion
+            ? gazeTarget.clamp(-.42, .42)
+            : boundedGaze(gazeTarget),
         45,
         dt,
       );

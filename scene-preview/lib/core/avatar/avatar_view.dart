@@ -49,7 +49,9 @@ class _AvatarViewState extends State<AvatarView>
       return;
     }
     final now = DateTime.now();
-    _studioGradient = trialStudioGradient(now.hour);
+    final preview = kIsWeb ? trialStudioPreview(Uri.base) : null;
+    _studioGradient = trialStudioGradient(now.hour, preview: preview);
+    if (preview != null) return;
     if (!_foreground) return;
     _studioChange = Timer(nextTrialStudioChange(now).difference(now), () {
       if (mounted) setState(_scheduleStudioLight);
@@ -139,6 +141,14 @@ class _AvatarViewState extends State<AvatarView>
         if (!showScene && weather == null) {
           return const SizedBox.expand();
         }
+        final textShade = weather == null
+            ? Colors.transparent
+            : trialStudioReadingShade(_studioGradient);
+        final shadeLeft = (layout.reading.left - 32.0).clamp(
+          0.0,
+          size.maxWidth,
+        );
+        final shadeWidth = size.maxWidth - shadeLeft;
         return DecoratedBox(
           decoration: BoxDecoration(gradient: _studioGradient),
           child: Stack(
@@ -172,6 +182,23 @@ class _AvatarViewState extends State<AvatarView>
                     builder: (context, seed, _) => seed == null
                         ? const SizedBox.shrink()
                         : LessonFireworks(key: ValueKey(seed), seed: seed),
+                  ),
+                ),
+              if (textShade != Colors.transparent && shadeWidth > 0)
+                Positioned(
+                  left: shadeLeft,
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Colors.transparent, textShade, textShade],
+                          stops: [0, (32 / shadeWidth).clamp(0.0, 1.0), 1],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               if (showScene)

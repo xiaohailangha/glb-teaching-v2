@@ -30,10 +30,30 @@ enum _Gesture {
   proud,
   surprise,
   settle,
-  duck,
 }
 
-typedef _Variation = (_Gesture, String, double, double);
+enum LeoPokeZone {
+  head,
+  body;
+
+  static LeoPokeZone forCanvasTap(double localY, double height) =>
+      localY / height < .56 ? head : body;
+}
+
+enum _PokeGesture {
+  headGiggle,
+  headDodgeLeft,
+  headDodgeRight,
+  headPout,
+  headGuardWave,
+  bodyTickle,
+  bodyStartleBack,
+  bodyShrugDodge,
+  bodyPushWave,
+  bodyLookDown,
+}
+
+typedef _Variation = (Enum, String, double, double);
 typedef ArmPose = ({double upper, double forearm, double wrist});
 typedef TrialPose = ({
   double headPitch,
@@ -48,28 +68,48 @@ typedef TrialPose = ({
 
 class TrialMotion {
   const TrialMotion(this.moment, this.index, this._variation);
-  static const pokeReactions = <TrialMotion>[
-    TrialMotion(MotionMoment.refocus, 100, (
-      _Gesture.tiltL,
-      'curious',
-      1.65,
-      .8,
-    )),
-    TrialMotion(MotionMoment.refocus, 101, (_Gesture.duck, 'shy', 1.75, .8)),
-    TrialMotion(MotionMoment.refocus, 102, (
-      _Gesture.openHands,
-      'proud',
-      2.05,
-      .9,
-    )),
+  const TrialMotion._poke(this._variation)
+    : moment = MotionMoment.refocus,
+      index = 0;
+
+  static const headPokeReactions = <TrialMotion>[
+    TrialMotion._poke((_PokeGesture.headGiggle, 'happy', 2.1, 1)),
+    TrialMotion._poke((_PokeGesture.headDodgeLeft, 'shy', 1.95, 1)),
+    TrialMotion._poke((_PokeGesture.headDodgeRight, 'curious', 2.0, 1)),
+    TrialMotion._poke((_PokeGesture.headPout, 'surprised', 2.2, 1)),
+    TrialMotion._poke((_PokeGesture.headGuardWave, 'happy', 2.25, 1)),
+  ];
+  static const bodyPokeReactions = <TrialMotion>[
+    TrialMotion._poke((_PokeGesture.bodyTickle, 'happy', 2.15, 1)),
+    TrialMotion._poke((_PokeGesture.bodyStartleBack, 'surprised', 2.15, 1)),
+    TrialMotion._poke((_PokeGesture.bodyShrugDodge, 'shy', 2.0, 1)),
+    TrialMotion._poke((_PokeGesture.bodyPushWave, 'proud', 2.3, 1)),
+    TrialMotion._poke((_PokeGesture.bodyLookDown, 'curious', 2.25, 1)),
   ];
 
   final MotionMoment moment;
   final int index;
   final _Variation _variation;
-  String get id => '${moment.name}-${index + 1}';
+  _PokeGesture? get _poke => switch (_variation.$1) {
+    final _PokeGesture gesture => gesture,
+    _ => null,
+  };
+  bool get isPoke => _poke != null;
+  String get id => _poke?.name ?? '${moment.name}-${index + 1}';
   String get emotion => _variation.$2;
   double get duration => _variation.$3;
+
+  String emotionAt(double age) => switch (_poke) {
+    _PokeGesture.headPout when age >= .26 => 'angry',
+    _PokeGesture.bodyStartleBack when age >= .36 => 'proud',
+    _PokeGesture.bodyLookDown when age >= .7 => 'confused',
+    null when emotion == 'surprised' && age > duration * .42 => 'happy',
+    _ => emotion,
+  };
+
+  double blinkAt(double age) => _poke == _PokeGesture.headGiggle
+      ? 1 - ((age - .16).abs() / .10).clamp(0.0, 1.0)
+      : 0;
 
   double get intensity => switch (moment) {
     MotionMoment.support || MotionMoment.refocus => .55 + .10 * _variation.$4,
@@ -92,6 +132,7 @@ class TrialMotion {
   }
 
   TrialPose at(double age) {
+    if (_poke case final poke?) return _pokePose(poke, age);
     final gesture = _variation.$1, vigor = _variation.$4;
     final t = (age / duration).clamp(0.0, 1.0);
     final envelope = _smooth(t / .22) * _smooth((1 - t) / .36);
@@ -101,7 +142,6 @@ class TrialMotion {
       _Gesture.waveBoth ||
       _Gesture.boardL ||
       _Gesture.offerL ||
-      _Gesture.duck ||
       _Gesture.openHands => true,
       _ => false,
     };
@@ -137,13 +177,11 @@ class TrialMotion {
     final chest = switch (gesture) {
       _Gesture.lean || _Gesture.offerL || _Gesture.offerR => -.08 - .03 * vigor,
       _Gesture.proud ||
-      _Gesture.duck ||
       _Gesture.surprise ||
       _Gesture.openHands => .08 + .03 * vigor,
       _Gesture.settle => .05,
       _ => -.025,
     };
-    final duck = gesture == _Gesture.duck;
     final sweep = waving ? math.sin(5.0 * math.pi * t) : .3;
     final reach = envelope * (.64 + .36 * vigor);
     final shoulder =
@@ -152,8 +190,6 @@ class TrialMotion {
             ? .37
             : pointing
             ? .33
-            : gesture == _Gesture.duck
-            ? .13
             : .28);
     final bend =
         reach *
@@ -161,23 +197,15 @@ class TrialMotion {
             ? 1.62
             : pointing
             ? 1.04
-            : gesture == _Gesture.duck
-            ? .40
             : 1.14);
     return (
       headPitch: nod * envelope,
       headYaw:
-          (look
-              ? .24 + .12 * vigor
-              : duck
-              ? -.16
-              : .045 * tilt.sign) *
+          (look ? .24 + .12 * vigor : .045 * tilt.sign) *
           (look ? lead : envelope),
-      headRoll: (duck ? .15 : tilt) * envelope,
+      headRoll: tilt * envelope,
       chest: chest * envelope,
-      gaze: look
-          ? (.28 + .10 * vigor) * lead
-          : (duck ? -.32 : .07 * tilt.sign) * envelope,
+      gaze: look ? (.28 + .10 * vigor) * lead : .07 * tilt.sign * envelope,
       left: (
         upper: _clamp(-1.32 + (left ? shoulder : 0), leftUpper),
         forearm: _clamp(-.08 + (left ? bend : 0), leftForearm),
@@ -191,14 +219,100 @@ class TrialMotion {
       expression: envelope * intensity,
     );
   }
+
+  TrialPose _pokePose(_PokeGesture gesture, double age) {
+    final t = age.clamp(0.0, duration);
+    final release = _smooth((duration - t) / .54);
+    final hold = _smooth(t / .14) * release;
+    final fast = _smooth(t / .10) * release;
+    final flinch = _smooth(t / .085) * _smooth((.32 - t) / .13);
+    final shake = math.sin((t - .18) * 12) * _smooth((t - .18) / .15) * release;
+    final wave = math.sin(t * 13);
+    var pitch = 0.0, yaw = 0.0, roll = 0.0, chest = 0.0, gaze = 0.0;
+    var leftLift = 0.0, rightLift = 0.0, leftBend = 0.0, rightBend = 0.0;
+    var leftWristMotion = 0.0, rightWristMotion = 0.0;
+    switch (gesture) {
+      case _PokeGesture.headGiggle:
+        pitch = -.15 * flinch;
+        roll = .24 * shake;
+      case _PokeGesture.headDodgeLeft:
+        yaw = -.28 * fast;
+        roll = .22 * fast;
+        chest = .10 * hold;
+        gaze = -.42 * fast;
+      case _PokeGesture.headDodgeRight:
+        yaw = .28 * fast;
+        roll = -.22 * fast;
+        chest = .09 * hold;
+        gaze = .42 * fast;
+      case _PokeGesture.headPout:
+        pitch = -.12 * flinch;
+        yaw = .25 * shake;
+        roll = -.10 * shake;
+      case _PokeGesture.headGuardWave:
+        roll = -.22 * hold;
+        leftLift = rightLift = .37 * hold;
+        leftBend = rightBend = 1.72 * hold;
+        leftWristMotion = (-.24 + .22 * wave) * hold;
+        rightWristMotion = -.15 * wave * hold;
+      case _PokeGesture.bodyTickle:
+        chest = -.11 * hold;
+        pitch = .16 * math.pow(math.sin((t - .10) * 4.5), 2) * hold;
+        roll = .15 * shake;
+        leftLift = rightLift = .30 * hold;
+        leftBend = rightBend = 1.38 * hold;
+      case _PokeGesture.bodyStartleBack:
+        pitch = -.12 * hold;
+        chest = .12 * hold;
+        leftLift = rightLift = .35 * hold;
+        leftBend = rightBend = 1.55 * hold;
+      case _PokeGesture.bodyShrugDodge:
+        yaw = -.22 * fast;
+        roll = -.20 * hold;
+        chest = -.08 * hold;
+        gaze = -.28 * hold;
+        leftLift = .32 * hold;
+        leftBend = 1.48 * hold;
+      case _PokeGesture.bodyPushWave:
+        final leftPush = .80 + .20 * wave, rightPush = .80 - .20 * wave;
+        leftLift = .37 * leftPush * hold;
+        rightLift = .37 * rightPush * hold;
+        leftBend = 1.75 * leftPush * hold;
+        rightBend = 1.75 * rightPush * hold;
+        leftWristMotion = (-.26 + .24 * wave) * hold;
+        rightWristMotion = -.16 * wave * hold;
+      case _PokeGesture.bodyLookDown:
+        final lookUp = _smooth((t - .58) / .12);
+        pitch = (.20 - .26 * lookUp) * hold;
+        chest = -.08 * hold * (1 - lookUp);
+    }
+    return (
+      headPitch: pitch,
+      headYaw: yaw,
+      headRoll: roll,
+      chest: chest,
+      gaze: gaze,
+      left: (
+        upper: _clamp(-1.32 + leftLift, leftUpper),
+        forearm: _clamp(-.08 + leftBend, leftForearm),
+        wrist: _clamp(leftWristMotion, leftWrist),
+      ),
+      right: (
+        upper: _clamp(1.32 - rightLift, rightUpper),
+        forearm: _clamp(-.08 + rightBend, rightForearm),
+        wrist: _clamp(rightWristMotion, rightWrist),
+      ),
+      expression: intensity * fast,
+    );
+  }
 }
 
 /// One instance belongs to the trial page and survives course changes.
 class MotionDeck {
   MotionDeck({math.Random? random}) : _random = random ?? math.Random();
   final math.Random _random;
-  final _bags = <MotionMoment, List<TrialMotion>>{};
-  final _previous = <MotionMoment, TrialMotion>{};
+  final _bags = <Object, List<TrialMotion>>{};
+  final _previous = <Object, TrialMotion>{};
 
   static final variants = Map<MotionMoment, List<TrialMotion>>.unmodifiable({
     for (final entry in _choreography.entries)
@@ -208,17 +322,23 @@ class MotionDeck {
       ]),
   });
 
-  TrialMotion next(MotionMoment moment) {
-    final bag = _bags.putIfAbsent(moment, () => []);
+  TrialMotion next(MotionMoment moment) => _draw(moment, variants[moment]!);
+
+  TrialMotion nextPoke(LeoPokeZone zone) => _draw(zone, switch (zone) {
+    LeoPokeZone.head => TrialMotion.headPokeReactions,
+    LeoPokeZone.body => TrialMotion.bodyPokeReactions,
+  });
+
+  TrialMotion _draw(Object key, List<TrialMotion> moves) {
+    final bag = _bags.putIfAbsent(key, () => []);
     if (bag.isEmpty) {
-      bag.addAll(variants[moment]!);
+      bag.addAll(moves);
       bag.shuffle(_random);
-      if (identical(bag.last, _previous[moment])) {
-        final repeated = bag.removeLast();
-        bag.insert(0, repeated);
+      if (identical(bag.last, _previous[key])) {
+        bag.insert(0, bag.removeLast());
       }
     }
-    return _previous[moment] = bag.removeLast();
+    return _previous[key] = bag.removeLast();
   }
 }
 

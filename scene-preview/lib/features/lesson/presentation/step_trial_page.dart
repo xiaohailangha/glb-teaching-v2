@@ -655,7 +655,12 @@ class StepTrialPanel extends StatelessWidget {
                 child: GestureDetector(
                   excludeFromSemantics: true,
                   behavior: HitTestBehavior.translucent,
-                  onTap: session.pokeLeo,
+                  onTapUp: (details) => session.pokeLeo(
+                    LeoPokeZone.forCanvasTap(
+                      details.localPosition.dy,
+                      layout.avatarViewport.height,
+                    ),
+                  ),
                   child: const SizedBox.expand(),
                 ),
               ),

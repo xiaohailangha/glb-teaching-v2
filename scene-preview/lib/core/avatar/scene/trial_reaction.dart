@@ -73,23 +73,16 @@ class TrialReaction {
       final value = pose.expression;
       // The brow and eye shapes are independent of articulation. The full
       // emotion can include lips or jaw, so it yields on pronounced phonemes.
-      final emotion =
-          choreography.emotion == 'surprised' &&
-              now - started > choreography.duration * .42
-          ? 'happy'
-          : choreography.emotion;
+      final age = now - started;
+      final emotion = choreography.emotionAt(age);
       final (smile, curious, attentive, left, right) = _upperFace[emotion]!;
       final envelope = (value / choreography.intensity).clamp(0.0, 1.0);
       void upper(String name, double emphasis) {
         weights[name] = math.max(weights[name] ?? 0, emphasis * envelope);
       }
 
-      if (kind == 'poke' &&
-          identical(choreography, TrialMotion.pokeReactions.first)) {
-        final wink = ((now - started - .27).abs() / .11).clamp(0.0, 1.0);
-        weights['Blink'] = math.max(weights['Blink'] ?? 0, 1 - wink);
-        upper('SmileEyes', .65);
-      }
+      final blink = choreography.blinkAt(age);
+      if (blink > 0) weights['Blink'] = math.max(weights['Blink'] ?? 0, blink);
       upper('SmileEyes', smile);
       upper('Curious', curious);
       upper('Attentive', attentive);

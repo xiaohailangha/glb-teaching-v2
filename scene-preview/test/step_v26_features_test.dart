@@ -140,6 +140,97 @@ void main() {
     },
   );
 
+  test(
+    'the ten poke movements use separate bags and safe joint limits throughout',
+    () {
+      final deck = MotionDeck(random: Random(31));
+      final moves = [
+        ...TrialMotion.headPokeReactions,
+        ...TrialMotion.bodyPokeReactions,
+      ];
+      expect(moves.map((move) => move.id).toSet(), {
+        'headGiggle',
+        'headDodgeLeft',
+        'headDodgeRight',
+        'headPout',
+        'headGuardWave',
+        'bodyTickle',
+        'bodyStartleBack',
+        'bodyShrugDodge',
+        'bodyPushWave',
+        'bodyLookDown',
+      });
+      final drawn = <LeoPokeZone, List<TrialMotion>>{
+        for (final zone in LeoPokeZone.values) zone: [],
+      };
+      for (var i = 0; i < 20; i++) {
+        for (final zone in LeoPokeZone.values) {
+          drawn[zone]!.add(deck.nextPoke(zone));
+        }
+      }
+      for (final (zone, bag) in drawn.entries.map(
+        (entry) => (entry.key, entry.value),
+      )) {
+        final expected =
+            (zone == LeoPokeZone.head
+                    ? TrialMotion.headPokeReactions
+                    : TrialMotion.bodyPokeReactions)
+                .toSet();
+        for (var i = 0; i < bag.length; i += 5) {
+          expect(bag.skip(i).take(5).toSet(), expected);
+          if (i > 0) expect(bag[i], isNot(bag[i - 1]));
+        }
+      }
+      final signatures = <String>{};
+      double within(double angle, (double, double) span) {
+        expect(angle, inInclusiveRange(span.$1 - 1e-8, span.$2 + 1e-8));
+        return angle;
+      }
+
+      for (final move in moves) {
+        expect(move.duration, inInclusiveRange(1.9, 2.3));
+        expect(move.at(0), move.at(move.duration));
+        expect(move.at(.14), isNot(move.at(0)));
+        signatures.add([move.at(.14), move.at(.43), move.at(.79)].toString());
+        for (var i = 0; i <= 120; i++) {
+          final pose = move.at(move.duration * i / 120);
+          within(pose.headPitch, (-.15, .20));
+          within(pose.headYaw, (-.28, .28));
+          within(pose.headRoll, (-.24, .24));
+          within(pose.chest, (-.11, .12));
+          within(pose.gaze, (-.42, .42));
+          within(pose.left.upper, TrialMotion.leftUpper);
+          within(pose.right.upper, TrialMotion.rightUpper);
+          within(pose.left.forearm, TrialMotion.leftForearm);
+          within(pose.right.forearm, TrialMotion.rightForearm);
+          within(pose.left.wrist, TrialMotion.leftWrist);
+          within(pose.right.wrist, TrialMotion.rightWrist);
+        }
+      }
+      expect(signatures, hasLength(10));
+      final byName = {for (final move in moves) move.id: move};
+      expect(byName['headGiggle']!.at(.12).headPitch, closeTo(-.15, 1e-8));
+      expect(byName['headDodgeLeft']!.at(.25).gaze, -.42);
+      expect(byName['headDodgeRight']!.at(.25).gaze, .42);
+      expect(byName['headPout']!.emotionAt(.12), 'surprised');
+      expect(byName['headPout']!.emotionAt(.36), 'angry');
+      expect(byName['bodyStartleBack']!.emotionAt(.5), 'proud');
+      final lookDown = byName['bodyLookDown']!;
+      expect(lookDown.at(.42).headPitch, .20);
+      expect(lookDown.at(.72).headPitch, closeTo(-.06, 1e-8));
+      expect(lookDown.emotionAt(.72), 'confused');
+      expect(LeoPokeZone.forCanvasTap(55.99, 100), LeoPokeZone.head);
+      expect(LeoPokeZone.forCanvasTap(56, 100), LeoPokeZone.body);
+
+      final reaction = TrialReaction()..trigger('poke', 0, byName['headPout']);
+      final speech = {'AA': 1.0, 'JawOpen': .61};
+      reaction.apply(speech, .43, pose: reaction.pose(.43), speaking: true);
+      expect(speech['AA'], 1);
+      expect(speech['JawOpen'], .61);
+      expect(speech['Emotion_angry'], greaterThan(0));
+    },
+  );
+
   test('all twelve spoken expressions yield to articulation and keep their distinct upper faces', () {
     final byEmotion = {
       for (final motion in MotionDeck.variants.values.expand((value) => value))

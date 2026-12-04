@@ -99,15 +99,80 @@ void main() {
         for (final side in [-1.0, 1.0]) {
           final point = trialOrbit(distance, 1.2, (x: 3 * side, y: -9.0));
           final yaw = math.atan2(point.x, -point.z) - origin;
-          expect(yaw * 180 / math.pi, closeTo(8.5 * side, 1e-5));
+          expect(yaw * 180 / math.pi, closeTo(10 * side, 1e-5));
           expect(point.y, center.y);
           expect(trialSpatialMotion(side * 3), (
-            headYaw: side * .14,
-            bodyYaw: side * .06,
-            gaze: side * .24,
+            headYaw: -side * .22,
+            bodyYaw: -side * .10,
+            gaze: -side * .38,
           ));
         }
       }
+    },
+  );
+
+  test('right phone tilt turns Leo left in all three spatial channels', () {
+    final leftward = trialSpatialMotion(.65);
+    expect(leftward.headYaw, lessThan(0));
+    expect(leftward.gaze, lessThan(0));
+    expect(leftward.bodyYaw, lessThan(0));
+    final rightward = trialSpatialMotion(-.65);
+    expect(rightward.headYaw, greaterThan(0));
+    expect(rightward.gaze, greaterThan(0));
+    expect(rightward.bodyYaw, greaterThan(0));
+  });
+
+  test(
+    'studioTime previews exact color stops and preserves white text contrast',
+    () {
+      const hours = [6, 11, 17, 21];
+      const palettes = [
+        [Color(0xFF364854), Color(0xFF637683), Color(0xFF6C7D87)],
+        [Color(0xFF444444), Color(0xFF7D7D7D), Color(0xFF808080)],
+        [Color(0xFF564237), Color(0xFF826C5E), Color(0xFF786962)],
+        [Color(0xFF222026), Color(0xFF3B3639), Color(0xFF473E38)],
+      ];
+      const begins = [
+        Alignment.topLeft,
+        Alignment.topCenter,
+        Alignment(.72, -1),
+        Alignment.topCenter,
+      ];
+      final trial = Uri.parse(
+        'https://example.test/scene/step-trial/?atmosphere=snow',
+      );
+      for (final (i, time) in TrialStudioTime.values.indexed) {
+        final preview = trialStudioPreview(
+          trial.replace(
+            queryParameters: {
+              ...trial.queryParameters,
+              'studioTime': time.name,
+            },
+          ),
+        );
+        expect(preview, time);
+        final paint = trialStudioGradient(hours[(i + 1) % 4], preview: preview);
+        expect(paint, trialStudioGradient(hours[i]));
+        expect(paint.colors, palettes[i]);
+        expect(paint.begin, begins[i]);
+        final shade = trialStudioReadingShade(paint);
+        for (var step = 0; step <= 100; step++) {
+          final t = step / 100;
+          final background = t <= .72
+              ? Color.lerp(paint.colors[0], paint.colors[1], t / .72)!
+              : Color.lerp(paint.colors[1], paint.colors[2], (t - .72) / .28)!;
+          final readingColor = Color.alphaBlend(shade, background);
+          expect(
+            1.05 / (readingColor.computeLuminance() + .05),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+      }
+      expect(trialStudioPreview(trial), isNull);
+      expect(
+        trialStudioPreview(trial.replace(query: 'studioTime=invalid')),
+        isNull,
+      );
     },
   );
 

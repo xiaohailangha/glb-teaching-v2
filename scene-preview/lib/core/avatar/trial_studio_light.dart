@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+enum TrialStudioTime { morning, day, evening, night }
+
 const neutralTrialStudioGradient = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
@@ -7,36 +9,56 @@ const neutralTrialStudioGradient = LinearGradient(
   colors: [Color(0xFF444444), Color(0xFF7D7D7D), Color(0xFF808080)],
 );
 
-LinearGradient trialStudioGradient(int hour) {
-  if (hour >= 11 && hour < 17) return neutralTrialStudioGradient;
-  final morning = hour >= 6 && hour < 11;
-  final evening = hour >= 17 && hour < 21;
-  final (tint, strength) = morning
-      ? (const Color(0xFF8EC5CB), .06)
-      : evening
-      ? (const Color(0xFFD89B78), .065)
-      : (const Color(0xFF8D725B), .05);
-  final base = neutralTrialStudioGradient;
-  final colors = [
-    Color.lerp(base.colors[0], tint, strength)!,
-    Color.lerp(base.colors[1], tint, strength * .40)!,
-    Color.lerp(
-      base.colors[2],
-      evening ? base.colors[2] : tint,
-      strength * .24,
-    )!,
-  ];
-  if (!morning && !evening) {
-    colors[1] = Color.lerp(base.colors[1], const Color(0xFF4B423D), .06)!;
-    colors[2] = Color.lerp(base.colors[2], const Color(0xFF574B42), .05)!;
-  }
-  return LinearGradient(
-    begin: evening ? const Alignment(.72, -1) : base.begin,
-    end: evening ? const Alignment(-.24, 1) : base.end,
-    stops: base.stops,
-    colors: colors,
-  );
-}
+const _morningGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  stops: [0, .72, 1],
+  colors: [Color(0xFF364854), Color(0xFF637683), Color(0xFF6C7D87)],
+);
+
+const _eveningGradient = LinearGradient(
+  begin: Alignment(.72, -1),
+  end: Alignment(-.24, 1),
+  stops: [0, .72, 1],
+  colors: [Color(0xFF564237), Color(0xFF826C5E), Color(0xFF786962)],
+);
+
+const _nightGradient = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  stops: [0, .72, 1],
+  colors: [Color(0xFF222026), Color(0xFF3B3639), Color(0xFF473E38)],
+);
+
+TrialStudioTime? trialStudioPreview(Uri location) =>
+    switch (location.queryParameters['studioTime']) {
+      'morning' => TrialStudioTime.morning,
+      'day' => TrialStudioTime.day,
+      'evening' => TrialStudioTime.evening,
+      'night' => TrialStudioTime.night,
+      _ => null,
+    };
+
+LinearGradient trialStudioGradient(int hour, {TrialStudioTime? preview}) =>
+    switch (preview ??
+    switch (hour) {
+      >= 6 && < 11 => TrialStudioTime.morning,
+      >= 11 && < 17 => TrialStudioTime.day,
+      >= 17 && < 21 => TrialStudioTime.evening,
+      _ => TrialStudioTime.night,
+    }) {
+      TrialStudioTime.morning => _morningGradient,
+      TrialStudioTime.day => neutralTrialStudioGradient,
+      TrialStudioTime.evening => _eveningGradient,
+      TrialStudioTime.night => _nightGradient,
+    };
+
+// Preserve the supplied set colors around Leo. Bright morning and day need
+// a faint shade behind the reading lane for 4.5:1 white teaching text.
+Color trialStudioReadingShade(LinearGradient gradient) =>
+    gradient == _morningGradient || gradient == neutralTrialStudioGradient
+    ? const Color(0x1A000000)
+    : Colors.transparent;
 
 DateTime nextTrialStudioChange(DateTime now) {
   final boundary = [6, 11, 17, 21, 30].firstWhere((hour) => hour > now.hour);

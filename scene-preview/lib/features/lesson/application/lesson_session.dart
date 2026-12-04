@@ -136,7 +136,6 @@ class LessonSession extends LessonController {
   final Duration idleNudgeDelay, wordPlaybackGap;
   final _nudgesByStep = <String, int>{};
   Timer? _idleNudge, _pokeThrottle;
-  int _pokeStage = 0;
   bool _heardInWindow = false;
   bool _soundEffectsEnabled = true, _hapticsEnabled = true;
   late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
@@ -415,6 +414,7 @@ class LessonSession extends LessonController {
     } else {
       run.onStarted!();
     }
+    if (run.purpose == 'leo-poke') return;
     final reaction = _pendingReaction;
     if (reaction != null &&
         reaction.generation == _generation &&
@@ -429,9 +429,6 @@ class LessonSession extends LessonController {
       _smileAtSnow();
     } else if (run.purpose == 'comfort-easter-egg') {
       _act(MotionMoment.support);
-    } else if (run.purpose == 'leo-poke') {
-      avatar.trialReact('poke', motion: TrialMotion.pokeReactions[_pokeStage]);
-      _pokeStage = (_pokeStage + 1) % TrialMotion.pokeReactions.length;
     } else if (run.purpose == 'lesson' || run.purpose == 'dialogue-context') {
       _act(MotionMoment.explain);
     }
@@ -510,7 +507,7 @@ class LessonSession extends LessonController {
     await _playSamePromptFeedback(nudge, generation, purpose: 'idle-nudge');
   }
 
-  void pokeLeo() {
+  void pokeLeo(LeoPokeZone zone) {
     if (_closed ||
         !waiting ||
         _pauseReasons.isNotEmpty ||
@@ -518,30 +515,42 @@ class LessonSession extends LessonController {
         _pokeThrottle != null ||
         !speaking.canIdleNudge)
       return;
-    final reply = _nextFeedback('leoPoke');
-    if (reply == null) return;
     _cancelIdleNudge();
     _pokeThrottle = Timer(const Duration(milliseconds: 1500), () {
       _pokeThrottle = null;
     });
-    unawaited(_playSamePromptFeedback(reply, _generation, purpose: 'leo-poke'));
+    unawaited(
+      _playSamePromptFeedback(
+        _nextFeedback('leoPoke'),
+        _generation,
+        purpose: 'leo-poke',
+        pokeMotion: _motions.nextPoke(zone),
+      ),
+    );
   }
 
   Future<void> _playSamePromptFeedback(
-    Map<String, dynamic> clip,
+    Map<String, dynamic>? clip,
     int generation, {
     required String purpose,
+    TrialMotion? pokeMotion,
   }) async {
     final token = speaking.suspendForModel();
     phase = LessonPhase.feedback;
+    // Fire on the tap's stack, after muting capture but before media loading.
+    if (pokeMotion != null) avatar.trialReact('poke', motion: pokeMotion);
+    final pokeHaptic = pokeMotion != null && _hapticsEnabled
+        ? _haptics.play(StepEffect.pass).catchError((Object _) {})
+        : null;
     notifyListeners();
     if (purpose == 'idle-nudge') _act(MotionMoment.refocus);
     try {
-      await _playVoice(clip, purpose: purpose);
+      if (clip != null) await _playVoice(clip, purpose: purpose);
       await _player.drainOutput();
     } catch (_) {
       // A missing optional prompt cannot close the next answer window.
     }
+    await pokeHaptic;
     if (!_current(generation)) return;
     try {
       if (!await _cueForAnswer(generation, invite: false)) return;
