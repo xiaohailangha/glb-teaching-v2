@@ -1621,26 +1621,33 @@ void main() {
     },
   );
 
-  for (final fixed in [true, false]) {
+  for (final (fixed, egg) in [
+    (true, 'snow'),
+    (false, 'snow'),
+    (true, 'comfort'),
+    (false, 'comfort'),
+  ]) {
     testWidgets(
-      'V2 snow result resumes the same microphone window for ${fixed ? 'fixed' : 'open'}',
+      'V2 $egg result resumes the same microphone window for ${fixed ? 'fixed' : 'open'}',
       (tester) async {
         var calls = 0;
         final h = ReceiptHarness((request) async {
           calls++;
           final data = jsonDecode(request.body) as Map;
           expect(data['snowEasterEgg'], isTrue);
+          expect(data['comfortEasterEgg'], isTrue);
           expect(data.keys, isNot(contains('audio')));
           expect(data['stepId'], 'turn');
-          return reply(request, {'easterEgg': 'snow'});
+          return reply(request, {'easterEgg': egg});
         }, enableSnowEasterEgg: true);
         try {
           await h.begin(fixed: fixed);
-          h.reader.onTranscript?.call('Let it snow.');
+          h.reader.onTranscript?.call(egg == 'snow' ? 'Let it snow.' : 'noise');
           await h.speak(h.utterance());
           expect(calls, 1);
           final result = h.results.single;
-          expect(result.snowEasterEgg, isTrue);
+          expect(result.snowEasterEgg, egg == 'snow');
+          expect(result.comfortEasterEgg, egg == 'comfort');
           expect(result.stepId, 'turn');
           expect(result.confirmed, isFalse);
           expect(result.deferred, isFalse);

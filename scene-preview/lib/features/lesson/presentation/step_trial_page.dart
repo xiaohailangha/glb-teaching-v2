@@ -649,6 +649,16 @@ class StepTrialPanel extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
+            if (session.waiting)
+              Positioned.fromRect(
+                rect: layout.avatarViewport,
+                child: GestureDetector(
+                  excludeFromSemantics: true,
+                  behavior: HitTestBehavior.translucent,
+                  onTap: session.pokeLeo,
+                  child: const SizedBox.expand(),
+                ),
+              ),
             Positioned.fromRect(
               rect: lane,
               child: complete

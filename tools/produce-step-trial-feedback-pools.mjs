@@ -38,6 +38,8 @@ assert.equal(new Set(jobs.map(job => job.text.replace(/\p{P}/gu, ''))).size, job
 const openingOnly = process.argv.includes('--opening-only');
 const idleOnly = process.argv.includes('--idle-only');
 const snowOnly = process.argv.includes('--snow-only');
+const easterEggs = process.argv.includes('--v30-easter-eggs');
+const durationRanges = {leoPoke:[1.3,2.6], comfortEasterEgg:[1.8,3.2]};
 if (openingOnly) {
  assert(jobs.length >= 10 && jobs.length <= 15 && jobs.every(job => job.category === 'opening'));
 } else if (idleOnly) {
@@ -45,6 +47,12 @@ if (openingOnly) {
   /^[\p{Script=Han}，。！？]+$/u.test(job.text) &&
   (job.text.match(/\p{Script=Han}/gu)?.length ?? 0) >= 5 &&
   (job.text.match(/\p{Script=Han}/gu)?.length ?? 0) <= 10));
+} else if (easterEggs) {
+ assert.equal(jobs.length, 100);
+ for (const category of Object.keys(durationRanges)) {
+  assert.equal(jobs.filter(job => job.category === category).length, 50);
+ }
+ assert(jobs.every(job => /^[\p{Script=Han}，。！？、]+$/u.test(job.text)));
 } else if (snowOnly) {
  assert(jobs.length === 10 && jobs.every(job => job.category === 'snowEasterEgg' &&
   /^[\p{Script=Han}，。！？]+$/u.test(job.text)));
@@ -94,12 +102,20 @@ async function produce({category, text, index}) {
   const target = unscaled < 1.22 ? 1.25 : 1.73;
   reference = await ff(['-af', 'atempo=' + (unscaled / target), '-f', 's16le', 'pipe:1'], pcmWave(reference));
  }
+ const durationRange = durationRanges[category];
+ if (durationRange) {
+  const [min, max] = durationRange;
+  const target = unscaled < min + .04 ? min + .09 : unscaled > max - .04 ? max - .08 : unscaled;
+  if (target !== unscaled) {
+   reference = await ff(['-af', 'atempo=' + (unscaled / target), '-f', 's16le', 'pipe:1'], pcmWave(reference));
+  }
+ }
  const scale = reference.length / 32000 / unscaled;
  let normalized;
  const file = stem + '.mp3';
  const encode = raw => ff(['-map_metadata','-1','-ac','1','-ar','16000','-codec:a','libmp3lame','-b:a','64k',
   '-write_xing','1','-id3v2_version','3','-y',file], pcmWave(raw));
- if (category === 'snowEasterEgg') {
+ if (category === 'snowEasterEgg' || durationRange) {
   const trimmed = stem + '.trimmed.wav';
   const original = reference;
   await fs.writeFile(trimmed, pcmWave(original));
@@ -126,6 +142,7 @@ async function produce({category, text, index}) {
  // Gapless metadata can leave a few milliseconds of encoder padding.
  assert(Math.abs(decoded.length - reference.length) <= 576);
  const duration = decoded.length / 32000;
+ if (durationRange) assert(duration >= durationRange[0] && duration <= durationRange[1], text + ' duration=' + duration);
  if (category === 'openReference') assert(duration >= 1.2 && duration <= 2, text + ' duration=' + duration);
  if (category === 'idleNudge') assert(duration >= 1.2 && duration <= 1.8, text + ' duration=' + duration);
  let xx = 0, yy = 0, xy = 0;
@@ -149,7 +166,7 @@ async function produce({category, text, index}) {
 }
 
 const jobsToRun = process.argv.includes('--sample')
- ? (openingOnly || idleOnly || snowOnly ? jobs.slice(0, 1) : [jobs[0],jobs.find(job=>job.category==='openReference')])
+ ? (openingOnly || idleOnly || snowOnly || easterEggs ? jobs.slice(0, 1) : [jobs[0],jobs.find(job=>job.category==='openReference')])
  : jobs;
 const results = new Array(jobsToRun.length);
 let next = 0, finished = 0;

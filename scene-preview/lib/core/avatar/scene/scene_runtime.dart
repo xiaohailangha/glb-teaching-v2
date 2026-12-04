@@ -1544,26 +1544,19 @@ class _TeachingProjection extends PerspectiveProjection {
   final double offset;
 }
 
-vm.Vector3 _trialOrbit(double distance, double height, TrialTilt tilt) {
-  if (tilt == neutralTrialTilt) return vm.Vector3(.025, height, -distance);
-  final horizontal = math.sqrt(distance * distance + .025 * .025);
-  final radius = math.sqrt(horizontal * horizontal + .02 * .02);
+vm.Vector3 trialOrbit(double distance, double height, TrialTilt tilt) {
+  if (tilt.x == 0) return vm.Vector3(.025, height, -distance);
+  final radius = math.sqrt(distance * distance + .025 * .025);
   final yaw =
-      math.atan2(.025, distance) + tilt.x.clamp(-1.0, 1.0) * 5 * math.pi / 180;
-  final pitch =
-      math.atan2(.02, horizontal) + tilt.y.clamp(-1.0, 1.0) * 3 * math.pi / 180;
-  final planar = radius * math.cos(pitch);
-  return vm.Vector3(
-    planar * math.sin(yaw),
-    height - .02 + radius * math.sin(pitch),
-    -planar * math.cos(yaw),
-  );
+      math.atan2(.025, distance) +
+      tilt.x.clamp(-1.0, 1.0) * 8.5 * math.pi / 180;
+  return vm.Vector3(radius * math.sin(yaw), height, -radius * math.cos(yaw));
 }
 
 class _TeachingCamera extends PerspectiveCamera {
   _TeachingCamera(double distance, double height, this.offset, TrialTilt tilt)
     : super(
-        position: _trialOrbit(distance, height, tilt),
+        position: trialOrbit(distance, height, tilt),
         target: vm.Vector3(0, height - .02, 0),
       );
   @override
@@ -1587,7 +1580,7 @@ class _WelcomeProjection extends PerspectiveProjection {
 class _WelcomeCamera extends PerspectiveCamera {
   _WelcomeCamera(double distance, double height, this.x, this.y, TrialTilt tilt)
     : super(
-        position: _trialOrbit(distance, height, tilt),
+        position: trialOrbit(distance, height, tilt),
         target: vm.Vector3(0, height - .02, 0),
       );
   final double x, y;

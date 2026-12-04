@@ -30,6 +30,7 @@ enum _Gesture {
   proud,
   surprise,
   settle,
+  duck,
 }
 
 typedef _Variation = (_Gesture, String, double, double);
@@ -47,6 +48,22 @@ typedef TrialPose = ({
 
 class TrialMotion {
   const TrialMotion(this.moment, this.index, this._variation);
+  static const pokeReactions = <TrialMotion>[
+    TrialMotion(MotionMoment.refocus, 100, (
+      _Gesture.tiltL,
+      'curious',
+      1.65,
+      .8,
+    )),
+    TrialMotion(MotionMoment.refocus, 101, (_Gesture.duck, 'shy', 1.75, .8)),
+    TrialMotion(MotionMoment.refocus, 102, (
+      _Gesture.openHands,
+      'proud',
+      2.05,
+      .9,
+    )),
+  ];
+
   final MotionMoment moment;
   final int index;
   final _Variation _variation;
@@ -84,6 +101,7 @@ class TrialMotion {
       _Gesture.waveBoth ||
       _Gesture.boardL ||
       _Gesture.offerL ||
+      _Gesture.duck ||
       _Gesture.openHands => true,
       _ => false,
     };
@@ -119,11 +137,13 @@ class TrialMotion {
     final chest = switch (gesture) {
       _Gesture.lean || _Gesture.offerL || _Gesture.offerR => -.08 - .03 * vigor,
       _Gesture.proud ||
+      _Gesture.duck ||
       _Gesture.surprise ||
       _Gesture.openHands => .08 + .03 * vigor,
       _Gesture.settle => .05,
       _ => -.025,
     };
+    final duck = gesture == _Gesture.duck;
     final sweep = waving ? math.sin(5.0 * math.pi * t) : .3;
     final reach = envelope * (.64 + .36 * vigor);
     final shoulder =
@@ -132,6 +152,8 @@ class TrialMotion {
             ? .37
             : pointing
             ? .33
+            : gesture == _Gesture.duck
+            ? .13
             : .28);
     final bend =
         reach *
@@ -139,15 +161,23 @@ class TrialMotion {
             ? 1.62
             : pointing
             ? 1.04
+            : gesture == _Gesture.duck
+            ? .40
             : 1.14);
     return (
       headPitch: nod * envelope,
       headYaw:
-          (look ? .24 + .12 * vigor : .045 * tilt.sign) *
+          (look
+              ? .24 + .12 * vigor
+              : duck
+              ? -.16
+              : .045 * tilt.sign) *
           (look ? lead : envelope),
-      headRoll: tilt * envelope,
+      headRoll: (duck ? .15 : tilt) * envelope,
       chest: chest * envelope,
-      gaze: look ? (.28 + .10 * vigor) * lead : .07 * tilt.sign * envelope,
+      gaze: look
+          ? (.28 + .10 * vigor) * lead
+          : (duck ? -.32 : .07 * tilt.sign) * envelope,
       left: (
         upper: _clamp(-1.32 + (left ? shoulder : 0), leftUpper),
         forearm: _clamp(-.08 + (left ? bend : 0), leftForearm),

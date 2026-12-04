@@ -135,7 +135,8 @@ class LessonSession extends LessonController {
   final VoidCallback? onSnowEasterEgg;
   final Duration idleNudgeDelay, wordPlaybackGap;
   final _nudgesByStep = <String, int>{};
-  Timer? _idleNudge;
+  Timer? _idleNudge, _pokeThrottle;
+  int _pokeStage = 0;
   bool _heardInWindow = false;
   bool _soundEffectsEnabled = true, _hapticsEnabled = true;
   late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
@@ -426,6 +427,11 @@ class LessonSession extends LessonController {
       }, kind: reaction.kind);
     } else if (run.purpose == 'snow-easter-egg') {
       _smileAtSnow();
+    } else if (run.purpose == 'comfort-easter-egg') {
+      _act(MotionMoment.support);
+    } else if (run.purpose == 'leo-poke') {
+      avatar.trialReact('poke', motion: TrialMotion.pokeReactions[_pokeStage]);
+      _pokeStage = (_pokeStage + 1) % TrialMotion.pokeReactions.length;
     } else if (run.purpose == 'lesson' || run.purpose == 'dialogue-context') {
       _act(MotionMoment.explain);
     }
@@ -502,6 +508,23 @@ class LessonSession extends LessonController {
     if (nudge == null) return;
     _nudgesByStep.update(id, (count) => count + 1, ifAbsent: () => 1);
     await _playSamePromptFeedback(nudge, generation, purpose: 'idle-nudge');
+  }
+
+  void pokeLeo() {
+    if (_closed ||
+        !waiting ||
+        _pauseReasons.isNotEmpty ||
+        _activeClip != null ||
+        _pokeThrottle != null ||
+        !speaking.canIdleNudge)
+      return;
+    final reply = _nextFeedback('leoPoke');
+    if (reply == null) return;
+    _cancelIdleNudge();
+    _pokeThrottle = Timer(const Duration(milliseconds: 1500), () {
+      _pokeThrottle = null;
+    });
+    unawaited(_playSamePromptFeedback(reply, _generation, purpose: 'leo-poke'));
   }
 
   Future<void> _playSamePromptFeedback(
@@ -796,20 +819,25 @@ class LessonSession extends LessonController {
     if (result.stepId != null && result.stepId != currentStep['id']) return;
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
-    if (result.snowEasterEgg) {
-      onSnowEasterEgg?.call();
-      final reply = _nextFeedback('snowEasterEgg');
+    if (result.snowEasterEgg || result.comfortEasterEgg) {
+      final snow = result.snowEasterEgg;
+      if (snow) onSnowEasterEgg?.call();
+      final reply = _nextFeedback(snow ? 'snowEasterEgg' : 'comfortEasterEgg');
       if (reply != null) {
         _cancelIdleNudge();
         unawaited(
           _playSamePromptFeedback(
             reply,
             _generation,
-            purpose: 'snow-easter-egg',
+            purpose: snow ? 'snow-easter-egg' : 'comfort-easter-egg',
           ),
         );
       } else {
-        _smileAtSnow();
+        if (snow) {
+          _smileAtSnow();
+        } else {
+          _act(MotionMoment.support);
+        }
         _heardInWindow = false;
         _scheduleIdleNudge();
       }
@@ -1514,6 +1542,7 @@ class LessonSession extends LessonController {
 
   @override
   void dispose() {
+    _pokeThrottle?.cancel();
     if (_closed) return;
     _closed = true;
     _cancelIdleNudge();

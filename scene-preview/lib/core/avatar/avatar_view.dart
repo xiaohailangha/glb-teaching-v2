@@ -6,6 +6,7 @@ import 'package:flutter_scene/scene.dart';
 
 import '../../features/lesson/application/lesson_controller.dart';
 import 'scene/scene_runtime.dart';
+import 'trial_studio_light.dart';
 import 'scene/trial_spatial_view.dart';
 import 'scene/browser_graphics.dart';
 import '../../features/lesson/presentation/lesson_layout.dart';
@@ -38,10 +39,28 @@ class _AvatarViewState extends State<AvatarView>
   late final AnimationController welcome;
   late final BrowserGraphicsWatch graphics;
   bool _foreground = true, _graphicsLost = false;
+  Timer? _studioChange;
+  LinearGradient _studioGradient = neutralTrialStudioGradient;
+
+  void _scheduleStudioLight() {
+    _studioChange?.cancel();
+    if (widget.weatherMode == null) {
+      _studioGradient = neutralTrialStudioGradient;
+      return;
+    }
+    final now = DateTime.now();
+    _studioGradient = trialStudioGradient(now.hour);
+    if (!_foreground) return;
+    _studioChange = Timer(nextTrialStudioChange(now).difference(now), () {
+      if (mounted) setState(_scheduleStudioLight);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _scheduleStudioLight();
     runtime = SceneRuntime(widget.controller)..spatialView = widget.spatialView;
     graphics = BrowserGraphicsWatch(
       () {
@@ -79,6 +98,9 @@ class _AvatarViewState extends State<AvatarView>
   void didUpdateWidget(AvatarView old) {
     super.didUpdateWidget(old);
     runtime.spatialView = widget.spatialView;
+    if ((old.weatherMode == null) != (widget.weatherMode == null)) {
+      _scheduleStudioLight();
+    }
     if (old.welcome != widget.welcome) {
       welcome.animateTo(widget.welcome ? 1 : 0, curve: Curves.easeInOutCubic);
     }
@@ -88,7 +110,10 @@ class _AvatarViewState extends State<AvatarView>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     runtime.resetFrameSamples();
     if (mounted) {
-      setState(() => _foreground = state == AppLifecycleState.resumed);
+      setState(() {
+        _foreground = state == AppLifecycleState.resumed;
+        _scheduleStudioLight();
+      });
       if (_foreground) WidgetsBinding.instance.scheduleFrame();
     }
   }
@@ -115,14 +140,7 @@ class _AvatarViewState extends State<AvatarView>
           return const SizedBox.expand();
         }
         return DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: [0, .72, 1],
-              colors: [Color(0xFF444444), Color(0xFF7D7D7D), Color(0xFF808080)],
-            ),
-          ),
+          decoration: BoxDecoration(gradient: _studioGradient),
           child: Stack(
             children: [
               if (weather != null)
@@ -181,6 +199,7 @@ class _AvatarViewState extends State<AvatarView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _studioChange?.cancel();
     welcome.dispose();
     graphics.dispose();
     runtime.dispose();

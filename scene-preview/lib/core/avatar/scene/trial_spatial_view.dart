@@ -25,27 +25,23 @@ double _angleDelta(double angle, double origin) =>
 /// Center on the current grip. Track it gently while moving, and recenter
 /// once the new grip has held still long enough to be intentional.
 class TrialTiltFilter {
-  static const _recenterAfter = 1.65;
-  TrialTilt? _raw, _baseline, _held;
+  static const _recenterAfter = 3.2;
+  double? _raw, _baseline, _held;
   int? _orientation;
-  double _stationary = 0;
+  double _stationary = 0, _velocity = 0;
   TrialTilt value = neutralTrialTilt;
-  TrialTilt _velocity = neutralTrialTilt;
 
   bool sample(TrialOrientationSample sample) {
-    final next = screenTilt(sample.beta, sample.gamma, sample.angle);
+    final next = screenTilt(sample.beta, sample.gamma, sample.angle).x;
     _raw = next;
     if (_orientation != sample.angle || _baseline == null) {
       _orientation = sample.angle;
       _baseline = _held = next;
       _stationary = 0;
-      return value != neutralTrialTilt || _velocity != neutralTrialTilt;
     }
-    final held = _held!;
-    return value != neutralTrialTilt ||
-        _velocity != neutralTrialTilt ||
-        _angleDelta(next.x, held.x).abs() > .5 ||
-        _angleDelta(next.y, held.y).abs() > .5;
+    return value.x != 0 ||
+        _velocity != 0 ||
+        _angleDelta(next, _held!).abs() > .5;
   }
 
   void recenter() {
@@ -54,47 +50,40 @@ class TrialTiltFilter {
   }
 
   TrialTilt advance(double seconds) {
-    var target = neutralTrialTilt;
+    var target = 0.0;
     if (_raw case final raw?) {
-      final held = _held ?? raw;
-      if (_angleDelta(raw.x, held.x).abs() > .5 ||
-          _angleDelta(raw.y, held.y).abs() > .5) {
+      if (_angleDelta(raw, _held ?? raw).abs() > .5) {
         _held = raw;
         _stationary = 0;
       }
       _stationary += seconds;
       final base = _baseline ?? raw;
-      final dx = _angleDelta(raw.x, base.x), dy = _angleDelta(raw.y, base.y);
+      final dx = _angleDelta(raw, base);
       if (_stationary >= _recenterAfter) {
         _baseline = raw;
       } else {
-        final gain = 1 - math.exp(-seconds / 2.5);
-        _baseline = (x: base.x + dx * gain, y: base.y + dy * gain);
-        target = (x: (dx / 14).clamp(-1.0, 1.0), y: (dy / 14).clamp(-1.0, 1.0));
+        _baseline = base + dx * (1 - math.exp(-seconds / 4.5));
+        target = (dx / 12).clamp(-1.0, 1.0);
       }
     }
     // Exact critically damped spring for stable updates across frame rates.
     final decay = math.exp(-18 * seconds);
-    (double, double) spring(double old, double speed, double goal) {
-      final error = old - goal;
-      final impulse = speed + 18 * error;
-      final offset = (error + impulse * seconds) * decay;
-      final next = goal + offset;
-      final nextSpeed = (speed - 18 * impulse * seconds) * decay;
-      if (offset.abs() < .0005 && nextSpeed.abs() < .01) return (goal, 0);
-      return (next.clamp(-1.0, 1.0), nextSpeed);
+    final error = value.x - target;
+    final impulse = _velocity + 18 * error;
+    final offset = (error + impulse * seconds) * decay;
+    final speed = (_velocity - 18 * impulse * seconds) * decay;
+    if (offset.abs() < .0005 && speed.abs() < .01) {
+      _velocity = 0;
+      return value = (x: target, y: 0.0);
     }
-
-    final (x, vx) = spring(value.x, _velocity.x, target.x);
-    final (y, vy) = spring(value.y, _velocity.y, target.y);
-    _velocity = (x: vx, y: vy);
-    return value = (x: x, y: y);
+    _velocity = speed;
+    return value = (x: (target + offset).clamp(-1.0, 1.0), y: 0.0);
   }
 
   bool get settled =>
       (_raw == null || _stationary >= _recenterAfter) &&
       value == neutralTrialTilt &&
-      _velocity == neutralTrialTilt;
+      _velocity == 0;
 }
 
 class TrialSpatialView extends ValueNotifier<TrialTilt> {

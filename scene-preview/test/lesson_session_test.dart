@@ -18,6 +18,7 @@ import 'package:snow_speaks/features/lesson/application/step_player.dart';
 import 'package:snow_speaks/features/lesson/application/step_haptics.dart';
 import 'package:snow_speaks/features/lesson/application/step_address_prefix.dart';
 import 'package:snow_speaks/core/avatar/scene/step_playback_contract.dart';
+import 'package:snow_speaks/core/avatar/scene/trial_motion.dart';
 import 'package:snow_speaks/features/lesson/application/leo_classroom_address.dart';
 
 const _trialVersion =
@@ -2609,4 +2610,113 @@ void main() {
     );
     expect(rig.player.plays[9].id, isNot(rig.player.plays[10].id));
   });
+
+  testWidgets(
+    'poking Leo rotates three reactions and gates capture through the voice tail',
+    (tester) async {
+      final bank = _testBank({
+        'leoPoke': [for (var i = 0; i < 50; i++) _audio('poke-$i')],
+      });
+      final rig = _Rig([_practice('turn')], feedbackBank: bank);
+      addTearDown(() {
+        rig.dispose();
+        bank.dispose();
+        bank.reader.dispose();
+      });
+      final reactions = <TrialMotion>[];
+      rig.avatar.ready = true;
+      rig.avatar.attach((command) {
+        if (command['type'] == 'trial-react' && command['kind'] == 'poke') {
+          reactions.add(command['motion'] as TrialMotion);
+        }
+      });
+      await rig.session.start();
+      rig.speaking.voiceDetected.value = true;
+      rig.session.pokeLeo();
+      expect(rig.player.plays, isEmpty);
+      rig.speaking.voiceDetected.value = false;
+      for (var i = 0; i < 51; i++) {
+        rig.session.pokeLeo();
+        await tester.pump();
+        expect(rig.player.plays, hasLength(i + 1));
+        expect(rig.speaking.active.value, isFalse);
+        expect(rig.session.phase, LessonPhase.feedback);
+        rig.session.pokeLeo();
+        final drain = rig.player.drainBarrier = Completer<void>();
+        rig.player.plays.last.finish();
+        await tester.pump();
+        expect(rig.speaking.active.value, isFalse);
+        drain.complete();
+        await tester.pump();
+        expect(rig.speaking.active.value, isTrue);
+        expect(rig.session.phase, LessonPhase.waiting);
+        expect(rig.speaking.began.last.step, 'turn');
+        rig.session.pokeLeo();
+        expect(rig.player.plays, hasLength(i + 1));
+        await tester.pump(const Duration(milliseconds: 1500));
+      }
+      expect(reactions, [
+        for (var i = 0; i < 51; i++)
+          TrialMotion.pokeReactions[i % TrialMotion.pokeReactions.length],
+      ]);
+      expect(
+        rig.player.plays.take(50).map((clip) => clip.id).toSet(),
+        hasLength(50),
+      );
+      expect(rig.player.plays[49].id, isNot(rig.player.plays[50].id));
+      expect(rig.session.deferred, isEmpty);
+      expect(rig.session.passed, isEmpty);
+      rig.closeSession();
+    },
+  );
+
+  test(
+    'comfort plays support in place without recording a failed turn',
+    () async {
+      final bank = _testBank({
+        'comfortEasterEgg': [for (var i = 0; i < 50; i++) _audio('comfort-$i')],
+      });
+      addTearDown(bank.reader.dispose);
+      addTearDown(bank.dispose);
+      final rig = _Rig(
+        [_practice('turn', 'open'), _practice('next')],
+        feedbackBank: bank,
+        onSnowEasterEgg: () => fail('Comfort cannot start weather'),
+      );
+      addTearDown(rig.dispose);
+      final motions = <TrialMotion>[];
+      rig.avatar.ready = true;
+      rig.avatar.attach((command) {
+        if (command['motion'] case final TrialMotion motion)
+          motions.add(motion);
+      });
+      await rig.session.start();
+      for (var i = 0; i < 51; i++) {
+        rig.speaking.answer(
+          SpeakingResult(
+            passed: false,
+            comfortEasterEgg: true,
+            stepId: 'turn',
+            attemptId: 'comfort-$i',
+          ),
+        );
+        await _flush();
+        expect(rig.speaking.active.value, isFalse);
+        expect(motions.last.moment, MotionMoment.support);
+        rig.player.plays.last.finish();
+        await _flush();
+        expect(rig.speaking.active.value, isTrue);
+        expect(rig.session.phase, LessonPhase.waiting);
+        expect(rig.speaking.began.last.step, 'turn');
+        expect(rig.session.deferred, isEmpty);
+        expect(rig.session.passed, isEmpty);
+        expect(rig.speaking.modelAnswer.value, isEmpty);
+      }
+      expect(
+        rig.player.plays.take(50).map((clip) => clip.id).toSet(),
+        hasLength(50),
+      );
+      expect(rig.player.plays[49].id, isNot(rig.player.plays[50].id));
+    },
+  );
 }

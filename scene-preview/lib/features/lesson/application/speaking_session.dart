@@ -22,6 +22,7 @@ class SpeakingResult {
     this.transcript = '',
     this.early = false,
     this.snowEasterEgg = false,
+    this.comfortEasterEgg = false,
     this.lessonId,
     this.stepId,
     this.attemptId,
@@ -32,7 +33,7 @@ class SpeakingResult {
   final List<Map<String, dynamic>> words;
   final String transcript;
   final bool early;
-  final bool snowEasterEgg;
+  final bool snowEasterEgg, comfortEasterEgg;
   final String? lessonId, stepId, attemptId;
 }
 
@@ -447,17 +448,21 @@ class SpeakingSession {
           'serverTurnId': receipt.serverTurnId,
           'captureId': receipt.captureId,
           'supported': _supported,
-          if (enableSnowEasterEgg) 'snowEasterEgg': true,
+          if (enableSnowEasterEgg) ...{
+            'snowEasterEgg': true,
+            'comfortEasterEgg': true,
+          },
         });
       final resultIdentity = (
         lesson: _lesson,
         step: _step,
         attempt: identity['attemptId'] as String,
       );
-      Future<bool> handleSnow(Map<String, dynamic> response) async {
+      Future<bool> handleEasterEgg(Map<String, dynamic> response) async {
+        final egg = response['easterEgg'];
         if (!enableSnowEasterEgg ||
             receipt == null ||
-            response['easterEgg'] != 'snow')
+            (egg != 'snow' && egg != 'comfort'))
           return false;
         await _waitWhilePaused(generation);
         if (_currentScore(generation)) {
@@ -465,7 +470,8 @@ class SpeakingSession {
           onResult(
             SpeakingResult(
               passed: false,
-              snowEasterEgg: true,
+              snowEasterEgg: egg == 'snow',
+              comfortEasterEgg: egg == 'comfort',
               lessonId: resultIdentity.lesson,
               stepId: resultIdentity.step,
               attemptId: resultIdentity.attempt,
@@ -485,7 +491,7 @@ class SpeakingSession {
             ...identity,
             if (receipt == null) 'studentTranscript': heard,
           });
-          if (await handleSnow(response)) return;
+          if (await handleEasterEgg(response)) return;
           final finalTranscript =
               response['asrTranscript'] as String? ??
               (receipt == null ? heard : '');
@@ -525,7 +531,7 @@ class SpeakingSession {
             'asrTranscript': heard,
           },
         });
-        if (await handleSnow(response)) return;
+        if (await handleEasterEgg(response)) return;
         if (!_currentScore(generation)) return;
         final finalTranscript =
             response['asrTranscript'] as String? ??

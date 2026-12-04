@@ -84,6 +84,12 @@ class TrialReaction {
         weights[name] = math.max(weights[name] ?? 0, emphasis * envelope);
       }
 
+      if (kind == 'poke' &&
+          identical(choreography, TrialMotion.pokeReactions.first)) {
+        final wink = ((now - started - .27).abs() / .11).clamp(0.0, 1.0);
+        weights['Blink'] = math.max(weights['Blink'] ?? 0, 1 - wink);
+        upper('SmileEyes', .65);
+      }
       upper('SmileEyes', smile);
       upper('Curious', curious);
       upper('Attentive', attentive);

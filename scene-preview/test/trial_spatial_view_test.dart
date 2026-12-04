@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snow_speaks/core/avatar/scene/trial_orientation_sensor.dart';
+import 'package:snow_speaks/core/avatar/scene/scene_runtime.dart';
+import 'package:snow_speaks/core/avatar/scene/secondary_motion.dart';
+import 'package:snow_speaks/core/avatar/trial_studio_light.dart';
 import 'package:snow_speaks/core/avatar/scene/trial_spatial_view.dart';
 import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart';
 import 'package:snow_speaks/features/settings/application/app_settings.dart';
@@ -41,7 +45,7 @@ void main() {
     expect(screenTilt(15, 4, -90), screenTilt(15, 4, 270));
   });
 
-  test('a tilted grip starts centered, tracks relative movement, and recenters near two seconds', () {
+  test('a tilted grip starts centered, tracks relative movement, and holds its lateral view for 3.2 seconds before recentering', () {
     final filter = TrialTiltFilter();
     filter.sample((beta: 125, gamma: -60, angle: 90));
     expect(filter.advance(.016), neutralTrialTilt);
@@ -50,9 +54,15 @@ void main() {
       filter.advance(1 / 60);
     }
     expect(filter.value.x, greaterThan(.6));
-    expect(filter.value.y, lessThan(-.45));
+    expect(filter.value.y, 0);
     expect(filter.value.x, lessThanOrEqualTo(1));
-    for (var i = 0; i < 106; i++) {
+    for (var i = 0; i < 170; i++) {
+      filter.sample((beta: 145, gamma: (i % 80).toDouble(), angle: 90));
+      filter.advance(1 / 60);
+    }
+    expect(filter.value.x, greaterThan(.75));
+    expect(filter.value.y, 0);
+    for (var i = 0; i < 44; i++) {
       filter.advance(1 / 60);
     }
     expect(filter.value.x, closeTo(0, .035));
@@ -63,6 +73,64 @@ void main() {
     filter.sample((beta: 179, gamma: 33, angle: 270));
     filter.advance(.1);
     expect(filter.value.x.abs(), lessThan(.2));
+  });
+
+  test('vertical-only motion has no effect and twelve degrees approaches full left or right', () {
+    for (final direction in [-1.0, 1.0]) {
+      final filter = TrialTiltFilter();
+      filter.sample((beta: 31, gamma: 8, angle: 270));
+      expect(filter.sample((beta: 31, gamma: -25, angle: 270)), isFalse);
+      expect(filter.advance(.5), neutralTrialTilt);
+      filter.sample((beta: 31 - direction * 12.0, gamma: -25, angle: 270));
+      for (var i = 0; i < 25; i++) {
+        filter.advance(1 / 60);
+      }
+      expect(filter.value.x * direction, greaterThan(.91));
+      expect(filter.value.y, 0);
+    }
+  });
+
+  test(
+    'both camera framings and Leo spatial accents stay horizontal and clamped',
+    () {
+      for (final distance in [2.0, 4.5]) {
+        final center = trialOrbit(distance, 1.2, (x: 0.0, y: 9.0));
+        final origin = math.atan2(center.x, -center.z);
+        for (final side in [-1.0, 1.0]) {
+          final point = trialOrbit(distance, 1.2, (x: 3 * side, y: -9.0));
+          final yaw = math.atan2(point.x, -point.z) - origin;
+          expect(yaw * 180 / math.pi, closeTo(8.5 * side, 1e-5));
+          expect(point.y, center.y);
+          expect(trialSpatialMotion(side * 3), (
+            headYaw: side * .14,
+            bodyYaw: side * .06,
+            gaze: side * .24,
+          ));
+        }
+      }
+    },
+  );
+
+  test('local morning, day, evening and night change at exact boundaries', () {
+    LinearGradient at(int hour) => trialStudioGradient(hour);
+    expect(at(0), at(5));
+    expect(at(6), at(10));
+    expect(at(11), neutralTrialStudioGradient);
+    expect(at(16), neutralTrialStudioGradient);
+    expect(at(17), at(20));
+    expect(at(21), at(0));
+    expect({at(0), at(6), at(11), at(17)}, hasLength(4));
+    expect(at(17).begin, const Alignment(.72, -1));
+    for (final (endHour, hour) in [(6, 5), (11, 6), (17, 11), (21, 17)]) {
+      expect(
+        nextTrialStudioChange(DateTime(2026, 12, 4, hour, 59)),
+        DateTime(2026, 12, 4, endHour),
+      );
+    }
+    expect(
+      nextTrialStudioChange(DateTime(2026, 12, 4, 23, 59)),
+      DateTime(2026, 12, 5, 6),
+    );
   });
 
   testWidgets(

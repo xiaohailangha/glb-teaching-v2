@@ -108,6 +108,11 @@ class HairRecord extends BonePose {
       delta = vm.Matrix4.identity();
 }
 
+({double headYaw, double bodyYaw, double gaze}) trialSpatialMotion(double x) {
+  final follow = x.clamp(-1.0, 1.0);
+  return (headYaw: follow * .14, bodyYaw: follow * .06, gaze: follow * .24);
+}
+
 class SecondaryMotion {
   SecondaryMotion(this.model, Map<String, dynamic> rig) {
     final nodes = descendants(model),
@@ -255,7 +260,7 @@ class SecondaryMotion {
     TrialPose? trialPose,
     double spatialFollow = 0,
   }) {
-    final follow = spatialFollow.clamp(-1.0, 1.0);
+    final follow = trialSpatialMotion(spatialFollow);
     final authoredHeadInverse = head == null
         ? null
         : vm.Matrix4.inverted(head!.localTransform);
@@ -327,7 +332,7 @@ class SecondaryMotion {
           ], storyTime);
     var bodyTarget = storyTime != null
         ? track('turn', math.max(0, t - .10)) * .35
-        : intent.body;
+        : (intent.body + follow.bodyYaw).clamp(-.38, .38);
     if (emoting) bodyTarget = .04;
     bodyTarget += spin;
     yaw +=
@@ -339,7 +344,10 @@ class SecondaryMotion {
           ? 0
           : storyTime != null
           ? (track('turn', t) - .30) * .20
-          : intent.head + (trialPose?.headYaw ?? 0) + follow * .035,
+          : (intent.head + (trialPose?.headYaw ?? 0) + follow.headYaw).clamp(
+              -.55,
+              .55,
+            ),
       20,
       dt,
     );
@@ -496,7 +504,7 @@ class SecondaryMotion {
         gaze,
         storyTime != null
             ? boundedGaze((track('turn', t + .1) - .30) * .4)
-            : boundedGaze(intent.gaze + (trialPose?.gaze ?? 0) + follow * .08),
+            : boundedGaze(intent.gaze + (trialPose?.gaze ?? 0) + follow.gaze),
         45,
         dt,
       );

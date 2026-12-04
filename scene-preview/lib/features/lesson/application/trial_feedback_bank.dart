@@ -22,6 +22,8 @@ class TrialFeedbackBank {
     'closing',
     'idleNudge',
     'snowEasterEgg',
+    'leoPoke',
+    'comfortEasterEgg',
   ];
   TrialFeedbackDeck? deck;
   Map<StepEffect, Map> effects = const {};
@@ -43,6 +45,8 @@ class TrialFeedbackBank {
                 'opening',
                 'idleNudge',
                 'snowEasterEgg',
+                'leoPoke',
+                'comfortEasterEgg',
               }.contains(category),
             )
             .any((category) => pools[category] is! List)) {
