@@ -24,6 +24,25 @@ class TrialFeedbackDeck {
   final _last = <String, String>{};
   final _versions = <String, int>{};
 
+  List<Map<String, dynamic>> upcoming(String category, int count) {
+    reserve(category);
+    return (_bags[category] ?? const <Map<String, dynamic>>[]).reversed
+        .take(count)
+        .toList();
+  }
+
+  /// Append newly available recordings without discarding unheard choices.
+  void addClips(String category, List<Map<String, dynamic>> clips) {
+    final existing =
+        (_pools[category] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final keys = existing.map(_key).toSet();
+    final additions = clips.where((clip) => keys.add(_key(clip))).toList()
+      ..shuffle(_random);
+    if (additions.isEmpty) return;
+    _pools[category] = [...existing, ...additions];
+    _bags[category]?.insertAll(0, additions);
+  }
+
   /// Reserve without consuming an unheard voice. Playback commits the choice
   /// only once the actual audio clock has advanced for the current clip.
   TrialFeedbackChoice? reserve(String category) {

@@ -1,0 +1,75 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'step_asset_reader.dart';
+import 'trial_feedback_deck.dart';
+
+class TrialFeedbackBank {
+  TrialFeedbackBank(this.reader);
+  final StepAssetReader reader;
+  static const categories = [
+    'correct',
+    'wordCorrection',
+    'unclear',
+    'uncertain',
+    'openFirstRetry',
+    'openReference',
+    'openDemo',
+    'deferred',
+    'closing',
+  ];
+  TrialFeedbackDeck? deck;
+  Future<void>? _loading;
+  bool _closed = false;
+  final _reads = <String, Future<Uint8List>>{};
+
+  Future<void> load(Map descriptor) => _loading ??= _load(descriptor);
+
+  Future<void> _load(Map descriptor) async {
+    final data = await reader.verified(descriptor, pathKey: 'path');
+    final value = jsonDecode(utf8.decode(data)) as Map;
+    final pools = Map<String, dynamic>.from(value['pools'] as Map);
+    if (value['schema'] != 'snow-speaks.step-feedback-pools/1' ||
+        categories.any((category) => pools[category] is! List)) {
+      throw const FormatException('Invalid feedback pools');
+    }
+    if (_closed) return;
+    deck = TrialFeedbackDeck(pools);
+    unawaited(_warmBrowserCache(pools));
+  }
+
+  Future<Uint8List> read(Map audio) {
+    final hash = audio['sha256'] as String;
+    return _reads.putIfAbsent(hash, () async {
+      try {
+        return await reader.verifiedFeedback(audio);
+      } finally {
+        _reads.remove(hash);
+      }
+    });
+  }
+
+  Future<void> _warmBrowserCache(Map<String, dynamic> pools) async {
+    if (reader is BundledStepAssetReader) return;
+    final audio = [
+      for (final category in categories)
+        for (final clip in pools[category] as List) clip['audio'] as Map,
+    ];
+    var next = 0;
+    Future<void> worker() async {
+      while (!_closed && next < audio.length) {
+        try {
+          await read(audio[next++]);
+        } catch (_) {
+          // Playback can fetch and verify the same clip on demand.
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+    }
+
+    await Future.wait([worker(), worker()]);
+  }
+
+  void dispose() => _closed = true;
+}

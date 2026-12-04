@@ -22,20 +22,30 @@ void main() {
     expect(next.commit(), isTrue);
     expect(deck.next('correct')!['id'], isNot(next.clip['id']));
   });
-  for (final category in ['correct', 'early']) {
+  for (final category in [
+    'correct',
+    'wordCorrection',
+    'openFirstRetry',
+    'openReference',
+    'openDemo',
+    'deferred',
+  ]) {
     test(
-      'uses all eleven $category voices per bag without adjacent repeats at refill',
+      'uses all 50 $category voices per bag without adjacent repeats at refill',
       () {
         final deck = TrialFeedbackDeck({
           category: [
-            for (var i = 0; i < 11; i++) {'id': 'voice-$i'},
+            for (var i = 0; i < 50; i++) {'id': 'voice-$i'},
           ],
         }, random: Random(8));
+        final heads = deck.upcoming(category, 2);
+        expect(heads.length, 2);
         final values = [
-          for (var i = 0; i < 44; i++) deck.next(category)!['id'],
+          for (var i = 0; i < 200; i++) deck.next(category)!['id'],
         ];
-        for (var start = 0; start < values.length; start += 11) {
-          expect(values.sublist(start, start + 11).toSet().length, 11);
+        expect(values.take(2), heads.map((clip) => clip['id']));
+        for (var start = 0; start < values.length; start += 50) {
+          expect(values.sublist(start, start + 50).toSet().length, 50);
         }
         for (var i = 1; i < values.length; i++)
           expect(values[i], isNot(values[i - 1]));

@@ -62,6 +62,7 @@ class SpeakingSession {
     required this.onResult,
     this.onInputError,
     this.lessonVersion = '',
+    this.retryText,
     SpeakingReaderFactory? readerFactory,
     SpeakingTrialReaderFactory? trialReaderFactory,
   }) : _readerFactory = readerFactory,
@@ -72,6 +73,10 @@ class SpeakingSession {
   final SpeakingReaderFactory? _readerFactory;
   final SpeakingTrialReaderFactory? _trialReaderFactory;
   final String lessonVersion;
+  final String? Function(String category)? retryText;
+  String _retryText(String category) =>
+      retryText?.call(category) ??
+      (category == 'unclear' ? '这句请再说一遍。' : '再说一遍，我确认一下。');
   String? _trialSessionId;
   String? get trialSessionId =>
       _trialSessionId ??
@@ -435,7 +440,7 @@ class SpeakingSession {
       SpeakingResult result;
       if (practice['mode'] == 'open') {
         if (receipt == null && heard.trim().isEmpty) {
-          result = const SpeakingResult(passed: false, hint: '这次没听清，再说一次。');
+          result = SpeakingResult(passed: false, hint: _retryText('unclear'));
         } else {
           _submitted = true;
           final response = await _request('/api/auth/guided/judge-open', {
@@ -559,7 +564,9 @@ class SpeakingSession {
             error is _SpeakingRequestException &&
                 [401, 409, 410, 429].contains(error.status)
             ? error.message.toString()
-            : '这次暂时没确认，再说一次。';
+            : _retryText(
+                transcript.value.trim().isEmpty ? 'unclear' : 'uncertain',
+              );
         onResult(
           SpeakingResult(
             passed: false,

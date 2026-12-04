@@ -4,8 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../auth/auth_api.dart';
 
-/// Optional, account-scoped nickname sounds. Only the welcome/course-picker
-/// caller may start downloads; selecting a lesson freezes its ready snapshot.
+/// Verified nickname recordings can become available during an active lesson.
 class TrialAddressCache {
   TrialAddressCache(this.api);
   final AuthApi api;
@@ -14,7 +13,7 @@ class TrialAddressCache {
   final _pending = <String, Future<void>>{};
   bool _closed = false;
   static final _path = RegExp(
-    r'^/api/auth/guided/address-audio/[a-f0-9]{64}/(?:opening|early|streak|recovery|closing)\.mp3$',
+    r'^/api/auth/guided/address-audio/[a-f0-9]{64}/(?:(?:opening|closing|correct)-(?:[1-9]|10)|opening|early|streak|recovery|closing)\.mp3$',
   );
   void remember(String id, Map<String, dynamic> pack) {
     if (_closed ||
@@ -35,13 +34,26 @@ class TrialAddressCache {
     final pack = _packs[id];
     if (_closed || pack == null) return null;
     final descriptors = _descriptors(pack);
-    if (descriptors.isEmpty ||
-        descriptors.any((audio) => !_bytes.containsKey(audio['sha256'])))
+    final ready = descriptors
+        .where((audio) => _bytes.containsKey(audio['sha256']))
+        .toList();
+    if (ready.isEmpty ||
+        !pack.containsKey('complete') && ready.length != descriptors.length) {
       return null;
+    }
+    final clips = pack['clips'] as Map;
     return {
-      'clips': pack['clips'],
+      'clips': {
+        for (final entry in clips.entries)
+          entry.key: [
+            for (final clip in entry.value as List)
+              if (clip is Map<String, dynamic> &&
+                  _bytes.containsKey(clip['audio']?['sha256']))
+                clip,
+          ],
+      },
       'bytes': <String, Uint8List>{
-        for (final audio in descriptors)
+        for (final audio in ready)
           audio['sha256'] as String: _bytes[audio['sha256']]!,
       },
     };
@@ -62,17 +74,17 @@ class TrialAddressCache {
         try {
           final hash = audio['sha256'];
           if (hash is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash))
-            return;
+            continue;
           if (_bytes.containsKey(hash)) continue;
           final size = audio['bytes'];
-          if (size is! int || size <= 0 || size > 300000) return;
+          if (size is! int || size <= 0 || size > 300000) continue;
           final uri = api.origin.resolve(audio['url'] as String);
           if (uri.origin != api.origin.origin ||
               uri.userInfo.isNotEmpty ||
               uri.hasQuery ||
               uri.hasFragment ||
               !_path.hasMatch(uri.path))
-            return;
+            continue;
           final response = await api.client
               .get(uri)
               .timeout(const Duration(seconds: 4));
@@ -80,10 +92,10 @@ class TrialAddressCache {
           if (response.statusCode != 200 ||
               response.bodyBytes.length != size ||
               sha256.convert(response.bodyBytes).toString() != hash)
-            return;
+            continue;
           _bytes[hash] = response.bodyBytes;
         } catch (_) {
-          return;
+          continue;
         }
       }
     }

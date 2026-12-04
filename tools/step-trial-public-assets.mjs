@@ -5,15 +5,21 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v21';
+export const formalPilotRevision = 'step-trial-20261201-v22';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const feedbackPath = 'feedback-pools.json';
+const poolLimits = {
+  correct:[50,60,3,6], wordCorrection:[50,60,5,10], unclear:[50,60,6,12],
+  uncertain:[20,30,6,12], openFirstRetry:[50,60,7,12], openReference:[50,60,7,12],
+  openDemo:[50,60,6,12], deferred:[50,60,6,12], closing:[30,50,3,12],
+};
 
 export function checkTrialAsset(file) {
-  assert(file?.path === 'index.json' || lessonPath.test(file?.path) || mp3Path.test(file?.path),
+  assert(file?.path === 'index.json' || file?.path === feedbackPath || lessonPath.test(file?.path) || mp3Path.test(file?.path),
     'Unexpected isolated trial asset: ' + file?.path);
   assert(Number.isSafeInteger(file.bytes) && file.bytes > 0 && digest.test(file.sha256),
     'Invalid isolated trial hash or size: ' + file.path);
@@ -55,6 +61,46 @@ export function readTrialMedia(directory) {
   assert.deepEqual([...byPath.keys()].filter(file => lessonPath.test(file)).sort(), [...expectedLessons].sort(),
     'Public manifest contains different lessons from the isolated catalog');
   const pools = index.openRetryFeedback;
+  let feedback;
+  if (index.feedbackPools || index.revision === formalPilotRevision || byPath.has(feedbackPath)) {
+    const listed = byPath.get(feedbackPath), descriptor = index.feedbackPools;
+    assert(listed && descriptor?.path === feedbackPath && descriptor.sha256 === listed.sha256 &&
+      descriptor.bytes === listed.bytes && pools === undefined, 'Invalid shared feedback manifest binding');
+    feedback = JSON.parse(readTrialAsset(directory, listed));
+    assert.equal(feedback.schema, 'snow-speaks.step-feedback-pools/1');
+    assert.deepEqual(Object.keys(feedback.pools).sort(), Object.keys(poolLimits).sort(), 'Invalid public feedback categories');
+    const hashes = new Set(), texts = new Set(), ids = new Set();
+    for (const [category,[minimum,maximum,shortest,longest]] of Object.entries(poolLimits)) {
+      const clips = feedback.pools[category];
+      assert(Array.isArray(clips) && clips.length >= minimum && clips.length <= maximum, 'Invalid feedback count: '+category);
+      for (const clip of clips) {
+        const audio = clip.audio, text = clip.speech?.text;
+        const han = text?.match(/\p{Script=Han}/gu)?.length;
+        const entry = byPath.get(audio?.url);
+        assert(clip.id?.startsWith('feedback-'+category+'-') && !ids.has(clip.id) &&
+          clip.speech.lang === 'zh' && /^[\p{Script=Han}，。！？]+$/u.test(text) &&
+          han >= shortest && han <= longest && !texts.has(text) &&
+          Number.isFinite(audio?.duration) && audio.duration > 0 &&
+          (category !== 'openReference' || audio.duration >= 1.2 && audio.duration <= 2) &&
+          audio.url === 'media/'+audio.sha256+'.mp3' && entry?.sha256 === audio.sha256 &&
+          entry.bytes === audio.bytes && !hashes.has(audio.sha256), 'Invalid feedback recording: '+clip.id);
+        assert.deepEqual(clip.captionTimeline, [[0,text]]);
+        assert(Array.isArray(clip.visemes) && clip.visemes.length > 1 &&
+          clip.visemes.every((cue,index) => Number.isFinite(cue.time) &&
+            cue.time >= (clip.visemes[index - 1]?.time ?? 0) && cue.time <= audio.duration) &&
+          clip.visemes.at(-1).id === 0 && clip.visemes.at(-1).time === audio.duration,
+        'Invalid feedback alignment: '+clip.id);
+        ids.add(clip.id);
+        hashes.add(audio.sha256);
+        texts.add(text);
+      }
+    }
+    for (const name of expectedLessons) {
+      const lesson = JSON.parse(readTrialAsset(directory, byPath.get(name)));
+      assert(!Object.hasOwn(lesson,'feedback') && !lesson.steps.some(step => step.practice?.feedbackKey),
+        'Lesson repeats shared trial guidance: '+name);
+    }
+  }
   if (pools !== undefined) {
     const hashes = new Set();
     assert.deepEqual(Object.keys(pools).sort(), ['openDemo', 'openReference']);
@@ -75,13 +121,13 @@ export function readTrialMedia(directory) {
       }
     }
   }
-  return {manifest, manifestBytes, index};
+  return {manifest, manifestBytes, index, feedback};
 }
 
 export function checkTrialReleaseScope(revision, index) {
   const ids = index.lessons.map(entry => entry.id);
   if (revision === formalPilotRevision || ids.some(id => !/^[a-z-]+$/.test(id))) {
-    assert.equal(revision, formalPilotRevision, 'Formal pilot is scoped to its isolated release');
+    assert([formalPilotRevision, 'step-trial-20261201-v21'].includes(revision), 'Formal pilot is scoped to its isolated release');
     assert.deepEqual(ids, formalPilotIds, 'Only the authorized pilot lessons may enter this release');
   }
 }

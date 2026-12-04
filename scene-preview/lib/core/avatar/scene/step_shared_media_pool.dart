@@ -1,8 +1,12 @@
 /// Only explicitly marked fixed feedback/IPA can survive a course handoff.
 /// Lesson speech and nickname recordings never enter this bounded cache.
 class StepSharedMediaPool<T> {
-  StepSharedMediaPool({this.maximumBytes = 12 * 1024 * 1024});
+  StepSharedMediaPool({
+    this.maximumBytes = 12 * 1024 * 1024,
+    this.maximumEntries,
+  });
   final int maximumBytes;
+  final int? maximumEntries;
   final _entries = <String, (T, int)>{};
   int bytes = 0;
   int get length => _entries.length;
@@ -17,7 +21,9 @@ class StepSharedMediaPool<T> {
     if (size <= 0 || size > maximumBytes) return;
     final old = _entries.remove(hash);
     if (old != null) bytes -= old.$2;
-    while (bytes + size > maximumBytes && _entries.isNotEmpty) {
+    while (_entries.isNotEmpty &&
+        (bytes + size > maximumBytes ||
+            (maximumEntries != null && _entries.length >= maximumEntries!))) {
       final removed = _entries.remove(_entries.keys.first)!;
       bytes -= removed.$2;
     }

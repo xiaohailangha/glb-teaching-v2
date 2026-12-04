@@ -10,6 +10,9 @@ import 'package:http/http.dart' as http;
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
+import 'package:snow_speaks/features/lesson/application/trial_feedback_bank.dart';
+import 'package:snow_speaks/features/lesson/application/trial_feedback_deck.dart';
+import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 import 'package:snow_speaks/features/lesson/application/step_player.dart';
 import 'package:snow_speaks/features/lesson/application/leo_classroom_address.dart';
@@ -55,6 +58,8 @@ class _Player extends Fake implements StepPlayer {
   double seconds = 0;
   @override
   Future<void> unlock() async {}
+  @override
+  Future<void> warmFeedback({String? category}) async {}
   @override
   void useDuplexSession() {
     duplexRequests++;
@@ -267,6 +272,7 @@ class _Rig {
     String nickname = '',
     LeoClassroomAddress? leoAddress,
     Map<String, dynamic> openRetryPools = const {},
+    TrialFeedbackBank? feedbackBank,
     MockClient? client,
   }) {
     api = AuthApi(
@@ -313,6 +319,7 @@ class _Rig {
         ],
       },
       openRetryPools: openRetryPools,
+      feedbackBank: feedbackBank,
       nickname: nickname,
       leoAddress: leoAddress,
       playerFactory: (_) => player,
@@ -359,8 +366,7 @@ _Rig _sayCorrectionRig({bool singleWord = false}) {
   return _Rig(
     [step, _audio('after-say')],
     feedback: {
-      'wordFocus': [_audio('explicit-word-guide')],
-      'wordCorrection': [_audio('generic-follow-guide')],
+      'wordCorrection': [_audio('explicit-word-guide')],
     },
     extraReplays: {
       'say': {
@@ -452,36 +458,37 @@ void main() {
     expect(rig.session.boardState.board.value['prompt'], '轮到你回应');
   });
 
-  test(
-    'a completed guest reply leads straight into the clerk question',
-    () async {
-      final rig = _dialogueHandoffRig();
-      addTearDown(rig.dispose);
-      await rig.session.start();
-      rig.speaking.answer(
-        const SpeakingResult(passed: true, replyKey: 'guest-reply'),
-      );
-      await _flush();
-      expect(rig.player.plays.single.id, 'guest-says-pat');
-      expect(rig.speaking.active.value, isFalse);
-      rig.player.plays.last.finish();
-      await _flush();
-      expect(rig.player.plays.last.id, 'clerk-asks-name');
-      rig.player.plays.last.finish();
-      await _flush();
-      expect(rig.player.plays.last.id, 'invite-name-report');
-      expect(rig.speaking.began.map((turn) => turn.step), ['s33']);
-      rig.player.plays.last.finish();
-      await _flush();
-      expect(rig.player.plays.map((play) => play.id), [
-        'guest-says-pat',
-        'clerk-asks-name',
-        'invite-name-report',
-      ]);
-      expect(rig.speaking.began.last.step, 's37');
-      expect(rig.session.phase, LessonPhase.waiting);
-    },
-  );
+  test('a completed guest reply gets brief praise before the next question without replaying the reply', () async {
+    final rig = _dialogueHandoffRig();
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.answer(
+      const SpeakingResult(passed: true, replyKey: 'guest-reply'),
+    );
+    await _flush();
+    expect(rig.player.plays.single.id, 'guest-says-pat');
+    expect(rig.speaking.active.value, isFalse);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'correct-feedback');
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'clerk-asks-name');
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'invite-name-report');
+    expect(rig.speaking.began.map((turn) => turn.step), ['s33']);
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.player.plays.map((play) => play.id), [
+      'guest-says-pat',
+      'correct-feedback',
+      'clerk-asks-name',
+      'invite-name-report',
+    ]);
+    expect(rig.speaking.began.last.step, 's37');
+    expect(rig.session.phase, LessonPhase.waiting);
+  });
 
   for (final route in ['skipped', 'deferred', 'interrupted']) {
     test('the clerk turn plays the missing guest reply when $route', () async {
@@ -606,12 +613,11 @@ void main() {
     },
   );
 
-  test('a pack resolved during preparation supplies opening, streak, recovery and closing', () async {
+  test('named praise may play on the first pass and successive rounds, with ordinary praise between adjacent named clips', () async {
     final rig = _Rig(
       [
         _audio('demo-one'),
         _practice('one'),
-        _audio('demo-two'),
         _practice('two'),
         _audio('demo-three'),
         _practice('three'),
@@ -631,13 +637,7 @@ void main() {
     expect(rig.speaking.began, isEmpty);
     ready.complete({
       'clips': {
-        for (final moment in [
-          'opening',
-          'early',
-          'streak',
-          'recovery',
-          'closing',
-        ])
+        for (final moment in ['opening', 'correct', 'closing'])
           moment: [_audio('named-$moment')],
       },
     });
@@ -654,18 +654,17 @@ void main() {
     await start;
     rig.speaking.answer(correct);
     await _flush();
-    await finish('ordinary-correct');
-    await finish('demo-two');
+    await finish('named-correct');
     rig.speaking.answer(correct);
     await _flush();
-    await finish('named-streak');
+    await finish('ordinary-correct');
     await finish('demo-three');
     rig.speaking.answer(const SpeakingResult(passed: false, confirmed: true));
     await _flush();
     await finish('retry-guide');
     rig.speaking.answer(correct);
     await _flush();
-    await finish('named-recovery');
+    await finish('named-correct');
     await finish('review');
     await finish('named-closing');
     expect(rig.session.phase, LessonPhase.complete);
@@ -1444,27 +1443,31 @@ void main() {
 
   test('confirmed open failures progress through hint, reference, then full cached demo', () async {
     final turn = _practice('turn', 'open');
-    (turn['practice'] as Map<String, dynamic>).addAll({
-      'feedbackKey': 'context-invite',
-      'demoClipId': 'model',
+    (turn['practice'] as Map<String, dynamic>).addAll({'demoClipId': 'model'});
+    final bank =
+        TrialFeedbackBank(
+            RemoteStepAssetReader(Uri.parse('https://example.test/assets/')),
+          )
+          ..deck = TrialFeedbackDeck({
+            'openFirstRetry': [_audio('public-first-guide')],
+            'openReference': [_audio('reference')],
+            'openDemo': [_audio('demo-guide')],
+            'deferred': [_audio('deferred')],
+          });
+    addTearDown(() {
+      bank.dispose();
+      bank.reader.dispose();
     });
     final rig = _Rig(
       [turn, _practice('next')],
-      feedback: {
-        'openHints': {'context-invite': _audio('context-invite')},
-        'deferred': [_audio('deferred')],
-      },
-      openRetryPools: {
-        'openReference': [_audio('reference')],
-        'openDemo': [_audio('demo-guide')],
-      },
+      feedbackBank: bank,
       extraReplays: {'model': _audio('full-model')},
     );
     addTearDown(rig.dispose);
     await rig.session.start();
     rig.speaking.answer(const SpeakingResult(passed: false));
     expect(rig.player.plays, isEmpty);
-    for (final expected in ['context-invite', 'reference', 'demo-guide']) {
+    for (final expected in ['public-first-guide', 'reference', 'demo-guide']) {
       rig.speaking.answer(const SpeakingResult(passed: false, confirmed: true));
       await _flush();
       expect(rig.session.phase, LessonPhase.feedback);

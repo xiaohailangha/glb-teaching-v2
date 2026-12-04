@@ -1329,7 +1329,7 @@ void main() {
         expect(h.results.single.deferred, isFalse);
         expect(h.results.single.words, isEmpty);
         expect(h.session.active.value, isTrue);
-        expect(h.session.feedback.value, '这次暂时没确认，再说一次。');
+        expect(h.session.feedback.value, '再说一遍，我确认一下。');
       } finally {
         h.dispose();
       }
@@ -1358,7 +1358,7 @@ void main() {
         expect(h.results.single.deferred, isFalse);
         expect(h.results.single.replyKey, isNull);
         expect(h.session.active.value, isTrue);
-        expect(h.session.feedback.value, contains('暂时没确认'));
+        expect(h.session.feedback.value, contains('确认一下'));
       } finally {
         h.dispose();
       }
@@ -1401,7 +1401,7 @@ void main() {
             isTrue,
           );
           expect(h.session.active.value, isTrue);
-          expect(h.session.feedback.value, contains('暂时没确认'));
+          expect(h.session.feedback.value, contains('确认一下'));
           uncertain = false;
           for (var i = 0; i < 3; i++) await h.reader.speak('pan');
           expect(h.session.active.value, isTrue);

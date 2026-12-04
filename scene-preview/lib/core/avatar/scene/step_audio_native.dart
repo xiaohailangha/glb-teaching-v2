@@ -19,6 +19,27 @@ class StepAudioPlayer {
   Future<void> prepareMedia(Uint8List bytes, String hash) async {
     // The native player retains verified files. Web uses decoded AudioBuffers.
   }
+  Future<void> prepareFeedbackMedia(
+    String hash,
+    Future<Uint8List> Function() load,
+  ) async {}
+  Future<void> setFeedbackMedia(
+    String hash,
+    Future<Uint8List> Function() load,
+    bool Function() current,
+  ) async {
+    final bytes = await load();
+    if (!_closed && current()) await setVerifiedMedia(bytes, hash);
+  }
+
+  Future<void> setAddressMedia(
+    Uint8List bytes,
+    String hash,
+    bool Function() current,
+  ) async {
+    if (!_closed && current()) await setVerifiedMedia(bytes, hash);
+  }
+
   Stream<ProcessingState> get processingStateStream =>
       _player.processingStateStream;
   Duration get position => _player.position;

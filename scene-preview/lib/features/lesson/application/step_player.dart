@@ -14,6 +14,7 @@ import '../domain/ipa_units.dart';
 import '../domain/ipa_sounds.dart';
 import 'lesson_controller.dart';
 import 'step_board_state.dart';
+import 'trial_feedback_bank.dart';
 
 class StepPlayer {
   StepPlayer({
@@ -23,6 +24,7 @@ class StepPlayer {
     required this.board,
     StepAudioPlayer? audio,
     http.Client? mediaClient,
+    this.feedbackBank,
   }) : _audio = audio ?? StepAudioPlayer(),
        _mediaClient = mediaClient ?? http.Client() {
     _audibility = _audio.playbackStateStream.listen(
@@ -35,6 +37,9 @@ class StepPlayer {
   final StepBoardState board;
   final StepAudioPlayer _audio;
   final http.Client _mediaClient;
+  final TrialFeedbackBank? feedbackBank;
+  final _feedbackQueue = <String, Map>{};
+  Future<void>? _warmingFeedback;
   final _cache = <String, Future<Uint8List>>{};
   final _ready = <String>{};
   final _wantedHashes = <String>{};
@@ -62,6 +67,40 @@ class StepPlayer {
 
   Future<void> unlock() => _audio.unlockFromGesture();
   void useDuplexSession() => _audio.useDuplexSession();
+
+  Future<void> warmFeedback({String? category}) async {
+    final deck = feedbackBank?.deck;
+    if (deck == null || _closed) return;
+    final categories = category == null
+        ? TrialFeedbackBank.categories
+        : [category];
+    for (final pool in categories) {
+      for (final clip in deck.upcoming(pool, 2)) {
+        final audio = clip['audio'] as Map;
+        _feedbackQueue[audio['sha256'] as String] = audio;
+      }
+    }
+    await (_warmingFeedback ??= _warmFeedback());
+  }
+
+  Future<void> _warmFeedback() async {
+    try {
+      while (!_closed && _feedbackQueue.isNotEmpty) {
+        final hash = _feedbackQueue.keys.first,
+            audio = _feedbackQueue.remove(hash)!;
+        try {
+          await _audio.prepareFeedbackMedia(
+            hash,
+            () => feedbackBank!.read(audio),
+          );
+        } catch (_) {
+          // The selected clip is verified and decoded on demand if needed.
+        }
+      }
+    } finally {
+      _warmingFeedback = null;
+    }
+  }
 
   Future<void> prepareLesson(
     Map<String, dynamic> lesson, {
@@ -101,17 +140,6 @@ class StepPlayer {
       ..remove('addressBytes');
     collect(required);
     final commonHashes = <String>{};
-    void common(dynamic value) {
-      if (value is Map) {
-        final hash = value['audio']?['sha256'];
-        if (hash is String) commonHashes.add(hash);
-        value.values.forEach(common);
-      } else if (value is List) {
-        value.forEach(common);
-      }
-    }
-
-    common(lesson['feedback']);
     _wantedHashes
       ..clear()
       ..addAll(audios.keys);
@@ -238,6 +266,11 @@ class StepPlayer {
     final hash = audio['sha256'] as String;
     return _cache.putIfAbsent(hash, () async {
       try {
+        if (feedbackBank != null) {
+          final bytes = await feedbackBank!.reader.verified(audio);
+          if (_closed) throw StateError('课程声音已释放');
+          return bytes;
+        }
         final url = root.resolve(audio['url'] as String);
         final asset =
             url.origin == root.origin && url.path.startsWith(root.path);
@@ -279,7 +312,13 @@ class StepPlayer {
     board.show(step);
     if (audio is! Map) return true;
     final hash = audio['sha256'] as String;
-    if (!_prepared || !_ready.contains(hash)) throw StateError('本课声音尚未准备完成');
+    final publicFeedback =
+        feedbackBank != null && step['publicFeedback'] == true;
+    final addressBytes = step['verifiedAddressBytes'] as Uint8List?;
+    if (!_prepared ||
+        (!publicFeedback && addressBytes == null && !_ready.contains(hash))) {
+      throw StateError('本课声音尚未准备完成');
+    }
     final run = _playback = StepAudioRun(
       step['id'] as String? ?? hash,
       generation,
@@ -287,14 +326,36 @@ class StepPlayer {
     Future<bool> current(Future<void> action) =>
         Future.any([action.then((_) => true), run.done.then((_) => false)]);
     try {
-      final bytes = await _cache[hash]!;
-      if (_closed || generation != _generation || run.settled) return false;
-      if (!await current(
-        _audio
-            .setVerifiedMedia(bytes, hash)
-            .timeout(const Duration(seconds: 2)),
-      ))
-        return false;
+      bool stillCurrent() =>
+          !_closed && generation == _generation && !run.settled;
+      if (publicFeedback) {
+        if (!await current(
+          _audio
+              .setFeedbackMedia(
+                hash,
+                () => feedbackBank!.read(audio),
+                stillCurrent,
+              )
+              .timeout(const Duration(seconds: 4)),
+        ))
+          return false;
+      } else if (addressBytes != null) {
+        if (!await current(
+          _audio
+              .setAddressMedia(addressBytes, hash, stillCurrent)
+              .timeout(const Duration(seconds: 2)),
+        ))
+          return false;
+      } else {
+        final bytes = await _cache[hash]!;
+        if (!stillCurrent()) return false;
+        if (!await current(
+          _audio
+              .setVerifiedMedia(bytes, hash)
+              .timeout(const Duration(seconds: 2)),
+        ))
+          return false;
+      }
       if (_closed || generation != _generation || run.settled) return false;
       if (!await current(
         _audio
@@ -366,6 +427,7 @@ class StepPlayer {
     _cache.clear();
     _ready.clear();
     _wantedHashes.clear();
+    _feedbackQueue.clear();
     _phonetics.clear();
     _mediaClient.close();
     await _audio.dispose();

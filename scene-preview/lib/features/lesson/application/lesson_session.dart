@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/scheduler.dart';
@@ -13,6 +14,7 @@ import 'step_board_state.dart';
 import 'step_player.dart';
 import 'leo_classroom_address.dart';
 import 'trial_feedback_deck.dart';
+import 'trial_feedback_bank.dart';
 
 enum LessonPhase {
   preparing,
@@ -51,6 +53,9 @@ class LessonSession extends LessonController {
     required this.root,
     required this.lesson,
     this.nickname = '',
+    this.feedbackBank,
+    this.readyAddresses,
+    TrialFeedbackDeck? addressDeck,
     this.openRetryPools = const {},
     TrialFeedbackDeck? openRetryDeck,
     LeoClassroomAddress? leoAddress,
@@ -62,11 +67,18 @@ class LessonSession extends LessonController {
     speakingFactory,
   }) : _leoAddress = leoAddress ?? LeoClassroomAddress(trialMode: true),
        _openRetryDeck = openRetryDeck ?? TrialFeedbackDeck(openRetryPools) {
+    if (addressDeck != null) _addresses = addressDeck;
     courseId = lesson['id'] as String;
     ready = true;
     _player =
         playerFactory?.call(boardState) ??
-        StepPlayer(avatar: avatar, api: api, root: root, board: boardState);
+        StepPlayer(
+          avatar: avatar,
+          api: api,
+          root: root,
+          board: boardState,
+          feedbackBank: feedbackBank,
+        );
     void inputError(String message) {
       if (_closed) return;
       failure = message;
@@ -83,6 +95,9 @@ class LessonSession extends LessonController {
           onResult: _answer,
           onInputError: inputError,
           lessonVersion: lesson['packageVersion'] as String? ?? '',
+          retryText: (category) =>
+              _publicDeck?.reserve(category)?.clip['speech']?['text']
+                  as String?,
         );
     speaking.wordFeedback.addListener(_marks);
     speaking.voiceDetected.addListener(_voice);
@@ -94,6 +109,9 @@ class LessonSession extends LessonController {
   final Uri root;
   final Map<String, dynamic> lesson;
   final String nickname;
+  final TrialFeedbackBank? feedbackBank;
+  final Map<String, dynamic>? Function()? readyAddresses;
+  TrialFeedbackDeck? get _publicDeck => feedbackBank?.deck;
   final Map<String, dynamic> openRetryPools;
   final TrialFeedbackDeck _openRetryDeck;
   final LeoClassroomAddress _leoAddress;
@@ -105,11 +123,12 @@ class LessonSession extends LessonController {
   );
   final _voiceChoices =
       Map<Map<String, dynamic>, TrialFeedbackChoice>.identity();
+  final _addressBytes = Map<Map<String, dynamic>, Uint8List>.identity();
+  final _publicChoices = Map<Map<String, dynamic>, String>.identity();
   final _namedMoments = Map<Map<String, dynamic>, LeoMoment>.identity();
   ({String step, int generation, String kind})? _pendingReaction;
   final lessonReview = LessonReviewStream();
   final _retryPending = <String>{};
-  int _consecutive = 0;
   int _openFailures = 0;
   bool _opened = false, _reviewRequested = false;
   bool _classroomPrepared = false;
@@ -237,8 +256,11 @@ class LessonSession extends LessonController {
     if (response.statusCode != 200 || hash != null && packageVersion != hash) {
       throw StateError('课程校验未完成，请重试');
     }
-    final result =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    return decode(response.bodyBytes, packageVersion);
+  }
+
+  static Map<String, dynamic> decode(Uint8List bytes, String packageVersion) {
+    final result = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
     if (result['schema'] != 'snow-speaks.step-lesson/1' ||
         result['steps'] is! List ||
         (result['steps'] as List).isEmpty) {
@@ -256,6 +278,10 @@ class LessonSession extends LessonController {
     // This metadata is derived from the verified original bytes. It is never
     // trusted from a self-declared version field inside the lesson JSON.
     return {...result, 'packageVersion': packageVersion};
+  }
+
+  void warmFeedback() {
+    if (_publicDeck != null) unawaited(_player.warmFeedback());
   }
 
   Future<void> start({
@@ -344,9 +370,12 @@ class LessonSession extends LessonController {
     String category, {
     TrialFeedbackDeck? deck,
   }) {
-    final choice = (deck ?? _feedback).reserve(category);
+    final activeDeck = deck ?? _publicDeck ?? _feedback;
+    final choice = activeDeck.reserve(category);
     if (choice == null) return null;
     _voiceChoices[choice.clip] = choice;
+    if (identical(activeDeck, _publicDeck))
+      _publicChoices[choice.clip] = category;
     return choice.clip;
   }
 
@@ -370,6 +399,8 @@ class LessonSession extends LessonController {
     final generation = ++_generation;
     _pendingReaction = null;
     _voiceChoices.clear();
+    _publicChoices.clear();
+    _addressBytes.clear();
     _namedMoments.clear();
     _openFailures = 0;
     avatar.trialReact('neutral');
@@ -429,6 +460,7 @@ class LessonSession extends LessonController {
         // Keep the first WASM allocation clear of the batch MP3 decoding peak.
         await _capturePreparation!;
         if (_closed || generation != _generation) return;
+        final warmHeads = _publicDeck == null ? null : _player.warmFeedback();
         final preparation = _lessonPreparation ??= _player.prepareLesson(
           openRetryPools.isEmpty
               ? lesson
@@ -446,6 +478,10 @@ class LessonSession extends LessonController {
         );
         try {
           await preparation;
+          await warmHeads?.timeout(
+            const Duration(milliseconds: 400),
+            onTimeout: () {},
+          );
         } catch (_) {
           if (identical(_lessonPreparation, preparation)) {
             _lessonPreparation = null;
@@ -521,13 +557,11 @@ class LessonSession extends LessonController {
       _retryPending.add(id);
     }
     if (!result.passed && !result.deferred) {
-      if (result.confirmed) _consecutive = 0;
       _retry(result);
       return;
     }
     final recovered = result.passed && _retryPending.remove(id);
     if (result.passed) {
-      _consecutive++;
       passed.add(id);
       if (result.supported)
         _supported.add(id);
@@ -537,7 +571,6 @@ class LessonSession extends LessonController {
       skipped.remove(id);
       avatar.guidedCelebration.value = DateTime.now().microsecondsSinceEpoch;
     } else {
-      _consecutive = 0;
       deferred.add(id);
     }
     speaking.cancel();
@@ -569,20 +602,8 @@ class LessonSession extends LessonController {
       }
       if (_closed || generation != _generation) return;
       final nextIndex = _stepIndex + 1;
-      if (result.passed &&
-          completedReplyKey != null &&
-          nextIndex < steps.length &&
-          steps[nextIndex]['practice']?['leadInReplyClipId'] ==
-              completedReplyKey) {
-        await _go(nextIndex, completedReplyKey: completedReplyKey);
-        return;
-      }
-      final personal = !result.passed
-          ? null
-          : recovered
-          ? _personal(LeoMoment.recovered, 'recovery')
-          : _consecutive == 2
-          ? _personal(LeoMoment.streak, 'streak')
+      final personal = result.passed
+          ? _personal(LeoMoment.encouragement, 'correct')
           : null;
       final encouragement =
           personal ?? _nextFeedback(!result.passed ? 'deferred' : 'correct');
@@ -607,7 +628,7 @@ class LessonSession extends LessonController {
     final openRetry =
         practice['mode'] == 'open' &&
         result.confirmed &&
-        openRetryPools.isNotEmpty;
+        (_publicDeck != null || openRetryPools.isNotEmpty);
     if (openRetry) {
       _openFailures++;
       speaking.showModelAnswer();
@@ -631,16 +652,26 @@ class LessonSession extends LessonController {
       }
       return target.isNotEmpty && cursor == target.length;
     });
+    final uncertain =
+        result.words.isEmpty && !result.confirmed && fullTargetHeard;
+    final publicDeck = _publicDeck;
     final guide = openRetry
         ? switch (_openFailures) {
-            1 => _feedback.openHint(practice['feedbackKey'] as String?),
-            2 => _nextFeedback('openReference', deck: _openRetryDeck),
-            _ => _nextFeedback('openDemo', deck: _openRetryDeck),
+            1 =>
+              publicDeck != null
+                  ? _nextFeedback('openFirstRetry')
+                  : _feedback.openHint(practice['feedbackKey'] as String?),
+            2 => _nextFeedback(
+              'openReference',
+              deck: publicDeck ?? _openRetryDeck,
+            ),
+            _ => _nextFeedback('openDemo', deck: publicDeck ?? _openRetryDeck),
           }
-        : result.words.isEmpty && !result.confirmed && fullTargetHeard
+        : uncertain
         ? _nextFeedback('uncertain') ?? _nextFeedback('unclear')
         : clip != null
-        ? _nextFeedback('wordFocus') ?? _nextFeedback('wordCorrection')
+        ? _nextFeedback('wordCorrection') ??
+              (_publicDeck == null ? _nextFeedback('wordFocus') : null)
         : practice['mode'] == 'open' &&
               result.confirmed &&
               result.transcript.trim().isNotEmpty
@@ -683,6 +714,9 @@ class LessonSession extends LessonController {
                 1)
             .clamp(0, 100);
     final captureToken = speaking.suspendForModel();
+    if (guide?['speech']?['text'] case final String text) {
+      speaking.feedback.value = text;
+    }
     final generation = ++_generation;
     _pendingReaction = (
       step: currentStep['id'] as String,
@@ -696,8 +730,13 @@ class LessonSession extends LessonController {
         if (needsDemo && fullExpression == null) {
           throw StateError('完整示范声音未能准备好，请重试本段');
         }
-        if (guide != null && !await _playVoice(guide, purpose: 'retry-guide'))
-          return;
+        if (guide != null) {
+          try {
+            if (!await _playVoice(guide, purpose: 'retry-guide')) return;
+          } catch (_) {
+            if (!needsDemo) rethrow;
+          }
+        }
         if (_closed || generation != _generation) return;
         var wordPlayed = false;
         if (clip != null) {
@@ -754,8 +793,24 @@ class LessonSession extends LessonController {
 
   Map<String, dynamic>? _personal(LeoMoment moment, String category) {
     if (!_leoAddress.canAddress(nickname, courseId, moment)) return null;
+    final readyPack = readyAddresses?.call();
+    final clips = readyPack?['clips'];
+    if (clips is Map) {
+      for (final entry in clips.entries) {
+        _addresses.addClips(
+          entry.key as String,
+          (entry.value as List).cast<Map<String, dynamic>>(),
+        );
+      }
+    }
     final choice = _addresses.reserve(category);
-    if (choice == null || !_player.hasClip(choice.clip)) return null;
+    if (choice == null) return null;
+    final bytes = readyPack?['bytes']?[choice.clip['audio']?['sha256']];
+    if (bytes is Uint8List) {
+      _addressBytes[choice.clip] = bytes;
+    } else if (!_player.hasClip(choice.clip)) {
+      return null;
+    }
     _voiceChoices[choice.clip] = choice;
     _namedMoments[choice.clip] = moment;
     return choice.clip;
@@ -768,11 +823,20 @@ class LessonSession extends LessonController {
   }) {
     final choice = _voiceChoices.remove(clip);
     final moment = _namedMoments.remove(clip);
+    final audioBytes = _addressBytes.remove(clip);
+    final publicCategory = _publicChoices.remove(clip);
     return _playClip(
-      {...clip, 'board': Map<String, dynamic>.from(boardState.board.value)},
+      {
+        ...clip,
+        if (audioBytes != null) 'verifiedAddressBytes': audioBytes,
+        if (publicCategory != null) 'publicFeedback': true,
+        'board': Map<String, dynamic>.from(boardState.board.value),
+      },
       purpose: purpose,
       onStarted: () {
-        choice?.commit();
+        if (choice?.commit() == true && publicCategory != null) {
+          unawaited(_player.warmFeedback(category: publicCategory));
+        }
         if (personalized && moment != null) {
           _leoAddress.markAddressed(nickname, courseId, moment);
         } else {
@@ -909,7 +973,6 @@ class LessonSession extends LessonController {
         currentStep['practice'] != null &&
         !passed.contains(currentStep['id'])) {
       skipped.add(currentStep['id'] as String);
-      _consecutive = 0;
     }
     unawaited(_go(_stepIndex + direction.sign));
   }

@@ -4,7 +4,7 @@ const hasText = text => typeof text === 'string' && text.trim().length > 0;
 
 // The same released JSON is installed as the trial server's registry. Neither
 // client payloads nor a preceding Chinese narration supply a missing demo.
-export function stepLessonContract(lesson) {
+export function stepLessonContract(lesson, {sharedFeedback=false}={}) {
   const errors = [], compiled = lesson.schema === 'snow-speaks.step-lesson/1';
   const steps = lesson.steps ?? [], byId = new Map(steps.map(step => [step.id, step]));
   for(let i=1;i<steps.length;i++){
@@ -35,7 +35,7 @@ export function stepLessonContract(lesson) {
       for(const code of openDialogueErrors(step,lesson)) fail(code);
       if (!Array.isArray(task.requiredMeaning) || !task.requiredMeaning.length) fail('OPEN_MEANING_REQUIRED');
       if (!Array.isArray(task.replyKeys) || !task.replyKeys.length || task.replyKeys.some(key => !lesson.replyClips?.[key])) fail('OPEN_REPLY_REQUIRED');
-      if (!hasText(task.feedbackKey) || (compiled && !lesson.feedback?.openHints?.[task.feedbackKey])) fail('OPEN_FEEDBACK_REQUIRED');
+      if (!sharedFeedback && (!hasText(task.feedbackKey) || (compiled && !lesson.feedback?.openHints?.[task.feedbackKey]))) fail('OPEN_FEEDBACK_REQUIRED');
     }
   }
   if (compiled) {

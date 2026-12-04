@@ -457,8 +457,8 @@ void main() {
         final reviewGap =
             tester.getTopLeft(reviewText).dy -
             tester.getBottomRight(courseProgress).dy;
-        expect(reviewGap, inInclusiveRange(16, 20));
-        expect(tester.widget<Text>(reviewText).style!.height, 1.58);
+        expect(reviewGap, inInclusiveRange(10, 14));
+        expect(tester.widget<Text>(reviewText).style!.height, 1.44);
         final summaryScroll = find.byKey(
           const ValueKey('lesson-summary-scroll'),
         );

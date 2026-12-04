@@ -503,7 +503,7 @@ class TeachingEnginePanel extends StatelessWidget {
       final card = stepSummary ? null : c.teachingCard!;
       final summary = stepSummary || card!['summary'] == true;
       final headerHeight = stepSummary
-          ? t.headerRow + t.gap + 1.5 + (c.reviewPage == 0 ? 16 : 13)
+          ? t.headerRow + t.gap + 1.5 + (c.reviewPage == 0 ? 10 : 13)
           : t.header;
       final board = card?['board'] as List? ?? const [];
       final objectScene =

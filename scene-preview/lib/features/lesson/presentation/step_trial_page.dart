@@ -13,6 +13,8 @@ import '../application/lesson_session.dart';
 import '../application/leo_classroom_address.dart';
 import '../application/trial_address_cache.dart';
 import '../application/trial_feedback_deck.dart';
+import '../application/step_asset_reader.dart';
+import '../application/trial_feedback_bank.dart';
 import 'guided_classroom_panel.dart' show GuidedModelAnswerText;
 import 'ipa_text.dart';
 import 'landscape_classroom.dart';
@@ -33,12 +35,14 @@ class StepTrialPage extends StatefulWidget {
     required this.auth,
     this.onLeave,
     this.root,
+    this.assetReader,
   });
   final LessonController? sharedController;
   final LearnerAccount? account;
   final AuthApi auth;
   final Future<void> Function()? onLeave;
   final Uri? root;
+  final StepAssetReader? assetReader;
   @override
   State<StepTrialPage> createState() => _StepTrialPageState();
 }
@@ -56,16 +60,21 @@ class _StepTrialPageState extends State<StepTrialPage>
           defaultValue: '/scene/step-trial/assets/step-trial/',
         ),
       );
+  late final _assetReader =
+      widget.assetReader ??
+      RemoteStepAssetReader(_root, client: widget.auth.client);
+  late final _feedbackBank = TrialFeedbackBank(_assetReader);
   List<Map<String, dynamic>> _catalog = [];
   Map<String, dynamic> _openRetryPools = const {};
   TrialFeedbackDeck? _openRetryDeck;
   final _lessons = <String, Map<String, dynamic>>{};
-  final _addressPacks = <String, Map<String, dynamic>>{};
+  TrialFeedbackDeck _addressDeck = TrialFeedbackDeck({});
   late TrialAddressCache _addressCache = TrialAddressCache(widget.auth);
-  final _addressRequests = <String, Future<void>>{};
+  Future<void>? _addressRequest;
+  bool _addressesComplete = false;
   var _leoAddress = LeoClassroomAddress(trialMode: true);
   LessonSession? _session;
-  bool _loading = true, _overlay = false, _coursePicking = false;
+  bool _loading = true, _overlay = false;
   String _loadError = '';
   String? _renderSettings;
 
@@ -86,11 +95,19 @@ class _StepTrialPageState extends State<StepTrialPage>
         _loadError = '';
       });
     try {
-      final response = await widget.auth.client
-          .get(_root.resolve('index.json'))
-          .timeout(const Duration(seconds: 25));
-      if (response.statusCode != 200) throw const FormatException();
-      final index = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
+      final index =
+          jsonDecode(utf8.decode(await _assetReader.read('index.json'))) as Map;
+      final feedback = index['feedbackPools'];
+      if (feedback is Map) {
+        unawaited(
+          _feedbackBank
+              .load(feedback)
+              .then((_) {
+                if (mounted) _session?.warmFeedback();
+              })
+              .catchError((Object _) {}),
+        );
+      }
       if (index['schema'] != 'snow-speaks.step-catalog/1' ||
           index['lessons'] is! List)
         throw const FormatException();
@@ -111,7 +128,9 @@ class _StepTrialPageState extends State<StepTrialPage>
               !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) {
             throw const FormatException();
           }
-          final lesson = await LessonSession.load(widget.auth, url, hash: hash);
+          final lesson = entry['bytes'] is int
+              ? LessonSession.decode(await _assetReader.verified(entry), hash)
+              : await LessonSession.load(widget.auth, url, hash: hash);
           if (lesson['id'] != entry['id'] || loaded.containsKey(lesson['id'])) {
             throw const FormatException();
           }
@@ -128,9 +147,7 @@ class _StepTrialPageState extends State<StepTrialPage>
         _openRetryPools = retryPools;
         _openRetryDeck = TrialFeedbackDeck(retryPools);
       });
-      for (final entry in entries) {
-        unawaited(_prefetchAddress(entry['id'] as String));
-      }
+      _prefetchAddress();
     } catch (_) {
       if (mounted) setState(() => _loadError = '课程暂时未能加载，请重试。');
     } finally {
@@ -138,64 +155,62 @@ class _StepTrialPageState extends State<StepTrialPage>
     }
   }
 
-  Future<void> _prefetchAddress(String id) {
-    final account = widget.account;
-    if (!mounted || account == null || account.nickname.trim().isEmpty) {
-      return Future.value();
-    }
-    return _addressRequests[id] ??= _loadAddress(id, account).whenComplete(() {
-      _addressRequests.remove(id);
-      if (mounted &&
-          (widget.account?.nickname != account.nickname ||
-              widget.account?.id != account.id)) {
-        unawaited(_prefetchAddress(id));
-      }
+  String? get _addressLesson => _catalog.firstOrNull?['id'] as String?;
+
+  void _prefetchAddress() {
+    final account = widget.account, id = _addressLesson;
+    if (!mounted ||
+        account == null ||
+        account.nickname.trim().isEmpty ||
+        id == null ||
+        _addressesComplete ||
+        _addressRequest != null)
+      return;
+    final cache = _addressCache;
+    _addressRequest = _loadAddress(id, cache).whenComplete(() {
+      if (identical(cache, _addressCache)) _addressRequest = null;
     });
   }
 
-  Future<void> _loadAddress(String id, LearnerAccount account) async {
-    bool mayLoad() =>
-        mounted &&
-        (_session == null ||
-            _coursePicking ||
-            (_session!.courseId == id &&
-                _session!.phase == LessonPhase.preparing));
-    try {
-      if (_addressPacks.containsKey(id)) {
-        await _addressCache.prefetch(id, mayLoad: mayLoad);
-        return;
+  Future<void> _loadAddress(String id, TrialAddressCache cache) async {
+    bool current() => mounted && identical(cache, _addressCache);
+    for (var attempt = 0; attempt < 30 && current(); attempt++) {
+      try {
+        final response = await widget.auth.client
+            .post(
+              widget.auth.origin.resolve('/api/auth/guided/address-prefetch'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'lessonId': id}),
+            )
+            .timeout(const Duration(seconds: 4));
+        if (!current() || response.statusCode == 401) return;
+        if (response.statusCode == 200) {
+          final pack = jsonDecode(response.body) as Map<String, dynamic>;
+          if (pack['schema'] != 'snow-speaks.step-address/1' ||
+              pack['lessonId'] != id ||
+              pack['clips'] is! Map)
+            return;
+          cache.remember(id, pack);
+          await cache.prefetch(id, mayLoad: current);
+          if (!current()) return;
+          if (pack['complete'] != false) {
+            final completeCount = (pack['clips'] as Map).values.fold<int>(
+              0,
+              (total, clips) => total + (clips as List).length,
+            );
+            final ready = cache.ready(id)?['bytes'] as Map?;
+            _addressesComplete =
+                completeCount == 0 || ready?.length == completeCount;
+            if (_addressesComplete) return;
+          }
+        }
+      } catch (_) {
+        if (!current()) return;
       }
-      final response = await widget.auth.client
-          .post(
-            widget.auth.origin.resolve('/api/auth/guided/address-prefetch'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'lessonId': id}),
-          )
-          .timeout(const Duration(seconds: 25));
-      if (!mounted ||
-          widget.account?.nickname != account.nickname ||
-          widget.account?.id != account.id ||
-          response.statusCode != 200)
-        return;
-      final pack = jsonDecode(response.body) as Map;
-      if (pack['schema'] == 'snow-speaks.step-address/1' &&
-          pack['lessonId'] == id &&
-          pack['clips'] is Map) {
-        final metadata = Map<String, dynamic>.from(pack);
-        _addressPacks[id] = metadata;
-        _addressCache.remember(id, metadata);
-        await _addressCache.prefetch(id, mayLoad: mayLoad);
-      }
-    } catch (_) {
-      /* Ordinary cached feedback is always available. */
+      await Future<void>.delayed(
+        Duration(milliseconds: attempt < 4 ? 500 : 1500),
+      );
     }
-  }
-
-  Future<Map<String, dynamic>?> _addressForOpening(String id) async {
-    final cache = _addressCache;
-    await _prefetchAddress(id);
-    if (!mounted || !identical(cache, _addressCache)) return null;
-    return cache.ready(id);
   }
 
   @override
@@ -205,35 +220,33 @@ class _StepTrialPageState extends State<StepTrialPage>
       _session?.dispose();
       _session = null;
       _leoAddress = LeoClassroomAddress(trialMode: true);
-      _openRetryDeck = TrialFeedbackDeck(_openRetryPools);
     }
     if (oldWidget.account?.nickname != widget.account?.nickname ||
         oldWidget.account?.id != widget.account?.id) {
-      _addressPacks.clear();
       _addressCache.dispose();
       _addressCache = TrialAddressCache(widget.auth);
-      for (final entry in _catalog) {
-        unawaited(_prefetchAddress(entry['id'] as String));
-      }
+      _addressDeck = TrialFeedbackDeck({});
+      _addressRequest = null;
+      _addressesComplete = false;
+      _prefetchAddress();
     }
   }
 
   void _select(Map<String, dynamic> lesson) {
-    final id = lesson['id'] as String;
-    _coursePicking = false;
-    final address = _addressCache.ready(id);
+    _prefetchAddress();
+    final addressCache = _addressCache, addressLesson = _addressLesson;
     final old = _session;
     final next = LessonSession(
       avatar: _avatar,
       api: widget.auth,
       root: _root,
-      lesson: {
-        ...lesson,
-        if (address != null) ...{
-          'addresses': address['clips'],
-          'addressBytes': address['bytes'],
-        },
-      },
+      lesson: lesson,
+      feedbackBank: _feedbackBank,
+      addressDeck: _addressDeck,
+      readyAddresses: addressLesson == null
+          ? null
+          : () => addressCache.ready(addressLesson),
+
       nickname: widget.account?.nickname ?? '',
       leoAddress: _leoAddress,
       openRetryPools: _openRetryPools,
@@ -243,16 +256,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     old?.dispose();
     // start() unlocks audio synchronously inside this course selection gesture.
     unawaited(
-      next
-          .start(
-            afterRelease: old?.released,
-            addressPreparation:
-                address == null &&
-                    (widget.account?.nickname.trim().isNotEmpty ?? false)
-                ? _addressForOpening(id)
-                : null,
-          )
-          .catchError((Object _) {}),
+      next.start(afterRelease: old?.released).catchError((Object _) {}),
     );
   }
 
@@ -275,10 +279,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   }
 
   Future<void> _courses() => _withOverlay(() async {
-    _coursePicking = true;
-    for (final entry in _catalog) {
-      unawaited(_prefetchAddress(entry['id'] as String));
-    }
+    _prefetchAddress();
     try {
       await showDialog<void>(
         context: context,
@@ -348,9 +349,7 @@ class _StepTrialPageState extends State<StepTrialPage>
           ),
         ),
       );
-    } finally {
-      _coursePicking = false;
-    }
+    } finally {}
   }, reason: 'courses');
 
   Future<void> _showSettings() => _withOverlay(() async {
@@ -489,6 +488,8 @@ class _StepTrialPageState extends State<StepTrialPage>
     _addressCache.dispose();
     _settings.removeListener(_applySettings);
     _settings.dispose();
+    _feedbackBank.dispose();
+    _assetReader.dispose();
     if (widget.sharedController == null) _avatar.dispose();
     super.dispose();
   }
@@ -848,7 +849,7 @@ class _LessonReview extends StatelessWidget {
           style: TextStyle(
             fontFamily: 'NotoSansSC',
             fontSize: compact ? 13 : 16,
-            height: 1.58,
+            height: 1.44,
             color: const Color(0xFFBDE5DD),
           ),
         ),

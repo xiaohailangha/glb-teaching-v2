@@ -26,13 +26,14 @@ if(formalPilot){
  throw Error('Legacy trial build must be under App work');
 }
 if(fs.existsSync(path.join(build,'assets/step-trial')))throw Error('Expected a fresh trial Web build');
-const {manifest:mediaManifest,index}=readTrialMedia(media);
+const {manifest:mediaManifest,index,feedback}=readTrialMedia(media);
 checkTrialReleaseScope(revision,index);
+if (index.revision !== undefined && index.revision !== revision) throw Error('Trial media revision differs from the Web build');
 const trialFiles=mediaManifest.files;
 const stagedAssets=trialFiles.map(file=>{
  const bytes=readTrialAsset(media,file);
  if(file.path.startsWith('lessons/')){
-  const contract=stepLessonContract(JSON.parse(bytes));
+  const contract=stepLessonContract(JSON.parse(bytes), {sharedFeedback: !!feedback});
   if(!contract.passed)throw Error('Complete demonstration or lesson contract missing: '+JSON.stringify(contract.errors));
  }
  return {file,bytes};

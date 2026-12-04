@@ -26,6 +26,12 @@ class StepAudioPlayer {
   static int _owners = 0;
   static Timer? _idleContextClose;
   static final _sharedMedia = StepSharedMediaPool<web.AudioBuffer>();
+  static final _feedbackMedia = StepSharedMediaPool<web.AudioBuffer>(
+    maximumEntries: 28,
+  );
+  static final _feedbackDecoding = <String, Future<web.AudioBuffer>>{};
+  static int get feedbackBufferCount => _feedbackMedia.length;
+  static int get feedbackBufferBytes => _feedbackMedia.bytes;
   static final _decodeLanes = List<Future<void>>.generate(
     2,
     (_) => Future<void>.value(),
@@ -36,6 +42,8 @@ class StepAudioPlayer {
     _idleContextClose = null;
     if (_sharedContext == null || _sharedContext!.state == 'closed') {
       _sharedMedia.clear();
+      _feedbackMedia.clear();
+      _feedbackDecoding.clear();
       _sharedContext = web.AudioContext();
     }
     _owners++;
@@ -54,6 +62,9 @@ class StepAudioPlayer {
   Timer? _watchdog;
   Future<void>? _releasing;
   String? _selected, _previousSessionType;
+  web.AudioBuffer? _selectedFeedback;
+  web.AudioBuffer? get _selectedBuffer =>
+      _selectedFeedback ?? _buffers[_selected];
   double _offset = 0, _startedAt = 0;
   int _generation = 0;
   bool _playing = false, _closed = false, _audible = false;
@@ -93,6 +104,66 @@ class StepAudioPlayer {
         }
       });
 
+  Future<web.AudioBuffer> _feedbackBuffer(
+    String hash,
+    Future<Uint8List> Function() load,
+  ) {
+    final existing = _feedbackMedia.get(hash);
+    if (existing != null) return Future.value(existing);
+    return _feedbackDecoding.putIfAbsent(hash, () async {
+      try {
+        final bytes = await load();
+        if (!identical(_context, _sharedContext)) {
+          throw StateError('课堂声音已释放');
+        }
+        final buffer = await _context
+            .decodeAudioData(Uint8List.fromList(bytes).buffer.toJS)
+            .toDart
+            .timeout(const Duration(seconds: 8));
+        if (identical(_context, _sharedContext)) {
+          _feedbackMedia.put(
+            hash,
+            buffer,
+            buffer.length * buffer.numberOfChannels * 4,
+          );
+        }
+        return buffer;
+      } finally {
+        if (identical(_context, _sharedContext)) _feedbackDecoding.remove(hash);
+      }
+    });
+  }
+
+  Future<void> prepareFeedbackMedia(
+    String hash,
+    Future<Uint8List> Function() load,
+  ) async {
+    await _feedbackBuffer(hash, load);
+  }
+
+  Future<void> setFeedbackMedia(
+    String hash,
+    Future<Uint8List> Function() load,
+    bool Function() current,
+  ) async {
+    final buffer = await _feedbackBuffer(hash, load);
+    if (_closed || !current()) return;
+    await pause();
+    if (_closed || !current()) return;
+    _selected = hash;
+    _selectedFeedback = buffer;
+    _offset = 0;
+  }
+
+  Future<void> setAddressMedia(
+    Uint8List bytes,
+    String hash,
+    bool Function() current,
+  ) async {
+    if (!_buffers.containsKey(hash)) await prepareMedia(bytes, hash);
+    if (!_closed && current()) await setVerifiedMedia(bytes, hash);
+  }
+
   Future<void> unlockFromGesture() async {
     if (_closed) return;
     await _context.resume().toDart.timeout(const Duration(milliseconds: 1200));
@@ -120,6 +191,7 @@ class StepAudioPlayer {
     }
     await pause();
     _selected = hash;
+    _selectedFeedback = null;
     _offset = 0;
   }
 
@@ -132,7 +204,7 @@ class StepAudioPlayer {
 
   Future<void> seek(Duration position) async {
     await pause();
-    final length = _buffers[_selected]?.duration ?? 0;
+    final length = _selectedBuffer?.duration ?? 0;
     _offset = (position.inMicroseconds / 1000000).clamp(0, length).toDouble();
   }
 
@@ -161,7 +233,7 @@ class StepAudioPlayer {
       );
       if (_closed || generation != _generation || run.settled) return;
       if (_context.state != 'running') throw StateError('声音被系统暂停，请点右箭头重试');
-      final buffer = _buffers[_selected];
+      final buffer = _selectedBuffer;
       if (buffer == null) throw StateError('本课声音尚未准备完成');
       final source = _context.createBufferSource()..buffer = buffer;
       final gain = _context.createGain(), now = _context.currentTime;
@@ -289,7 +361,7 @@ class StepAudioPlayer {
   Future<void> pause() async {
     if (_playing)
       _offset = (_context.currentTime - _startedAt)
-          .clamp(0, _buffers[_selected]?.duration ?? double.infinity)
+          .clamp(0, _selectedBuffer?.duration ?? double.infinity)
           .toDouble();
     _playing = false;
     ++_generation;
@@ -400,6 +472,7 @@ class StepAudioPlayer {
     restoreAudioSession();
     _buffers.clear();
     _decoding.clear();
+    _selectedFeedback = null;
     _owners--;
     if (_owners == 0 && identical(_context, _sharedContext)) {
       // Course handoff frees the entire old pool before the next decoder runs,
@@ -410,6 +483,8 @@ class StepAudioPlayer {
         if (_owners != 0 || !identical(_context, _sharedContext)) return;
         _sharedContext = null;
         _sharedMedia.clear();
+        _feedbackMedia.clear();
+        _feedbackDecoding.clear();
         unawaited(
           _context
               .close()
