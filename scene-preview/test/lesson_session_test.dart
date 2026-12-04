@@ -373,6 +373,7 @@ class _Rig {
     Duration idleNudgeDelay = const Duration(milliseconds: 7500),
     Duration wordPlaybackGap = const Duration(milliseconds: 800),
     List<Map<String, dynamic>> extraVocabulary = const [],
+    void Function()? onSnowEasterEgg,
   }) {
     api = AuthApi(
       origin: Uri.parse('https://example.test'),
@@ -426,6 +427,7 @@ class _Rig {
       idleNudgeDelay: idleNudgeDelay,
       wordPlaybackGap: wordPlaybackGap,
       haptics: haptics,
+      onSnowEasterEgg: onSnowEasterEgg,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
           speaking = _Speaking(answer, inputError)..audioEvents = player.events,
@@ -2514,4 +2516,50 @@ void main() {
       expect(rig.session.skipped, isEmpty);
     },
   );
+
+  for (final mode in ['repeat', 'open']) {
+    test(
+      'snow leaves the $mode step in place with no retry or review entry',
+      () async {
+        var activations = 0;
+        final rig = _Rig([
+          _practice('snow-turn', mode),
+          _practice('next'),
+        ], onSnowEasterEgg: () => activations++);
+        addTearDown(rig.dispose);
+        await rig.session.start();
+        final originalWait = rig.speaking.began.length;
+        for (final attempt in [
+          'snow-1',
+          'snow-2',
+          'snow-2',
+          'snow-3',
+          'snow-4',
+        ]) {
+          rig.speaking.answer(
+            SpeakingResult(
+              passed: false,
+              snowEasterEgg: true,
+              stepId: 'snow-turn',
+              attemptId: attempt,
+            ),
+          );
+        }
+        await _flush();
+        expect(activations, 4);
+        expect(rig.session.phase, LessonPhase.waiting);
+        expect(rig.speaking.began.length, originalWait);
+        expect(rig.speaking.began.last.step, 'snow-turn');
+        expect(rig.speaking.modelAnswer.value, isEmpty);
+        expect(rig.session.deferred, isEmpty);
+        expect(rig.player.plays, isEmpty);
+        rig.speaking.answer(
+          const SpeakingResult(passed: true, confirmed: true),
+        );
+        await _flush();
+        expect(rig.session.passed, {'snow-turn'});
+        expect(rig.session.deferred, isEmpty);
+      },
+    );
+  }
 }

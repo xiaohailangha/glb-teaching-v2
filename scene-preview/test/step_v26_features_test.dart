@@ -10,7 +10,7 @@ import 'package:snow_speaks/core/avatar/scene/trial_reaction.dart';
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/application/review_replay_links.dart';
-import 'package:snow_speaks/features/lesson/presentation/snowfall_atmosphere.dart';
+import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
 import 'package:snow_speaks/features/lesson/presentation/trial_classroom_light.dart';
 
@@ -40,7 +40,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(SnowfallAtmosphere), findsNothing);
+    expect(find.byType(WeatherAtmosphere), findsNothing);
     expect(snowPaused.value, false);
     await tester.tap(find.byTooltip('课程'));
     await tester.pump();
@@ -222,6 +222,7 @@ void main() {
         bool enabled = true,
         bool paused = false,
         bool reduced = false,
+        WeatherAtmosphereMode mode = WeatherAtmosphereMode.snow,
       }) => tester.pumpWidget(
         MaterialApp(
           home: MediaQuery(
@@ -235,14 +236,17 @@ void main() {
                     child: const Text('课堂控件'),
                   ),
                 ),
-                SnowfallAtmosphere(enabled: enabled, paused: paused),
+                WeatherAtmosphere(
+                  mode: enabled ? mode : WeatherAtmosphereMode.none,
+                  paused: paused,
+                ),
               ],
             ),
           ),
         ),
       );
       final paint = find.descendant(
-        of: find.byType(SnowfallAtmosphere),
+        of: find.byType(WeatherAtmosphere),
         matching: find.byType(CustomPaint),
       );
       await render();
@@ -259,6 +263,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(paint, findsNothing);
       expect(tester.hasRunningAnimations, false);
+      await render(mode: WeatherAtmosphereMode.rain);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(paint, findsOneWidget);
+      expect(tester.hasRunningAnimations, true);
       await render(enabled: false);
       expect(paint, findsNothing);
       await render();

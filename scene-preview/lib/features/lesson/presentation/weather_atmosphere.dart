@@ -1,0 +1,738 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+
+enum WeatherAtmosphereMode { none, snow, rain }
+
+/// Snow Speaks ambient background weather Easter Egg (snow / calm rain).
+/// Mount inside AvatarView's Stack AFTER the grey studio backdrop and BEFORE
+/// SceneView (same layer as LessonFireworks), so weather renders strictly
+/// behind 3D Leo and behind all teaching text & UI controls.
+class WeatherAtmosphere extends StatefulWidget {
+  const WeatherAtmosphere({
+    super.key,
+    required this.mode,
+    this.paused = false,
+  });
+
+  final WeatherAtmosphereMode mode;
+  final bool paused;
+
+  @override
+  State<WeatherAtmosphere> createState() => _WeatherAtmosphereState();
+}
+
+class _WeatherAtmosphereState extends State<WeatherAtmosphere>
+    with SingleTickerProviderStateMixin {
+  // ---- Snow constants (refined fine delicate snow, calibrated for iPhone 844x310) ----
+  static const int _heightBins = 144;
+  static const double _maxSnowPx = 11.5;
+  static const double _bounceProb = 0.48;
+  static const double _sprayProb = 0.85;
+  static const double _snowGravity = 260.0;
+  static const double _depositAmount = 0.45;
+
+  // ---- Calm healing rain constants (1:1 approved v2) ----
+  static const int _dropCount = 44;
+  static const double _waterlinePx = 7.0;
+  static const double _windRatio = 0.08;
+  static const double _rainGravity = 230.0;
+
+  final _rng = math.Random(20261204);
+  late final Ticker _ticker;
+  final _repaint = ValueNotifier<int>(0);
+
+  // Snow state
+  final Float32List _snowHeights = Float32List(_heightBins);
+  final List<_SnowFlake> _flakes = [];
+  final List<_SnowSpark> _snowSparks = [];
+  final List<_SnowPuff> _snowPuffs = [];
+
+  // Rain state
+  final List<_RainDrop> _drops = [];
+  final List<_RainSplash> _rainSplashes = [];
+  final List<_RainRipple> _rainRipples = [];
+
+  Size _size = Size.zero;
+  Duration? _lastTick;
+  double _elapsed = 0;
+
+  bool get _active =>
+      widget.mode != WeatherAtmosphereMode.none &&
+      !widget.paused &&
+      !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+
+  @override
+  void initState() {
+    super.initState();
+    _initSnowbank();
+    _ticker = createTicker(_onTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant WeatherAtmosphere oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode) {
+      if (widget.mode == WeatherAtmosphereMode.snow) {
+        _initSnowbank();
+        _flakes.clear();
+        _snowSparks.clear();
+        _snowPuffs.clear();
+      } else if (widget.mode == WeatherAtmosphereMode.rain) {
+        _drops.clear();
+        _rainSplashes.clear();
+        _rainRipples.clear();
+      }
+    }
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    if (_active) {
+      if (!_ticker.isActive) {
+        _lastTick = null;
+        _ticker.start();
+      }
+    } else if (_ticker.isActive) {
+      _ticker.stop();
+      _lastTick = null;
+    }
+  }
+
+  // ==================== SNOW ENGINE ====================
+  int get _targetFlakeCount =>
+      ((_size.width * _size.height) / 9200).round().clamp(36, 72);
+
+  void _initSnowbank() {
+    for (var i = 0; i < _heightBins; i++) {
+      final u = i / (_heightBins - 1);
+      final edgeTaper =
+          math.sin(math.min(1.0, u * 18.0) * math.pi * 0.5) *
+          math.sin(math.min(1.0, (1.0 - u) * 18.0) * math.pi * 0.5);
+      final drift =
+          4.0 +
+          math.sin(u * math.pi * 9.0 + 0.5) * 1.65 +
+          math.sin(u * math.pi * 21.0 + 1.9) * 1.05 +
+          math.cos(u * math.pi * 37.0 + 0.7) * 0.65 +
+          math.sin(u * math.pi * 5.0) * 0.8;
+      _snowHeights[i] = math.max(1.0, drift * edgeTaper);
+    }
+  }
+
+  _SnowFlake _createFlake({required bool randomY}) {
+    final z = 0.22 + math.pow(_rng.nextDouble(), 1.2).toDouble() * 0.78;
+    final w = math.max(1.0, _size.width);
+    final h = math.max(40.0, _size.height);
+    return _SnowFlake(
+      x: _rng.nextDouble() * w,
+      y: randomY ? _rng.nextDouble() * (h - 22) : -6 - _rng.nextDouble() * 45,
+      z: z,
+      r: 0.52 + z * 0.88, // Fine delicate snow: 0.71 ~ 1.40 px core (half previous size)
+      vy: 22 + z * 38,
+      swayAmp: 6 + (1 - z) * 9 + _rng.nextDouble() * 6,
+      swayFreq: 0.48 + _rng.nextDouble() * 0.65,
+      swayPhase: _rng.nextDouble() * math.pi * 2,
+      alpha: 0.30 + z * 0.62,
+    );
+  }
+
+  double _snowHeightAt(double x) {
+    final w = math.max(1.0, _size.width);
+    final t = (x / w).clamp(0.0, 1.0) * (_heightBins - 1);
+    final i0 = t.floor();
+    final i1 = math.min(_heightBins - 1, i0 + 1);
+    final frac = t - i0;
+    return _snowHeights[i0] * (1 - frac) + _snowHeights[i1] * frac;
+  }
+
+  void _depositSnow(double x, double r) {
+    final w = math.max(1.0, _size.width);
+    final center = (x / w) * (_heightBins - 1);
+    const spread = 1.9;
+    final amount = _depositAmount * (0.55 + r * 0.3);
+    final minI = math.max(1, (center - spread * 2).floor());
+    final maxI = math.min(_heightBins - 2, (center + spread * 2).ceil());
+    for (var i = minI; i <= maxI; i++) {
+      final d = (i - center) / spread;
+      final weight = math.exp(-0.5 * d * d);
+      _snowHeights[i] = math.min(_maxSnowPx, _snowHeights[i] + amount * weight);
+    }
+    for (var pass = 0; pass < 2; pass++) {
+      for (
+        var i = math.max(1, minI - 2);
+        i <= math.min(_heightBins - 2, maxI + 2);
+        i++
+      ) {
+        final diffL = _snowHeights[i] - _snowHeights[i - 1];
+        if (diffL > 1.8) {
+          final shift = (diffL - 1.8) * 0.35;
+          _snowHeights[i] -= shift;
+          _snowHeights[i - 1] += shift;
+        }
+        final diffR = _snowHeights[i] - _snowHeights[i + 1];
+        if (diffR > 1.8) {
+          final shift = (diffR - 1.8) * 0.35;
+          _snowHeights[i] -= shift;
+          _snowHeights[i + 1] += shift;
+        }
+      }
+    }
+  }
+
+  void _spawnSnowImpact(double x, double y, double r, double alpha) {
+    _snowPuffs.add(
+      _SnowPuff(
+        x: x,
+        y: y,
+        r: r * 1.15,
+        alpha: math.min(0.92, alpha * 1.05),
+        duration: 0.24 + _rng.nextDouble() * 0.12,
+      ),
+    );
+    if (_rng.nextDouble() < _sprayProb) {
+      final count = 3 + _rng.nextInt(2);
+      for (var k = 0; k < count; k++) {
+        final dir = (k.isEven ? 1.0 : -1.0) * (0.45 + _rng.nextDouble() * 0.85);
+        _snowSparks.add(
+          _SnowSpark(
+            x: x + dir * 1.2,
+            y: y - 0.8,
+            vx: dir * (24 + _rng.nextDouble() * 44),
+            vy: -(38 + _rng.nextDouble() * 54),
+            r: 0.50 + _rng.nextDouble() * 0.60,
+            alpha: math.min(0.92, alpha * 0.92),
+            life: 0.34 + _rng.nextDouble() * 0.20,
+          ),
+        );
+      }
+    }
+  }
+
+  void _stepSnow(double dt) {
+    final target = _targetFlakeCount;
+    if (_flakes.length < target) {
+      for (var i = _flakes.length; i < target; i++) {
+        _flakes.add(_createFlake(randomY: true));
+      }
+    } else if (_flakes.length > target) {
+      _flakes.removeRange(target, _flakes.length);
+    }
+    final w = _size.width;
+    final h = _size.height;
+    for (var i = 0; i < _flakes.length; i++) {
+      final f = _flakes[i];
+      if (!f.bouncing) {
+        f.y += f.vy * dt;
+        f.x += math.sin(_elapsed * f.swayFreq + f.swayPhase) * f.swayAmp * dt;
+      } else {
+        f.vy += _snowGravity * dt;
+        f.y += f.vy * dt;
+        f.x += f.vx * dt;
+      }
+      if (f.x < -10) f.x = w + 10;
+      if (f.x > w + 10) f.x = -10;
+
+      final surfaceY = h - _snowHeightAt(f.x);
+      if (f.y + f.r * 0.5 >= surfaceY) {
+        if (!f.bounced && f.z > 0.40 && _rng.nextDouble() < _bounceProb) {
+          f.bounced = true;
+          f.bouncing = true;
+          f.y = surfaceY - f.r * 0.5 - 0.5;
+          f.vy = -(72 + _rng.nextDouble() * 44) * (0.75 + f.z * 0.35);
+          f.vx = (_rng.nextDouble() - 0.5) * 68;
+          _spawnSnowImpact(f.x, surfaceY, f.r, f.alpha);
+        } else {
+          _spawnSnowImpact(f.x, surfaceY, f.r, f.alpha);
+          _depositSnow(f.x, f.r);
+          _flakes[i] = _createFlake(randomY: false);
+        }
+      }
+    }
+
+    for (var i = _snowSparks.length - 1; i >= 0; i--) {
+      final s = _snowSparks[i];
+      s.age += dt;
+      if (s.age >= s.life) {
+        _snowSparks.removeAt(i);
+        continue;
+      }
+      s.vy += _snowGravity * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.y >= h - _snowHeightAt(s.x) && s.vy > 0) _snowSparks.removeAt(i);
+    }
+
+    for (var i = _snowPuffs.length - 1; i >= 0; i--) {
+      final p = _snowPuffs[i];
+      p.age += dt;
+      if (p.age >= p.duration) _snowPuffs.removeAt(i);
+    }
+  }
+
+  // ==================== CALM RAIN ENGINE ====================
+  _RainDrop _createDrop({required bool randomY}) {
+    final z = 0.25 + math.pow(_rng.nextDouble(), 1.2).toDouble() * 0.75;
+    final vy = 165 + z * 155;
+    final w = math.max(1.0, _size.width);
+    final h = math.max(40.0, _size.height);
+    return _RainDrop(
+      x: _rng.nextDouble() * (w + 100) - 50,
+      y: randomY ? _rng.nextDouble() * h : -25 - _rng.nextDouble() * 160,
+      z: z,
+      vy: vy,
+      vx: vy * _windRatio,
+      len: 10 + z * 14,
+      width: 0.65 + z * 0.65,
+      alpha: 0.14 + z * 0.30,
+    );
+  }
+
+  void _spawnRainImpact(double x, double y, double z, double alpha) {
+    final ringCount = z > 0.65 ? 2 : 1;
+    for (var r = 0; r < ringCount; r++) {
+      _rainRipples.add(
+        _RainRipple(
+          x: x,
+          y: y + (_rng.nextDouble() - 0.5) * 2.0,
+          maxRx: (16 + z * 22) * (r == 0 ? 1.0 : 0.68),
+          delay: r * 0.14,
+          duration: 0.68 + z * 0.28,
+          alpha: math.min(0.68, alpha * (r == 0 ? 1.35 : 0.9)),
+        ),
+      );
+    }
+    final count = z > 0.52 ? 3 : 2;
+    for (var k = 0; k < count; k++) {
+      final side = (k.isEven ? 1.0 : -1.0) * (0.4 + _rng.nextDouble() * 0.85);
+      _rainSplashes.add(
+        _RainSplash(
+          x: x + side * 1.5,
+          y: y - 0.5,
+          vx: side * (22 + _rng.nextDouble() * 38),
+          vy: -(52 + _rng.nextDouble() * 44) * (0.7 + z * 0.35),
+          r: 0.75 + z * 0.65,
+          alpha: math.min(0.82, alpha * 1.45),
+          life: 0.42 + _rng.nextDouble() * 0.22,
+        ),
+      );
+    }
+  }
+
+  void _stepRain(double dt) {
+    if (_drops.isEmpty) {
+      for (var i = 0; i < _dropCount; i++) {
+        _drops.add(_createDrop(randomY: true));
+      }
+    }
+    final h = _size.height;
+    for (var i = 0; i < _drops.length; i++) {
+      final d = _drops[i];
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      final surfaceY = h - _waterlinePx * (0.25 + (1 - d.z) * 0.65);
+      if (d.y >= surfaceY) {
+        _spawnRainImpact(d.x, surfaceY, d.z, d.alpha);
+        _drops[i] = _createDrop(randomY: false);
+      }
+    }
+
+    for (var i = _rainRipples.length - 1; i >= 0; i--) {
+      final rp = _rainRipples[i];
+      rp.age += dt;
+      if (rp.age - rp.delay >= rp.duration) _rainRipples.removeAt(i);
+    }
+
+    for (var i = _rainSplashes.length - 1; i >= 0; i--) {
+      final s = _rainSplashes[i];
+      s.age += dt;
+      if (s.age >= s.life) {
+        _rainSplashes.removeAt(i);
+        continue;
+      }
+      s.vy += _rainGravity * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.y >= h - 1 && s.vy > 0) _rainSplashes.removeAt(i);
+    }
+  }
+
+  void _onTick(Duration timestamp) {
+    if (_size.isEmpty) return;
+    final prev = _lastTick;
+    _lastTick = timestamp;
+    if (prev == null) return;
+    final dt = ((timestamp - prev).inMicroseconds / 1000000.0).clamp(0.0, 0.05);
+    if (dt <= 0) return;
+
+    _elapsed += dt;
+    if (widget.mode == WeatherAtmosphereMode.snow) {
+      _stepSnow(dt);
+    } else if (widget.mode == WeatherAtmosphereMode.rain) {
+      _stepRain(dt);
+    }
+    _repaint.value++;
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _repaint.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.mode == WeatherAtmosphereMode.none ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      return const SizedBox.shrink();
+    }
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          _size = constraints.biggest;
+          return RepaintBoundary(
+            child: CustomPaint(
+              size: _size,
+              painter: _WeatherPainter(
+                repaint: _repaint,
+                mode: widget.mode,
+                elapsed: () => _elapsed,
+                flakes: _flakes,
+                snowSparks: _snowSparks,
+                snowPuffs: _snowPuffs,
+                snowHeights: _snowHeights,
+                maxSnowPx: _maxSnowPx,
+                drops: _drops,
+                rainSplashes: _rainSplashes,
+                rainRipples: _rainRipples,
+                waterlinePx: _waterlinePx,
+                windRatio: _windRatio,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SnowFlake {
+  _SnowFlake({
+    required this.x,
+    required this.y,
+    required this.z,
+    required this.r,
+    required this.vy,
+    required this.swayAmp,
+    required this.swayFreq,
+    required this.swayPhase,
+    required this.alpha,
+  });
+  double x, y, z, r, vy, vx = 0;
+  final double swayAmp, swayFreq, swayPhase, alpha;
+  bool bounced = false, bouncing = false;
+}
+
+class _SnowSpark {
+  _SnowSpark({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.r,
+    required this.alpha,
+    required this.life,
+  });
+  double x, y, vx, vy, age = 0;
+  final double r, alpha, life;
+}
+
+class _SnowPuff {
+  _SnowPuff({
+    required this.x,
+    required this.y,
+    required this.r,
+    required this.alpha,
+    required this.duration,
+  });
+  final double x, y, r, alpha, duration;
+  double age = 0;
+}
+
+class _RainDrop {
+  _RainDrop({
+    required this.x,
+    required this.y,
+    required this.z,
+    required this.vy,
+    required this.vx,
+    required this.len,
+    required this.width,
+    required this.alpha,
+  });
+  double x, y;
+  final double z, vy, vx, len, width, alpha;
+}
+
+class _RainSplash {
+  _RainSplash({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.r,
+    required this.alpha,
+    required this.life,
+  });
+  double x, y, vx, vy, age = 0;
+  final double r, alpha, life;
+}
+
+class _RainRipple {
+  _RainRipple({
+    required this.x,
+    required this.y,
+    required this.maxRx,
+    required this.delay,
+    required this.duration,
+    required this.alpha,
+  });
+  final double x, y, maxRx, delay, duration, alpha;
+  double age = 0;
+}
+
+class _WeatherPainter extends CustomPainter {
+  _WeatherPainter({
+    required Listenable repaint,
+    required this.mode,
+    required this.elapsed,
+    required this.flakes,
+    required this.snowSparks,
+    required this.snowPuffs,
+    required this.snowHeights,
+    required this.maxSnowPx,
+    required this.drops,
+    required this.rainSplashes,
+    required this.rainRipples,
+    required this.waterlinePx,
+    required this.windRatio,
+  }) : super(repaint: repaint);
+
+  final WeatherAtmosphereMode mode;
+  final double Function() elapsed;
+  final List<_SnowFlake> flakes;
+  final List<_SnowSpark> snowSparks;
+  final List<_SnowPuff> snowPuffs;
+  final Float32List snowHeights;
+  final double maxSnowPx;
+  final List<_RainDrop> drops;
+  final List<_RainSplash> rainSplashes;
+  final List<_RainRipple> rainRipples;
+  final double waterlinePx;
+  final double windRatio;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    if (mode == WeatherAtmosphereMode.snow) {
+      _paintSnow(canvas, size);
+    } else if (mode == WeatherAtmosphereMode.rain) {
+      _paintRain(canvas, size);
+    }
+  }
+
+  void _paintSnow(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final flakePaint = Paint()..style = PaintingStyle.fill;
+    for (final f in flakes) {
+      final radius = f.r * 1.40;
+      flakePaint.shader = ui.Gradient.radial(
+        Offset(f.x, f.y),
+        radius,
+        [
+          Color.fromRGBO(255, 255, 255, f.alpha),
+          Color.fromRGBO(238, 248, 255, f.alpha * 0.78),
+          const Color.fromRGBO(238, 248, 255, 0),
+        ],
+        const [0.0, 0.65, 1.0],
+      );
+      canvas.drawCircle(Offset(f.x, f.y), radius, flakePaint);
+    }
+
+    final step = w / (snowHeights.length - 1);
+    final fillPath = Path()
+      ..moveTo(0, h)
+      ..lineTo(0, h - snowHeights[0]);
+    final crestPath = Path()..moveTo(0, h - snowHeights[0]);
+    for (var i = 0; i < snowHeights.length - 1; i++) {
+      final x0 = i * step, y0 = h - snowHeights[i];
+      final x1 = (i + 1) * step, y1 = h - snowHeights[i + 1];
+      final mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5;
+      fillPath.quadraticBezierTo(x0, y0, mx, my);
+      crestPath.quadraticBezierTo(x0, y0, mx, my);
+    }
+    fillPath
+      ..lineTo(w, h - snowHeights.last)
+      ..lineTo(w, h)
+      ..close();
+    crestPath.lineTo(w, h - snowHeights.last);
+
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, h - maxSnowPx),
+          Offset(0, h),
+          const [
+            Color.fromRGBO(248, 252, 255, 0.96),
+            Color.fromRGBO(222, 236, 248, 0.92),
+            Color.fromRGBO(176, 200, 220, 0.86),
+          ],
+          const [0.0, 0.42, 1.0],
+        ),
+    );
+    canvas.drawPath(
+      crestPath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = const Color.fromRGBO(255, 255, 255, 0.95),
+    );
+
+    final puffPaint = Paint()..style = PaintingStyle.fill;
+    for (final p in snowPuffs) {
+      final t = (p.age / p.duration).clamp(0.0, 1.0);
+      final ease = 1.0 - (1.0 - t) * (1.0 - t);
+      final rx = p.r * (1.4 + ease * 4.2);
+      final ry = p.r * (0.9 - ease * 0.55);
+      final a = p.alpha * (1.0 - t) * (1.0 - t);
+      canvas.save();
+      canvas.translate(p.x, p.y);
+      canvas.scale(1.0, math.max(0.18, ry / rx));
+      puffPaint.shader = ui.Gradient.radial(
+        Offset.zero,
+        rx,
+        [
+          Color.fromRGBO(255, 255, 255, a),
+          Color.fromRGBO(225, 244, 255, a * 0.55),
+          const Color.fromRGBO(225, 244, 255, 0),
+        ],
+        const [0.0, 0.65, 1.0],
+      );
+      canvas.drawCircle(Offset.zero, rx, puffPaint);
+      canvas.restore();
+    }
+
+    final sparkPaint = Paint()..style = PaintingStyle.fill;
+    for (final s in snowSparks) {
+      final fade = (1.0 - s.age / s.life).clamp(0.0, 1.0);
+      sparkPaint.color = Color.fromRGBO(255, 255, 255, s.alpha * fade);
+      canvas.drawCircle(Offset(s.x, s.y), s.r, sparkPaint);
+    }
+  }
+
+  void _paintRain(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final topY = h - waterlinePx;
+
+    // 1. Soft wet sheen along bottom edge
+    canvas.drawRect(
+      Rect.fromLTWH(0, topY, w, waterlinePx),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, topY),
+          Offset(0, h),
+          const [
+            Color.fromRGBO(204, 228, 240, 0.03),
+            Color.fromRGBO(212, 234, 244, 0.18),
+            Color.fromRGBO(176, 206, 224, 0.30),
+            Color.fromRGBO(145, 180, 202, 0.40),
+          ],
+          const [0.0, 0.32, 0.75, 1.0],
+        ),
+    );
+
+    final tNow = elapsed();
+    final rimPath = Path()..moveTo(0, topY + 1.5);
+    const segs = 48;
+    for (var i = 1; i <= segs; i++) {
+      final x = (i / segs) * w;
+      final shimmer =
+          math.sin(i * 0.55 + tNow * 1.4) * 0.45 +
+          math.cos(i * 1.1 - tNow * 0.9) * 0.30;
+      rimPath.lineTo(x, topY + 1.5 + shimmer);
+    }
+    canvas.drawPath(
+      rimPath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = const Color.fromRGBO(232, 246, 255, 0.38),
+    );
+
+    // 2. Calm slanted rain streaks
+    final dropPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    for (final d in drops) {
+      final tailX = d.x - d.len * windRatio;
+      final tailY = d.y - d.len;
+      dropPaint
+        ..strokeWidth = d.width
+        ..shader = ui.Gradient.linear(
+          Offset(tailX, tailY),
+          Offset(d.x, d.y),
+          [
+            const Color.fromRGBO(210, 234, 250, 0),
+            Color.fromRGBO(225, 242, 255, d.alpha * 0.7),
+            Color.fromRGBO(248, 253, 255, d.alpha),
+          ],
+          const [0.0, 0.65, 1.0],
+        );
+      canvas.drawLine(Offset(tailX, tailY), Offset(d.x, d.y), dropPaint);
+    }
+
+    // 3. Slow meditative water ripples
+    final ripplePaint = Paint()..style = PaintingStyle.stroke;
+    for (final rp in rainRipples) {
+      if (rp.age < rp.delay) continue;
+      final t = ((rp.age - rp.delay) / rp.duration).clamp(0.0, 1.0);
+      final ease = 1.0 - math.pow(1.0 - t, 2.2).toDouble();
+      final rx = 2.0 + ease * rp.maxRx;
+      final ry = math.max(1.0, rx * 0.22);
+      final a = rp.alpha * (1.0 - t) * (1.0 - t);
+      ripplePaint
+        ..strokeWidth = math.max(0.6, 1.35 * (1.0 - t * 0.5))
+        ..color = Color.fromRGBO(235, 248, 255, a);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(rp.x, rp.y),
+          width: rx * 2,
+          height: ry * 2,
+        ),
+        ripplePaint,
+      );
+    }
+
+    // 4. Gentle bouncing water droplets
+    final splashPaint = Paint()..style = PaintingStyle.fill;
+    for (final s in rainSplashes) {
+      final fade = (1.0 - s.age / s.life).clamp(0.0, 1.0);
+      splashPaint.color = Color.fromRGBO(242, 250, 255, s.alpha * fade);
+      canvas.drawCircle(Offset(s.x, s.y), s.r, splashPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WeatherPainter oldDelegate) =>
+      oldDelegate.mode != mode;
+}

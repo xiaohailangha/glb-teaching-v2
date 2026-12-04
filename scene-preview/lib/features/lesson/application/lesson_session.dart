@@ -67,6 +67,7 @@ class LessonSession extends LessonController {
     LeoClassroomAddress? leoAddress,
     StepHaptics? haptics,
     MotionDeck? motionDeck,
+    this.onSnowEasterEgg,
     this.idleNudgeDelay = const Duration(milliseconds: 7500),
     this.wordPlaybackGap = const Duration(milliseconds: 800),
     StepPlayer Function(StepBoardState)? playerFactory,
@@ -107,6 +108,7 @@ class LessonSession extends LessonController {
           onResult: _answer,
           onInputError: inputError,
           lessonVersion: lesson['packageVersion'] as String? ?? '',
+          enableSnowEasterEgg: onSnowEasterEgg != null,
           retryText: (category) =>
               _publicDeck?.reserve(category)?.clip['speech']?['text']
                   as String?,
@@ -130,6 +132,7 @@ class LessonSession extends LessonController {
   final LeoClassroomAddress _leoAddress;
   final StepHaptics _haptics;
   final MotionDeck _motions;
+  final VoidCallback? onSnowEasterEgg;
   final Duration idleNudgeDelay, wordPlaybackGap;
   final atmosphere = ValueNotifier<int>(0);
   final _nudgesByStep = <String, int>{};
@@ -780,6 +783,16 @@ class LessonSession extends LessonController {
     if (result.stepId != null && result.stepId != currentStep['id']) return;
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
+    if (result.snowEasterEgg) {
+      onSnowEasterEgg?.call();
+      avatar.trialReact(
+        'snow',
+        motion: MotionDeck.variants[MotionMoment.celebrate]!.first,
+      );
+      _heardInWindow = false;
+      _scheduleIdleNudge();
+      return;
+    }
     _cancelIdleNudge();
     final id = currentStep['id'] as String;
     _consecutive = result.passed ? _consecutive + 1 : 0;

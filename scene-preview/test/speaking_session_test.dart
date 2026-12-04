@@ -154,7 +154,10 @@ class Harness {
 }
 
 class ReceiptHarness {
-  ReceiptHarness(Future<http.Response> Function(http.Request) respond) {
+  ReceiptHarness(
+    Future<http.Response> Function(http.Request) respond, {
+    bool enableSnowEasterEgg = false,
+  }) {
     api = AuthApi(
       origin: Uri.parse('https://example.test'),
       client: MockClient(respond),
@@ -162,6 +165,7 @@ class ReceiptHarness {
     session = SpeakingSession(
       api: api,
       lessonVersion: trialVersion,
+      enableSnowEasterEgg: enableSnowEasterEgg,
       onResult: results.add,
       trialReaderFactory: (state, transcript, utterance, start, accepts) {
         onUtterance = utterance;
@@ -1616,4 +1620,39 @@ void main() {
       }
     },
   );
+
+  for (final fixed in [true, false]) {
+    testWidgets(
+      'V2 snow result resumes the same microphone window for ${fixed ? 'fixed' : 'open'}',
+      (tester) async {
+        var calls = 0;
+        final h = ReceiptHarness((request) async {
+          calls++;
+          final data = jsonDecode(request.body) as Map;
+          expect(data['snowEasterEgg'], isTrue);
+          expect(data.keys, isNot(contains('audio')));
+          expect(data['stepId'], 'turn');
+          return reply(request, {'easterEgg': 'snow'});
+        }, enableSnowEasterEgg: true);
+        try {
+          await h.begin(fixed: fixed);
+          h.reader.onTranscript?.call('Let it snow.');
+          await h.speak(h.utterance());
+          expect(calls, 1);
+          final result = h.results.single;
+          expect(result.snowEasterEgg, isTrue);
+          expect(result.stepId, 'turn');
+          expect(result.confirmed, isFalse);
+          expect(result.deferred, isFalse);
+          expect(result.words, isEmpty);
+          expect(h.session.transcript.value, isEmpty);
+          expect(h.session.feedback.value, isEmpty);
+          expect(h.session.active.value, isTrue);
+          expect(h.reader.starts, 1);
+        } finally {
+          h.dispose();
+        }
+      },
+    );
+  }
 }

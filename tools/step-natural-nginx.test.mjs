@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rewriteTrialSnippet,splitTrialSnippet,trialExactRoutes,trialAddedRoutes} from './step-natural-nginx.mjs';
+import {addTrialWeatherRoute,rewriteTrialSnippet,splitTrialSnippet,trialExactRoutes,trialAddedRoutes} from './step-natural-nginx.mjs';
 // Checked-in representation of the active location ordering, including quoted
 // regex quantifier braces and nested MIME braces. No ignored work/ input needed.
 const original=String.raw`location ^~ /admin/ {
@@ -79,4 +79,20 @@ test('V8 upgrade keeps routed Nginx identical and rollback closes existing trial
   for(const [modifier,route]of trialAddedRoutes)assert(closed.includes(`location ${modifier} ${route} { return 503; }`));
   assert.equal(splitTrialSnippet(closed)[0],splitTrialSnippet(live)[0]);
   assert.equal(splitTrialSnippet(closed)[2],splitTrialSnippet(live)[2]);
+});
+
+test('V27 adds only a single exact trial weather location on 5298',()=>{
+  const live=rewriteTrialSnippet(original);
+  const candidate=addTrialWeatherRoute(live);
+  const [prefix,body,suffix]=splitTrialSnippet(candidate);
+  const expected=splitTrialSnippet(live);
+  assert.deepEqual([prefix,suffix],[expected[0],expected[2]]);
+  assert(body.startsWith(expected[1]));
+  const addition=body.slice(expected[1].length);
+  assert.equal((addition.match(/\blocation\b/g)??[]).length,1);
+  assert.match(addition,/location = \/api\/auth\/guided\/trial-atmosphere \{/);
+  assert.match(addition,/proxy_pass http:\/\/127\.0\.0\.1:5298;/);
+  assert.match(addition,/proxy_set_header X-Real-IP \$remote_addr;/);
+  assert.equal(candidate.replace(addition,''),live);
+  assert.throws(()=>addTrialWeatherRoute(candidate),/already exists/);
 });

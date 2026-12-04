@@ -5,11 +5,12 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v26';
+export const formalPilotRevision = 'step-trial-20261201-v27';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 export const trialEffectNames = Object.freeze(['pass', 'celebrate', 'softRetry', 'complete', 'micReady']);
-const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', formalPilotRevision]);
-const effectsRevisions = new Set(['step-trial-20261201-v25', formalPilotRevision]);
+const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', formalPilotRevision]);
+const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', formalPilotRevision]);
+const nudgeRevisions = new Set(['step-trial-20261201-v26', formalPilotRevision]);
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -74,7 +75,7 @@ export function readTrialMedia(directory) {
     const limits = openingRevisions.has(index.revision)
       ? {...poolLimits,opening:[10,15,4,14]}
       : poolLimits;
-    if (index.revision === formalPilotRevision) limits.idleNudge = [50,50,5,10];
+    if (nudgeRevisions.has(index.revision)) limits.idleNudge = [50,50,5,10];
     assert.deepEqual(Object.keys(feedback.pools).sort(), Object.keys(limits).sort(), 'Invalid public feedback categories');
     const hashes = new Set(), texts = new Set(), ids = new Set();
     for (const [category,[minimum,maximum,shortest,longest]] of Object.entries(limits)) {

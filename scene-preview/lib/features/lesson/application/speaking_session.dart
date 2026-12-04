@@ -21,6 +21,7 @@ class SpeakingResult {
     this.words = const [],
     this.transcript = '',
     this.early = false,
+    this.snowEasterEgg = false,
     this.lessonId,
     this.stepId,
     this.attemptId,
@@ -31,6 +32,7 @@ class SpeakingResult {
   final List<Map<String, dynamic>> words;
   final String transcript;
   final bool early;
+  final bool snowEasterEgg;
   final String? lessonId, stepId, attemptId;
 }
 
@@ -63,6 +65,7 @@ class SpeakingSession {
     this.onInputError,
     this.lessonVersion = '',
     this.retryText,
+    this.enableSnowEasterEgg = false,
     SpeakingReaderFactory? readerFactory,
     SpeakingTrialReaderFactory? trialReaderFactory,
   }) : _readerFactory = readerFactory,
@@ -74,6 +77,7 @@ class SpeakingSession {
   final SpeakingTrialReaderFactory? _trialReaderFactory;
   final String lessonVersion;
   final String? Function(String category)? retryText;
+  final bool enableSnowEasterEgg;
   String _retryText(String category) =>
       retryText?.call(category) ??
       (category == 'unclear' ? '这句请再说一遍。' : '再说一遍，我确认一下。');
@@ -443,12 +447,34 @@ class SpeakingSession {
           'serverTurnId': receipt.serverTurnId,
           'captureId': receipt.captureId,
           'supported': _supported,
+          if (enableSnowEasterEgg) 'snowEasterEgg': true,
         });
       final resultIdentity = (
         lesson: _lesson,
         step: _step,
         attempt: identity['attemptId'] as String,
       );
+      Future<bool> handleSnow(Map<String, dynamic> response) async {
+        if (!enableSnowEasterEgg ||
+            receipt == null ||
+            response['easterEgg'] != 'snow')
+          return false;
+        await _waitWhilePaused(generation);
+        if (_currentScore(generation)) {
+          transcript.value = '';
+          onResult(
+            SpeakingResult(
+              passed: false,
+              snowEasterEgg: true,
+              lessonId: resultIdentity.lesson,
+              stepId: resultIdentity.step,
+              attemptId: resultIdentity.attempt,
+            ),
+          );
+        }
+        return true;
+      }
+
       SpeakingResult result;
       if (practice['mode'] == 'open') {
         if (receipt == null && heard.trim().isEmpty) {
@@ -459,6 +485,7 @@ class SpeakingSession {
             ...identity,
             if (receipt == null) 'studentTranscript': heard,
           });
+          if (await handleSnow(response)) return;
           final finalTranscript =
               response['asrTranscript'] as String? ??
               (receipt == null ? heard : '');
@@ -498,6 +525,7 @@ class SpeakingSession {
             'asrTranscript': heard,
           },
         });
+        if (await handleSnow(response)) return;
         if (!_currentScore(generation)) return;
         final finalTranscript =
             response['asrTranscript'] as String? ??

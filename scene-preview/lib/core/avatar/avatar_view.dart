@@ -9,7 +9,7 @@ import 'scene/scene_runtime.dart';
 import 'scene/browser_graphics.dart';
 import '../../features/lesson/presentation/lesson_layout.dart';
 import '../../features/lesson/presentation/lesson_fireworks.dart';
-import '../../features/lesson/presentation/snowfall_atmosphere.dart';
+import '../../features/lesson/presentation/weather_atmosphere.dart';
 
 class AvatarView extends StatefulWidget {
   const AvatarView({
@@ -17,12 +17,14 @@ class AvatarView extends StatefulWidget {
     required this.controller,
     this.welcome = false,
     this.teachingLayout = true,
-    this.snowfallPaused,
+    this.weatherMode,
+    this.weatherPaused,
   });
   final bool welcome;
   final bool teachingLayout;
   final LessonController controller;
-  final ValueListenable<bool>? snowfallPaused;
+  final ValueListenable<WeatherAtmosphereMode>? weatherMode;
+  final ValueListenable<bool>? weatherPaused;
   @override
   State<AvatarView> createState() => _AvatarViewState();
 }
@@ -104,8 +106,8 @@ class _AvatarViewState extends State<AvatarView>
         runtime.background.enabled = !widget.teachingLayout;
         runtime.background.reduced = MediaQuery.disableAnimationsOf(context);
         final showScene = runtime.loaded && !_graphicsLost;
-        final snow = widget.snowfallPaused;
-        if (!showScene && snow == null) {
+        final weather = widget.weatherMode, paused = widget.weatherPaused;
+        if (!showScene && weather == null) {
           return const SizedBox.expand();
         }
         return DecoratedBox(
@@ -119,12 +121,14 @@ class _AvatarViewState extends State<AvatarView>
           ),
           child: Stack(
             children: [
-              if (snow != null)
+              if (weather != null)
                 Positioned.fill(
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: snow,
-                    builder: (context, paused, _) =>
-                        SnowfallAtmosphere(paused: paused || !_foreground),
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([weather, paused]),
+                    builder: (context, _) => WeatherAtmosphere(
+                      mode: weather.value,
+                      paused: (paused?.value ?? false) || !_foreground,
+                    ),
                   ),
                 ),
               if (widget.teachingLayout)

@@ -19,6 +19,7 @@ import '../application/trial_feedback_deck.dart';
 import '../application/step_asset_reader.dart';
 import '../application/step_player.dart';
 import '../application/trial_feedback_bank.dart';
+import '../application/trial_atmosphere.dart';
 import 'guided_classroom_panel.dart' show GuidedModelAnswerText;
 import 'ipa_text.dart';
 import 'landscape_classroom.dart';
@@ -42,6 +43,7 @@ class StepTrialPage extends StatefulWidget {
     this.root,
     this.assetReader,
     this.snowfallPaused,
+    this.weather,
   });
   final LessonController? sharedController;
   final LearnerAccount? account;
@@ -50,6 +52,7 @@ class StepTrialPage extends StatefulWidget {
   final Uri? root;
   final StepAssetReader? assetReader;
   final ValueNotifier<bool>? snowfallPaused;
+  final TrialWeather? weather;
   @override
   State<StepTrialPage> createState() => _StepTrialPageState();
 }
@@ -88,6 +91,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   bool _loading = true, _overlay = false;
   bool _snowPortrait = false, _snowBackground = false;
   late final _snowPaused = widget.snowfallPaused ?? ValueNotifier<bool>(false);
+  late final _weather = widget.weather ?? TrialWeather(widget.auth);
   String _loadError = '';
   String? _renderSettings;
 
@@ -103,6 +107,7 @@ class _StepTrialPageState extends State<StepTrialPage>
       if (mounted) _syncSnow();
     });
     _settings.addListener(_applySettings);
+    _weather.start();
     unawaited(_settings.load());
     unawaited(_loadCatalog());
   }
@@ -287,6 +292,7 @@ class _StepTrialPageState extends State<StepTrialPage>
           lesson: lesson,
           feedbackBank: _feedbackBank,
           motionDeck: _motions,
+          onSnowEasterEgg: _weather.activateSnow,
           addressDeck: _addressDeck,
           readyAddresses: addressLesson == null
               ? null
@@ -453,6 +459,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     _snowBackground = state != AppLifecycleState.resumed;
     _syncSnow();
     if (state == AppLifecycleState.resumed) {
+      _weather.refresh();
       _resume();
     } else {
       _session?.pauseForOverlay(reason: 'background', releaseCapture: true);
@@ -482,7 +489,11 @@ class _StepTrialPageState extends State<StepTrialPage>
       fit: StackFit.expand,
       children: [
         if (widget.sharedController == null)
-          AvatarView(controller: _avatar, snowfallPaused: _snowPaused),
+          AvatarView(
+            controller: _avatar,
+            weatherMode: _weather,
+            weatherPaused: _snowPaused,
+          ),
         if (current == null)
           Positioned.fromRect(
             rect: layout.reading,
@@ -560,6 +571,11 @@ class _StepTrialPageState extends State<StepTrialPage>
     _settings.removeListener(_applySettings);
     _settings.dispose();
     if (widget.snowfallPaused == null) _snowPaused.dispose();
+    if (widget.weather == null) {
+      _weather.dispose();
+    } else {
+      _weather.stop();
+    }
     unawaited(_effectPreloader?.dispose());
     _feedbackBank.dispose();
     _assetReader.dispose();

@@ -31,6 +31,13 @@ function addedBlock(modifier,route,closed) {
     '    add_header Cache-Control "private, no-store" always;\n'+
     '  }\n';
 }
+export function addTrialWeatherRoute(original) {
+  const [prefix,body,suffix]=splitTrialSnippet(original);
+  const route='/api/auth/guided/trial-atmosphere';
+  if(original.includes(route))throw Error('Trial weather route already exists');
+  return prefix+body+'\n'+addedBlock('=',route,false)+suffix;
+}
+
 export function rewriteTrialSnippet(original,{closed=false}={}) {
   const [prefix,body,suffix]=splitTrialSnippet(original);
   let next=body;

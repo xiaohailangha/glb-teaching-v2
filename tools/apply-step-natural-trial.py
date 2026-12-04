@@ -249,6 +249,29 @@ def main(upload):
     upgrade = manifest.get('trialUpgrade')
     frontend_only = manifest.get('frontendOnly') is True
     require(not frontend_only or upgrade, 'Frontend-only staging requires an installed trial backend')
+    weather_routing = manifest.get('weatherRouting') is True
+    if weather_routing:
+        require(revision == 'step-trial-20261201-v27' and base['trialRelease']['revision'] == 'step-trial-20261201-v26'
+                and upgrade and not frontend_only, 'Weather routing requires the isolated V26 to V27 upgrade')
+        weather_location = """
+  location = /api/auth/guided/trial-atmosphere {
+    proxy_pass http://127.0.0.1:5298;
+    proxy_set_header Host $http_host;
+    proxy_set_header Origin $http_origin;
+    proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Cookie $http_cookie;
+    proxy_set_header Authorization "";
+    client_max_body_size 64k;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 15s;
+    add_header Cache-Control "private, no-store" always;
+  }
+"""
+        require('/api/auth/guided/trial-atmosphere' not in manifest['nginxOriginal'] and manifest['nginxCandidate'] ==
+                manifest['nginxOriginal'].replace(MARKERS[1], weather_location + MARKERS[1], 1),
+                'Weather routing must only append the exact isolated trial location')
     previous_current = None
     if upgrade:
         require(UNIT.is_file() and digest(UNIT) == upgrade['unitSha256'], 'Trial unit changed concurrently')
@@ -269,7 +292,7 @@ def main(upload):
     if same_revision:
         identifier += '-' + release['mainSha256'][:12]
     destination = INSTALL / 'releases' / identifier
-    trial_process = None
+    trial_process = processes((5298,)) if upgrade else None
     if frontend_only:
         require(upgrade['backendContentSha256'] == backend['contentSha256'], 'Frontend-only cannot change the trial backend')
         destination = previous_current
@@ -395,7 +418,7 @@ WantedBy=multi-user.target
         require(status == 401, 'Read-only shared login store is unavailable')
         require(http('/api/auth/learning/progress', 5298)[0] == 404, 'Trial process exposes formal learning route')
         require(processes() == base['processes'], 'Formal/admin process changed before cutover')
-        if upgrade:
+        if upgrade and not weather_routing:
             require(manifest['nginxCandidate'] == manifest['nginxOriginal'], 'Upgrade must preserve Nginx bytes')
         else:
             atomic_text(snippet, manifest['nginxCandidate'])
@@ -417,6 +440,9 @@ WantedBy=multi-user.target
         require(hashlib.sha256(http('/scene/step-trial/' + release['mainFile'])[1]).hexdigest() == release['mainSha256'], 'Public main differs')
         require(release['bootstrapFile'].encode() in http('/scene/step-trial/index.html')[1], 'Public bootstrap differs')
         require(http('/internal/step-trial-health')[0] == 404, 'Internal trial health leaked publicly')
+        if weather_routing:
+            status, data, _ = http('/api/auth/guided/trial-atmosphere')
+            require(status == 401 and json.loads(data) == {'mode': 'none'}, 'Public trial weather auth boundary is unavailable')
         for route in ['/api/auth/guided/step-oral', '/api/auth/guided/judge-open', '/api/auth/guided/lesson-review', '/api/auth/guided/address-prefetch']:
             require(http(route, method='POST', body=b'{}', headers={'Content-Type': 'application/json'})[0] == 401, 'Trial route auth boundary is unavailable: ' + route)
         ws = subprocess.run(['curl', '-sS', '--http1.1', '--max-time', '5', '-o', '/dev/null', '-w', '%{http_code}', '-H', 'Origin: https://www.pillrill.com', '-H', 'Connection: Upgrade', '-H', 'Upgrade: websocket', '-H', 'Sec-WebSocket-Version: 13', '-H', 'Sec-WebSocket-Key: MTIzNDU2Nzg5MDEyMzQ1Ng==', 'https://www.pillrill.com/api/auth/guided/live'], capture_output=True, text=True)
@@ -436,11 +462,14 @@ WantedBy=multi-user.target
             checks.append(dict(name=name, mime=expected, gzip=lowered.get('content-encoding') == 'gzip'))
         lessons = [entry for entry in manifest['media'] if entry['path'].startswith('lessons/')]
         verify_public_media(manifest['media'])
-        protect(base, snippet, manifest['nginxCandidate'], require_original_snippet=bool(upgrade))
+        protect(base, snippet, manifest['nginxCandidate'], require_original_snippet=bool(upgrade) and not weather_routing)
         continuity_report = continuity.stop()
         require(continuity_report['failed'] == 0 and continuity_report['probes'] >= 2, 'Formal public availability interrupted')
+        current_trial_process = processes((5298,))
+        if weather_routing:
+            require(current_trial_process != trial_process, 'Weather backend did not switch to the candidate')
         if frontend_only:
-            require(processes((5298,)) == trial_process and digest(UNIT) == upgrade['unitSha256'] and
+            require(current_trial_process == trial_process and digest(UNIT) == upgrade['unitSha256'] and
                     (INSTALL / 'current').resolve() == previous_current, 'Trial backend changed during frontend publication')
         else:
             run(['systemctl', 'enable', SERVICE])
@@ -449,14 +478,14 @@ WantedBy=multi-user.target
         require(health['address']['cacheOnly'] is bool(manifest.get('nicknameCacheOnly')),
                 'Trial nickname synthesis policy differs from the candidate')
         report = dict(published=True, release=release, backendContentSha256=backend['contentSha256'], trialPort=5298,
-                      formalFilesProtected=base['formalTree']['files'], formalTree=base['formalTree'], formalBackendAndConfigHashesProtected=len(base['backendFiles']) - (0 if upgrade else 1),
+                      formalFilesProtected=base['formalTree']['files'], formalTree=base['formalTree'], formalBackendAndConfigHashesProtected=len(base['backendFiles']) - (0 if upgrade and not weather_routing else 1),
                       formalAndAdminProcesses=base['processes'], formalApiRestarts=0, formalAdminRestarts=0,
                       formalPublicContinuity=continuity_report,
                       modelContractUnchanged=True, modelCorsUnchanged=True, tlsUnchanged=True,
-                      intentionalNginxChanges=[] if upgrade else [str(snippet)], nonTrialNginxBytesUnchanged=True,
+                      intentionalNginxChanges=[] if upgrade and not weather_routing else [str(snippet)], nonTrialNginxBytesUnchanged=True,
                       trialUpgrade=bool(upgrade), previousTrialRestorable=bool(upgrade),
-                      frontendOnly=frontend_only, trialBackendRestarts=0 if frontend_only else None,
-                      trialProcess=trial_process,
+                      frontendOnly=frontend_only, trialBackendRestarts=0 if frontend_only else 1 if weather_routing else None,
+                      trialProcess=current_trial_process, previousTrialProcess=trial_process,
                       nicknameCacheIndependent=True, loginDatabaseReadOnly=True, productionLearningWrites=0,
                       previousClientAssetsRetained=True, registryVersions={pathlib.Path(e['path']).stem: e['sha256'] for e in lessons},
                       publicMediaFilesVerified=len(manifest['media']), neuralMimeChecks=checks,
@@ -484,7 +513,7 @@ WantedBy=multi-user.target
             run(['systemctl', 'start', SERVICE])
         require(processes() == base['processes'], 'Formal process protection failed during rollback')
         # No raw provider error, token, env or recording bytes enter the report.
-        raise RuntimeError('Publication failed; trial ' + ('APIs closed and prior frontend restored' if routed else 'routing unchanged') + '; formal/admin processes unchanged: ' + type(original).__name__ + ': ' + str(original)[:250]) from None
+        raise RuntimeError('Publication failed; trial ' + ('routing restored' if upgrade and routed else 'APIs closed' if routed else 'routing unchanged') + '; formal/admin processes unchanged: ' + type(original).__name__ + ': ' + str(original)[:250]) from None
 
 
 if __name__ == '__main__':
