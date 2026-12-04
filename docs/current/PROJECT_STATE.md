@@ -10,13 +10,13 @@
 | --- | --- | --- |
 | 正式目录与设计源 | `server/data/guided/published-courses.json`、`server/data/guided/design-source.json` | 723 课、12 分类、78 单元，57 课当前已发布，666 课待制作。 |
 | 正式入口 | [正式发布记录](../../records/development-live/formal-library-current.json) | `/scene/` 现运行 `formal-library-20261125-v9`，57 课尚未切换。正式 API 5296，管理端 5297。 |
-| 过渡试课 | [试课发布记录](../../records/development-live/step-trial-current.json) | `/scene/step-trial/`、独立 5298。V22 开放轻快版 `U01-01 / U02-01 / U02-02`。结算首页由 `deepseek/deepseek-flash` 生成严格单段的 SSE 点评，逐项覆盖待练内容。410 条公共音频使用 App 级洗牌袋和有界解码缓存，私有昵称音频按用户增量准备。词表每页最多 6 词，开放题四行等距并显示柔和呼吸答案。实时判题继续使用 `hy4-flash`。 |
+| 过渡试课 | [试课发布记录](../../records/development-live/step-trial-current.json) | `/scene/step-trial/`、独立 5298。V23 开放轻快版 `U01-01 / U02-01 / U02-02`。结算首页由 `deepseek/deepseek-flash` 生成严格单段的 SSE 点评，逐项覆盖待练内容。422 条公共音频使用 App 级洗牌袋和有界解码缓存，私有昵称在开场、夸奖、下课时与公共录音按 80ms 气口合成单次 WebAudio 播放。词表每页最多 6 词，开放题四行等距并显示柔和呼吸答案。实时判题继续使用 `hy4-flash`。 |
 | 人物 | [人物发布记录](../../records/development-live/mobile-character-current.json) | Flutter Scene / WebGL2，沿用已验证的渲染质量及 89 分片模型。 |
 
 ## 执行顺序
 
 1. V16 三课均采用纯净人声，每课 29 步、四个核心新词和两轮直接开口对话。审稿材料在各课资产归档的 `source/`。继续保持 `STOP`、`productionPaused`（试课记录字段为 `bulkProductionPaused`）和 `automationPaused`。
-2. 用户确认 V20 的手机体验流畅。V22 已在独立入口验证紧凑结算排版、开放题指路和单段点评。待 iPhone 真机复测，正式综合接入及账号落库另行验收。其余课程重做保持暂停。
+2. 用户确认 V20 的手机体验流畅。V23 已在独立入口验证昵称片段拼接，沿用 V22 的紧凑结算、开放题指路和单段点评。待 iPhone 真机实听复测，正式综合接入及账号落库另行验收。其余课程重做保持暂停。
 3. 前三课通过后，按同一规范重做其余 54 课。全部 57 课与正式运行合同验收通过后，按授权切换唯一正式入口 `https://www.pillrill.com/scene/`。切换探针、真机与回滚窗口均通过后退役原引擎与临时试课。后续 666 课沿相同主线生产。
 
 ## 资产与文档
