@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
+import 'package:snow_speaks/features/lesson/application/trial_classroom_effects.dart';
 import 'package:snow_speaks/features/lesson/application/trial_feedback_bank.dart';
 import 'package:snow_speaks/features/lesson/application/trial_feedback_deck.dart';
 import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
@@ -381,6 +383,7 @@ class _Rig {
     Duration wordPlaybackGap = const Duration(milliseconds: 800),
     List<Map<String, dynamic>> extraVocabulary = const [],
     void Function()? onSnowEasterEgg,
+    TrialClassroomEffects? classroomEffects,
   }) {
     api = AuthApi(
       origin: Uri.parse('https://example.test'),
@@ -435,6 +438,7 @@ class _Rig {
       wordPlaybackGap: wordPlaybackGap,
       haptics: haptics,
       onSnowEasterEgg: onSnowEasterEgg,
+      classroomEffects: classroomEffects,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
           speaking = _Speaking(answer, inputError)..audioEvents = player.events,
@@ -2705,53 +2709,161 @@ void main() {
     },
   );
 
-  testWidgets('only the left canvas handles head and body tap-up separately', (
-    tester,
-  ) async {
-    final rig = _Rig([_practice('turn')]);
+  testWidgets(
+    'idle after two finished nudges repeats silently and stops as soon as the mic rises',
+    (tester) async {
+      final bank = _testBank({
+        'idleNudge': [_audio('nudge1'), _audio('nudge2')],
+      });
+      final effects = TrialClassroomEffects();
+      final rig = _Rig(
+        [_practice('turn')],
+        feedbackBank: bank,
+        classroomEffects: effects,
+      );
+      addTearDown(bank.reader.dispose);
+      addTearDown(bank.dispose);
+      addTearDown(effects.dispose);
+      addTearDown(rig.dispose);
+      final commands = <Map<String, Object?>>[];
+      rig.avatar.ready = true;
+      rig.avatar.attach(commands.add);
+      Iterable<Map<String, Object?>> idle() =>
+          commands.where((c) => c['kind'] == 'idle-alive');
+      try {
+        await rig.session.start();
+        for (var i = 0; i < 2; i++) {
+          await tester.pump(const Duration(milliseconds: 7500));
+          expect(rig.player.plays, hasLength(i + 1));
+          expect(rig.speaking.active.value, isFalse);
+          expect(idle(), isEmpty);
+          rig.player.plays.last.finish();
+          await tester.pump();
+          expect(rig.speaking.active.value, isTrue);
+        }
+        await tester.pump(const Duration(milliseconds: 11999));
+        expect(idle(), isEmpty);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(idle(), hasLength(1));
+        await tester.pump(const Duration(seconds: 14));
+        expect(idle(), hasLength(2));
+        expect(idle().last['motion'], isNot(idle().first['motion']));
+        expect(rig.player.plays, hasLength(2));
+        expect(rig.speaking.active.value, isTrue);
+        rig.speaking.micLevel.value = .23;
+        expect(effects.voiceLevel.value, closeTo(.23 * .62, 1e-8));
+        expect(commands.last['type'], 'trial-idle-stop');
+        expect(rig.speaking.active.value, isTrue);
+        rig.speaking.voiceDetected.value = true;
+        await tester.pump(const Duration(seconds: 15));
+        expect(idle(), hasLength(2));
+        expect(rig.session.passed, isEmpty);
+      } finally {
+        rig.closeSession();
+      }
+    },
+  );
+
+  test('only first attempts build the aura and a retry breaks the classroom streak', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final effects = TrialClassroomEffects(preferences: Future.value(prefs));
+    final rig = _Rig([
+      for (var i = 1; i <= 5; i++) _practice('turn$i'),
+    ], classroomEffects: effects);
+    addTearDown(effects.dispose);
     addTearDown(rig.dispose);
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(844, 310);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    final layout = LessonLayout(const Size(844, 310));
-    final canvas = layout.avatarViewport;
-    final motions = <TrialMotion>[];
-    rig.avatar.ready = true;
-    rig.avatar.attach((command) {
-      if (command['kind'] == 'poke')
-        motions.add(command['motion'] as TrialMotion);
-    });
-    try {
-      await rig.session.start();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: StepTrialPanel(session: rig.session, layout: layout),
-          ),
+    await rig.session.start();
+    for (var i = 1; i <= 3; i++) {
+      rig.speaking.answer(
+        SpeakingResult(
+          passed: true,
+          confirmed: true,
+          stepId: 'turn$i',
+          replyKey: 'ok',
         ),
       );
-      await tester.tapAt(layout.reading.center);
-      expect(motions, isEmpty);
-      final finger = await tester.startGesture(
-        Offset(canvas.center.dx, canvas.top + canvas.height * .40),
-      );
-      expect(motions, isEmpty);
-      await finger.up();
-      expect(motions.single, isIn(TrialMotion.headPokeReactions));
-      await tester.pump(const Duration(milliseconds: 1500));
-      await tester.pump();
-      await tester.tapAt(
-        Offset(canvas.center.dx, canvas.top + canvas.height * .66),
-      );
-      expect(motions.last, isIn(TrialMotion.bodyPokeReactions));
-      expect(motions, hasLength(2));
-      expect(rig.player.plays, isEmpty);
-    } finally {
-      await tester.pumpWidget(const SizedBox());
-      rig.closeSession();
+      await _flush();
+      expect(effects.streak.value, i);
+      expect(effects.gustPulse.value, i);
+      rig.player.plays.last.finish();
+      await _flush();
     }
+    rig.speaking.answer(
+      const SpeakingResult(passed: false, confirmed: true, stepId: 'turn4'),
+    );
+    expect(effects.streak.value, 0);
+    await _flush();
+    expect(rig.speaking.active.value, isTrue);
+    rig.speaking.answer(
+      const SpeakingResult(
+        passed: true,
+        confirmed: true,
+        stepId: 'turn4',
+        replyKey: 'ok',
+      ),
+    );
+    await _flush();
+    expect(effects.streak.value, 0);
+    expect(effects.gustPulse.value, 4);
+    rig.player.plays.last.finish();
+    await _flush();
+    rig.speaking.answer(
+      const SpeakingResult(passed: true, confirmed: true, stepId: 'turn5'),
+    );
+    await _flush();
+    expect(effects.streak.value, 1);
+    expect(effects.gustPulse.value, 5);
   });
+
+  testWidgets(
+    'two-finger zoom keeps head and body single-tap gestures separate',
+    (tester) async {
+      final rig = _Rig([_practice('turn')]);
+      addTearDown(rig.dispose);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(844, 310);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final layout = LessonLayout(const Size(844, 310));
+      final canvas = layout.avatarViewport;
+      final motions = <TrialMotion>[];
+      rig.avatar.ready = true;
+      rig.avatar.attach((command) {
+        if (command['kind'] == 'poke')
+          motions.add(command['motion'] as TrialMotion);
+      });
+      try {
+        await rig.session.start();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: StepTrialPanel(session: rig.session, layout: layout),
+            ),
+          ),
+        );
+        await tester.tapAt(layout.reading.center);
+        expect(motions, isEmpty);
+        final finger = await tester.startGesture(
+          Offset(canvas.center.dx, canvas.top + canvas.height * .40),
+        );
+        expect(motions, isEmpty);
+        await finger.up();
+        expect(motions.single, isIn(TrialMotion.headPokeReactions));
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump();
+        await tester.tapAt(
+          Offset(canvas.center.dx, canvas.top + canvas.height * .66),
+        );
+        expect(motions.last, isIn(TrialMotion.bodyPokeReactions));
+        expect(motions, hasLength(2));
+        expect(rig.player.plays, isEmpty);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        rig.closeSession();
+      }
+    },
+  );
 
   test(
     'comfort plays support in place without recording a failed turn',

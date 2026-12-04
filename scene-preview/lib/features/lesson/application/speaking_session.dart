@@ -64,6 +64,7 @@ class SpeakingSession {
     required this.api,
     required this.onResult,
     this.onInputError,
+    this.onCaptureReconnect,
     this.lessonVersion = '',
     this.retryText,
     this.enableSnowEasterEgg = false,
@@ -74,6 +75,7 @@ class SpeakingSession {
   final AuthApi api;
   final void Function(SpeakingResult) onResult;
   final void Function(String)? onInputError;
+  final VoidCallback? onCaptureReconnect;
   final SpeakingReaderFactory? _readerFactory;
   final SpeakingTrialReaderFactory? _trialReaderFactory;
   final String lessonVersion;
@@ -233,6 +235,7 @@ class SpeakingSession {
       );
     }
     if (state == 'reconnecting' || state == 'starting') {
+      if (state == 'reconnecting' && !_closed) onCaptureReconnect?.call();
       if (_answerDesired && !_modelSuspended && !_paused) {
         voiceDetected.value = false;
         active.value = false;

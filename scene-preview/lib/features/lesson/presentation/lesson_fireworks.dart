@@ -3,9 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../application/trial_classroom_effects.dart';
+
 class LessonFireworks extends StatefulWidget {
-  const LessonFireworks({super.key, required this.seed});
+  const LessonFireworks({super.key, required this.seed, this.cold = false});
   final int seed;
+  final bool cold;
+  static const coldColors = [Color(0xFFF4F8FF), Color(0xFFCFEFE7)];
 
   @override
   State<LessonFireworks> createState() => _LessonFireworksState();
@@ -15,9 +19,13 @@ class _LessonFireworksState extends State<LessonFireworks>
     with SingleTickerProviderStateMixin {
   late final _motion = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2450),
+    duration: widget.cold
+        ? TrialClassroomEffects.coldDuration
+        : const Duration(milliseconds: 2450),
   )..forward();
-  late final _shells = _Shell.choreography(widget.seed);
+  late final _shells = widget.cold
+      ? _Shell.coldChoreography(widget.seed)
+      : _Shell.choreography(widget.seed);
 
   @override
   void dispose() {
@@ -97,6 +105,16 @@ class _Shell {
         const Color(0xffffdd93),
         38,
       ),
+    ];
+  }
+
+  static List<_Shell> coldChoreography(int seed) {
+    final random = math.Random(seed);
+    const colors = LessonFireworks.coldColors;
+    return [
+      _bloom(random, const Offset(.17, .31), .16, .18, colors[0], 36),
+      _bloom(random, const Offset(.38, .24), .29, .22, colors[1], 32),
+      _bloom(random, const Offset(.29, .46), .52, .16, colors[0], 26),
     ];
   }
 

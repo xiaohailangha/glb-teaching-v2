@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -21,6 +22,7 @@ import 'step_address_prefix.dart';
 import 'leo_classroom_address.dart';
 import 'trial_feedback_deck.dart';
 import 'trial_feedback_bank.dart';
+import 'trial_classroom_effects.dart';
 
 enum LessonPhase {
   preparing,
@@ -67,6 +69,7 @@ class LessonSession extends LessonController {
     LeoClassroomAddress? leoAddress,
     StepHaptics? haptics,
     MotionDeck? motionDeck,
+    this.classroomEffects,
     this.onSnowEasterEgg,
     this.idleNudgeDelay = const Duration(milliseconds: 7500),
     this.wordPlaybackGap = const Duration(milliseconds: 800),
@@ -95,6 +98,7 @@ class LessonSession extends LessonController {
     void inputError(String message) {
       if (_closed) return;
       failure = message;
+      _breakAuroraStreak();
       if (phase == LessonPhase.waiting) {
         phase = LessonPhase.failed;
         notifyListeners();
@@ -107,6 +111,7 @@ class LessonSession extends LessonController {
           api: api,
           onResult: _answer,
           onInputError: inputError,
+          onCaptureReconnect: _breakAuroraStreak,
           lessonVersion: lesson['packageVersion'] as String? ?? '',
           enableSnowEasterEgg: onSnowEasterEgg != null,
           retryText: (category) =>
@@ -116,6 +121,7 @@ class LessonSession extends LessonController {
     speaking.wordFeedback.addListener(_marks);
     speaking.voiceDetected.addListener(_voice);
     speaking.active.addListener(_scheduleIdleNudge);
+    speaking.micLevel.addListener(_micChanged);
     _player.onPlaybackChanged = speaking.setTeacherPlaying;
     _player.onClipStarted = _clipStarted;
   }
@@ -133,9 +139,13 @@ class LessonSession extends LessonController {
   final StepHaptics _haptics;
   final MotionDeck _motions;
   final VoidCallback? onSnowEasterEgg;
+  final TrialClassroomEffects? classroomEffects;
   final Duration idleNudgeDelay, wordPlaybackGap;
   final _nudgesByStep = <String, int>{};
-  Timer? _idleNudge, _pokeThrottle;
+  Timer? _idleNudge, _idleAliveTimer, _pokeThrottle;
+  final _idleRandom = math.Random();
+  final _retriedForAurora = <String>{};
+  bool _idleAlivePlaying = false, _micRaised = false, _leoCloseUp = false;
   bool _heardInWindow = false;
   bool _soundEffectsEnabled = true, _hapticsEnabled = true;
   late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
@@ -254,6 +264,7 @@ class LessonSession extends LessonController {
   bool get waiting => phase == LessonPhase.waiting;
   @override
   void notifyListeners() {
+    if (!waiting) classroomEffects?.voiceLevel.value = 0;
     avatar.setRenderIdle(
       phase != LessonPhase.playing &&
           phase != LessonPhase.feedback &&
@@ -344,11 +355,14 @@ class LessonSession extends LessonController {
     Future<Map<String, dynamic>?>? addressPreparation,
   }) {
     _consecutive = 0;
+    _breakAuroraStreak();
     _nudgesByStep.clear();
     _addressPreparation = addressPreparation;
     _audioHandoff = _player.unlock().then<void>((_) async {
       await afterRelease;
     });
+    classroomEffects?.resetPresentation();
+    _retriedForAurora.clear();
     return _go(0);
   }
 
@@ -415,6 +429,13 @@ class LessonSession extends LessonController {
       run.onStarted!();
     }
     if (run.purpose == 'leo-poke') return;
+    if (run.purpose == 'retry-word' ||
+        run.purpose == 'retry-demo' ||
+        run.purpose == 'dialogue-context' ||
+        (run.purpose == 'lesson' &&
+            (run.clip['board']?['en'] as String? ?? '').isNotEmpty)) {
+      avatar.trialBoardGlance();
+    }
     final reaction = _pendingReaction;
     if (reaction != null &&
         reaction.generation == _generation &&
@@ -449,6 +470,8 @@ class LessonSession extends LessonController {
 
   void _marks() {
     wordFeedback = speaking.wordFeedback.value;
+    if (wordFeedback.any((word) => word['status'] == 'wrong'))
+      avatar.trialBoardGlance();
   }
 
   void _voice() {
@@ -456,6 +479,7 @@ class LessonSession extends LessonController {
         speaking.voiceDetected.value &&
         phase == LessonPhase.waiting) {
       _heardInWindow = true;
+      setLeoCloseUp(false);
       _cancelIdleNudge();
       _act(MotionMoment.listen, kind: 'listening');
     }
@@ -474,7 +498,79 @@ class LessonSession extends LessonController {
     );
   }
 
+  void setLeoCloseUp(bool enabled) {
+    if (_closed || _leoCloseUp == enabled) return;
+    if (enabled &&
+        (_pauseReasons.isNotEmpty ||
+            (phase != LessonPhase.playing && !waiting) ||
+            speaking.voiceDetected.value ||
+            _micRaised))
+      return;
+    _leoCloseUp = enabled;
+    avatar.setTrialCloseUp(enabled);
+    if (enabled)
+      avatar.trialReact('close-up-shy', motion: TrialMotion.closeUpShy);
+  }
+
+  void _breakAuroraStreak() {
+    classroomEffects?.streak.value = 0;
+  }
+
+  void _micChanged() {
+    final level = waiting && speaking.active.value
+        ? speaking.micLevel.value.clamp(0.0, 1.0)
+        : 0.0;
+    final visual = classroomEffects?.voiceLevel;
+    if (visual != null) {
+      visual.value = level == 0
+          ? 0
+          : visual.value + (level - visual.value) * .62;
+    }
+    final raised = level >= .08;
+    if (_micRaised == raised) return;
+    _micRaised = raised;
+    if (raised) {
+      setLeoCloseUp(false);
+      _stopIdleAlive();
+    } else if (waiting && (_nudgesByStep[currentStep['id']] ?? 0) >= 2) {
+      _scheduleIdleNudge();
+    }
+  }
+
+  void _stopIdleAlive() {
+    _idleAliveTimer?.cancel();
+    _idleAliveTimer = null;
+    if (_idleAlivePlaying) {
+      _idleAlivePlaying = false;
+      avatar.stopTrialIdle();
+    }
+  }
+
+  void _scheduleIdleAlive(int generation, String id, Duration delay) {
+    if (_micRaised) return;
+    _idleAliveTimer = Timer(delay, () {
+      _idleAliveTimer = null;
+      if (!_current(generation) ||
+          !waiting ||
+          _pauseReasons.isNotEmpty ||
+          _heardInWindow ||
+          _micRaised ||
+          _activeClip != null ||
+          !speaking.canIdleNudge ||
+          id != currentStep['id'])
+        return;
+      _idleAlivePlaying = true;
+      avatar.trialReact('idle-alive', motion: _motions.nextIdleAlive());
+      _scheduleIdleAlive(
+        generation,
+        id,
+        Duration(milliseconds: 10000 + _idleRandom.nextInt(4001)),
+      );
+    });
+  }
+
   void _cancelIdleNudge() {
+    _stopIdleAlive();
     _idleNudge?.cancel();
     _idleNudge = null;
   }
@@ -486,11 +582,19 @@ class LessonSession extends LessonController {
         _pauseReasons.isNotEmpty ||
         _heardInWindow ||
         !speaking.active.value ||
-        _publicDeck == null)
+        _publicDeck == null) {
+      if (!waiting || !speaking.active.value) {
+        classroomEffects?.voiceLevel.value = 0;
+        _micRaised = false;
+      }
       return;
+    }
     final id = currentStep['id'] as String;
-    if ((_nudgesByStep[id] ?? 0) >= 2) return;
     final generation = _generation;
+    if ((_nudgesByStep[id] ?? 0) >= 2) {
+      _scheduleIdleAlive(generation, id, const Duration(seconds: 12));
+      return;
+    }
     _idleNudge = Timer(idleNudgeDelay, () => unawaited(_nudge(generation, id)));
   }
 
@@ -653,6 +757,7 @@ class LessonSession extends LessonController {
     String? completedReplyKey,
   }) async {
     final generation = ++_generation;
+    setLeoCloseUp(false);
     _cancelIdleNudge();
     _stopReviewPlayback();
     _summarySpeaking = false;
@@ -695,6 +800,10 @@ class LessonSession extends LessonController {
     }
     final current = currentStep;
     boardState.show(current);
+    if (current['audio'] == null &&
+        (current['board']?['en'] as String? ?? '').isNotEmpty) {
+      avatar.trialBoardGlance();
+    }
     try {
       final releasing = _captureRelease;
       if (releasing != null) {
@@ -828,6 +937,7 @@ class LessonSession extends LessonController {
     if (result.stepId != null && result.stepId != currentStep['id']) return;
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
+    setLeoCloseUp(false);
     if (result.snowEasterEgg || result.comfortEasterEgg) {
       final snow = result.snowEasterEgg;
       if (snow) onSnowEasterEgg?.call();
@@ -855,6 +965,10 @@ class LessonSession extends LessonController {
     _cancelIdleNudge();
     final id = currentStep['id'] as String;
     _consecutive = result.passed ? _consecutive + 1 : 0;
+    if (!result.passed) {
+      _retriedForAurora.add(id);
+      _breakAuroraStreak();
+    }
     if (!result.passed && result.confirmed) {
       _retryPending.add(id);
     }
@@ -864,14 +978,21 @@ class LessonSession extends LessonController {
     }
     final recovered = result.passed && _retryPending.remove(id);
     if (result.passed) {
-      passed.add(id);
+      final newlyPassed = passed.add(id);
+      final effects = classroomEffects;
+      if (effects != null) {
+        if (newlyPassed && !_retriedForAurora.contains(id))
+          effects.streak.value++;
+        unawaited(effects.pass(newlyPassed: newlyPassed));
+      }
       if (result.supported)
         _supported.add(id);
       else
         _supported.remove(id);
       deferred.remove(id);
       skipped.remove(id);
-      avatar.guidedCelebration.value = DateTime.now().microsecondsSinceEpoch;
+      if (effects == null)
+        avatar.guidedCelebration.value = DateTime.now().microsecondsSinceEpoch;
     } else {
       deferred.add(id);
     }
@@ -1251,6 +1372,7 @@ class LessonSession extends LessonController {
     bool releaseCapture = false,
   }) {
     if (_closed || !_pauseReasons.add(reason)) return;
+    setLeoCloseUp(false);
     _cancelIdleNudge();
     if (phase == LessonPhase.complete) {
       _stopReviewPlayback();
@@ -1347,6 +1469,7 @@ class LessonSession extends LessonController {
         !passed.contains(currentStep['id'])) {
       skipped.add(currentStep['id'] as String);
       _consecutive = 0;
+      _breakAuroraStreak();
     }
     unawaited(_go(_stepIndex + direction.sign));
   }
@@ -1507,6 +1630,7 @@ class LessonSession extends LessonController {
   }
 
   void _playPreview(Map<String, dynamic> clip, {bool lookAtText = false}) {
+    setLeoCloseUp(false);
     if (phase == LessonPhase.complete) {
       _stopReviewPlayback();
       _interruptClosing();
@@ -1571,6 +1695,7 @@ class LessonSession extends LessonController {
     speaking.wordFeedback.removeListener(_marks);
     speaking.voiceDetected.removeListener(_voice);
     speaking.active.removeListener(_scheduleIdleNudge);
+    speaking.micLevel.removeListener(_micChanged);
     _release = Future.wait<void>([
       speaking.release(),
       _player.release(),

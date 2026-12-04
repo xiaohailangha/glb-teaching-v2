@@ -15,6 +15,7 @@ import '../../settings/application/app_settings.dart';
 import '../../settings/presentation/settings_panel.dart';
 import '../application/lesson_controller.dart';
 import '../application/lesson_session.dart';
+import '../application/trial_classroom_effects.dart';
 import '../application/leo_classroom_address.dart';
 import '../application/trial_address_cache.dart';
 import '../application/trial_feedback_deck.dart';
@@ -46,6 +47,7 @@ class StepTrialPage extends StatefulWidget {
     this.snowfallPaused,
     this.weather,
     this.spatialView,
+    this.classroomEffects,
   });
   final LessonController? sharedController;
   final LearnerAccount? account;
@@ -55,6 +57,7 @@ class StepTrialPage extends StatefulWidget {
   final StepAssetReader? assetReader;
   final ValueNotifier<bool>? snowfallPaused;
   final TrialWeather? weather;
+  final TrialClassroomEffects? classroomEffects;
   final TrialSpatialView? spatialView;
   @override
   State<StepTrialPage> createState() => _StepTrialPageState();
@@ -98,6 +101,8 @@ class _StepTrialPageState extends State<StepTrialPage>
   bool _loading = true, _overlay = false;
   bool _snowPortrait = false, _snowBackground = false;
   late final _snowPaused = widget.snowfallPaused ?? ValueNotifier<bool>(false);
+  late final _classroomEffects =
+      widget.classroomEffects ?? TrialClassroomEffects();
   late final _weather = widget.weather ?? TrialWeather(widget.auth);
   String _loadError = '';
   String? _renderSettings;
@@ -300,6 +305,7 @@ class _StepTrialPageState extends State<StepTrialPage>
           lesson: lesson,
           feedbackBank: _feedbackBank,
           motionDeck: _motions,
+          classroomEffects: _classroomEffects,
           onSnowEasterEgg: _weather.activateSnow,
           addressDeck: _addressDeck,
           readyAddresses: addressLesson == null
@@ -526,6 +532,7 @@ class _StepTrialPageState extends State<StepTrialPage>
             weatherMode: _weather,
             weatherPaused: _snowPaused,
             spatialView: _spatial,
+            classroomEffects: _classroomEffects,
           ),
         if (current == null)
           Positioned.fromRect(
@@ -599,6 +606,11 @@ class _StepTrialPageState extends State<StepTrialPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _session?.dispose();
+    if (widget.classroomEffects == null) {
+      _classroomEffects.dispose();
+    } else {
+      _classroomEffects.resetPresentation();
+    }
     _cancelAddressWait();
     _addressCache.dispose();
     _settings.removeListener(_applySettings);
@@ -621,6 +633,61 @@ class _StepTrialPageState extends State<StepTrialPage>
     if (widget.sharedController == null) _avatar.dispose();
     super.dispose();
   }
+}
+
+class _LeoCanvasGestures extends StatefulWidget {
+  const _LeoCanvasGestures({required this.session, required this.height});
+  final LessonSession session;
+  final double height;
+
+  @override
+  State<_LeoCanvasGestures> createState() => _LeoCanvasGesturesState();
+}
+
+class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
+  final _pointers = <int>{};
+  bool _pinched = false;
+  int _zoomDirection = 0;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (event) {
+      if (_pointers.isEmpty) {
+        _pinched = false;
+        _zoomDirection = 0;
+      }
+      _pointers.add(event.pointer);
+      if (_pointers.length >= 2) _pinched = true;
+    },
+    onPointerUp: (event) => _pointers.remove(event.pointer),
+    onPointerCancel: (event) => _pointers.remove(event.pointer),
+    child: GestureDetector(
+      excludeFromSemantics: true,
+      behavior: HitTestBehavior.translucent,
+      onTapUp: (details) {
+        if (!_pinched) {
+          widget.session.pokeLeo(
+            LeoPokeZone.forCanvasTap(details.localPosition.dy, widget.height),
+          );
+        }
+      },
+      onScaleUpdate: (details) {
+        if (details.pointerCount < 2) return;
+        _pinched = true;
+        final direction = details.scale > 1.18
+            ? 1
+            : details.scale < .88
+            ? -1
+            : 0;
+        if (direction != 0 && direction != _zoomDirection) {
+          _zoomDirection = direction;
+          widget.session.setLeoCloseUp(direction == 1);
+        }
+      },
+      child: const SizedBox.expand(),
+    ),
+  );
 }
 
 class StepTrialPanel extends StatelessWidget {
@@ -649,21 +716,13 @@ class StepTrialPanel extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            if (session.waiting)
-              Positioned.fromRect(
-                rect: layout.avatarViewport,
-                child: GestureDetector(
-                  excludeFromSemantics: true,
-                  behavior: HitTestBehavior.translucent,
-                  onTapUp: (details) => session.pokeLeo(
-                    LeoPokeZone.forCanvasTap(
-                      details.localPosition.dy,
-                      layout.avatarViewport.height,
-                    ),
-                  ),
-                  child: const SizedBox.expand(),
-                ),
+            Positioned.fromRect(
+              rect: layout.avatarViewport,
+              child: _LeoCanvasGestures(
+                session: session,
+                height: layout.avatarViewport.height,
               ),
+            ),
             Positioned.fromRect(
               rect: lane,
               child: complete

@@ -504,6 +504,20 @@ class LessonController extends ChangeNotifier {
     });
   }
 
+  void trialBoardGlance() {
+    if (!_disposed && ready) _send?.call({'type': 'trial-board-glance'});
+  }
+
+  void stopTrialIdle() {
+    if (!_disposed && ready) _send?.call({'type': 'trial-idle-stop'});
+  }
+
+  void setTrialCloseUp(bool enabled) {
+    if (!_disposed && ready) {
+      _send?.call({'type': 'trial-focus', 'closeUp': enabled});
+    }
+  }
+
   bool get renderIdle => _renderIdle;
   void setRenderIdle(bool idle) {
     if (_disposed || _renderIdle == idle) return;

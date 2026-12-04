@@ -1,3 +1,4 @@
+import '../lesson/application/trial_classroom_effects.dart';
 import '../../core/avatar/scene/course_resources.dart';
 
 import 'dart:async';
@@ -41,6 +42,7 @@ class _AuthGateState extends State<AuthGate> {
   final _trialSnowfallPaused = ValueNotifier<bool>(false);
   late final _trialWeather = TrialWeather(api);
   late final _trialSpatial = TrialSpatialView();
+  late final _trialEffects = TrialClassroomEffects();
   int sceneAttempt = 0;
   bool waitingForScene = false;
   bool pendingGuest = false;
@@ -398,7 +400,10 @@ class _AuthGateState extends State<AuthGate> {
   void dispose() {
     _trialSnowfallPaused.dispose();
     _trialWeather.dispose();
-    if (_stepTrial) _trialSpatial.dispose();
+    if (_stepTrial) {
+      _trialSpatial.dispose();
+      _trialEffects.dispose();
+    }
     timer?.cancel();
     shared.resourceTick.removeListener(_sceneChanged);
     if (widget.controller == null) shared.dispose();
@@ -450,6 +455,9 @@ class _AuthGateState extends State<AuthGate> {
                       weatherMode: inLesson && _stepTrial
                           ? _trialWeather
                           : null,
+                      classroomEffects: inLesson && _stepTrial
+                          ? _trialEffects
+                          : null,
                       spatialView: inLesson && _stepTrial
                           ? _trialSpatial
                           : null,
@@ -465,6 +473,7 @@ class _AuthGateState extends State<AuthGate> {
                     snowfallPaused: _trialSnowfallPaused,
                     weather: _trialWeather,
                     spatialView: _trialSpatial,
+                    classroomEffects: _trialEffects,
                   ),
                 if (inLesson && !_stepTrial)
                   LessonPage(

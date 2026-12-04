@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_scene/scene.dart';
 
 import '../../features/lesson/application/lesson_controller.dart';
+import '../../features/lesson/application/trial_classroom_effects.dart';
+import '../../features/lesson/presentation/trial_aurora_atmosphere.dart';
 import 'scene/scene_runtime.dart';
 import 'trial_studio_light.dart';
 import 'scene/trial_spatial_view.dart';
@@ -22,6 +24,7 @@ class AvatarView extends StatefulWidget {
     this.weatherMode,
     this.weatherPaused,
     this.spatialView,
+    this.classroomEffects,
   });
   final bool welcome;
   final bool teachingLayout;
@@ -29,6 +32,7 @@ class AvatarView extends StatefulWidget {
   final ValueListenable<WeatherAtmosphereMode>? weatherMode;
   final ValueListenable<bool>? weatherPaused;
   final ValueListenable<TrialTilt>? spatialView;
+  final TrialClassroomEffects? classroomEffects;
   @override
   State<AvatarView> createState() => _AvatarViewState();
 }
@@ -138,6 +142,7 @@ class _AvatarViewState extends State<AvatarView>
         runtime.background.reduced = MediaQuery.disableAnimationsOf(context);
         final showScene = runtime.loaded && !_graphicsLost;
         final weather = widget.weatherMode, paused = widget.weatherPaused;
+        final effects = widget.classroomEffects;
         if (!showScene && weather == null) {
           return const SizedBox.expand();
         }
@@ -153,36 +158,69 @@ class _AvatarViewState extends State<AvatarView>
           decoration: BoxDecoration(gradient: _studioGradient),
           child: Stack(
             children: [
+              if (effects != null)
+                Positioned.fill(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([effects.streak, paused]),
+                    builder: (_, _) => TrialAuroraAtmosphere(
+                      consecutive: effects.streak.value,
+                      preview:
+                          kIsWeb && TrialAuroraAtmosphere.previewFrom(Uri.base),
+                      paused: (paused?.value ?? false) || !_foreground,
+                    ),
+                  ),
+                ),
               if (weather != null)
                 Positioned.fill(
                   child: ListenableBuilder(
                     listenable: Listenable.merge([weather, paused]),
                     builder: (context, _) {
-                      WeatherAtmosphere layer(double tilt) => WeatherAtmosphere(
-                        mode: weather.value,
-                        paused: (paused?.value ?? false) || !_foreground,
-                        tiltX: tilt,
-                      );
-                      final spatial = widget.spatialView;
-                      if (spatial == null ||
-                          weather.value == WeatherAtmosphereMode.none) {
-                        return layer(0);
-                      }
-                      return ValueListenableBuilder<TrialTilt>(
-                        valueListenable: spatial,
-                        builder: (_, tilt, _) => layer(tilt.x),
+                      final mode = weather.value;
+                      final snow = mode == WeatherAtmosphereMode.snow
+                          ? effects
+                          : null;
+                      final spatial = mode == WeatherAtmosphereMode.none
+                          ? null
+                          : widget.spatialView;
+                      return ListenableBuilder(
+                        listenable: Listenable.merge([
+                          spatial,
+                          snow?.voiceLevel,
+                          snow?.gustPulse,
+                        ]),
+                        builder: (_, _) => WeatherAtmosphere(
+                          mode: mode,
+                          paused: (paused?.value ?? false) || !_foreground,
+                          tiltX: spatial?.value.x ?? 0,
+                          voiceLevel: snow?.voiceLevel.value ?? 0,
+                          gustPulse: snow?.gustPulse.value ?? 0,
+                        ),
                       );
                     },
                   ),
                 ),
               if (widget.teachingLayout)
                 Positioned.fill(
-                  child: ValueListenableBuilder<int?>(
-                    valueListenable: widget.controller.guidedCelebration,
-                    builder: (context, seed, _) => seed == null
-                        ? const SizedBox.shrink()
-                        : LessonFireworks(key: ValueKey(seed), seed: seed),
-                  ),
+                  child: effects == null
+                      ? ValueListenableBuilder<int?>(
+                          valueListenable: widget.controller.guidedCelebration,
+                          builder: (_, seed, _) => seed == null
+                              ? const SizedBox.shrink()
+                              : LessonFireworks(
+                                  key: ValueKey(seed),
+                                  seed: seed,
+                                ),
+                        )
+                      : ValueListenableBuilder<TrialFirework?>(
+                          valueListenable: effects.fireworks,
+                          builder: (_, event, _) => event == null
+                              ? const SizedBox.shrink()
+                              : LessonFireworks(
+                                  key: ValueKey(event.seed),
+                                  seed: event.seed,
+                                  cold: event.cold,
+                                ),
+                        ),
                 ),
               if (textShade != Colors.transparent && shadeWidth > 0)
                 Positioned(

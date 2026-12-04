@@ -53,6 +53,8 @@ enum _PokeGesture {
   bodyLookDown,
 }
 
+enum _AmbientGesture { lookUp, lookAround, tiltBlink, exhale, closeUpShy }
+
 typedef _Variation = (Enum, String, double, double);
 typedef ArmPose = ({double upper, double forearm, double wrist});
 typedef TrialPose = ({
@@ -87,6 +89,19 @@ class TrialMotion {
     TrialMotion._poke((_PokeGesture.bodyLookDown, 'curious', 2.25, 1)),
   ];
 
+  static const idleAliveReactions = <TrialMotion>[
+    TrialMotion._poke((_AmbientGesture.lookUp, 'curious', 2.45, .45)),
+    TrialMotion._poke((_AmbientGesture.lookAround, 'curious', 2.35, .40)),
+    TrialMotion._poke((_AmbientGesture.tiltBlink, 'happy', 2.25, .32)),
+    TrialMotion._poke((_AmbientGesture.exhale, 'relieved', 2.65, .35)),
+  ];
+  static const closeUpShy = TrialMotion._poke((
+    _AmbientGesture.closeUpShy,
+    'shy',
+    1.52,
+    .60,
+  ));
+
   final MotionMoment moment;
   final int index;
   final _Variation _variation;
@@ -95,7 +110,12 @@ class TrialMotion {
     _ => null,
   };
   bool get isPoke => _poke != null;
-  String get id => _poke?.name ?? '${moment.name}-${index + 1}';
+  _AmbientGesture? get _ambient => switch (_variation.$1) {
+    final _AmbientGesture gesture => gesture,
+    _ => null,
+  };
+  String get id =>
+      _poke?.name ?? _ambient?.name ?? '${moment.name}-${index + 1}';
   String get emotion => _variation.$2;
   double get duration => _variation.$3;
 
@@ -107,9 +127,17 @@ class TrialMotion {
     _ => emotion,
   };
 
-  double blinkAt(double age) => _poke == _PokeGesture.headGiggle
-      ? 1 - ((age - .16).abs() / .10).clamp(0.0, 1.0)
-      : 0;
+  double blinkAt(double age) {
+    final center = switch (_variation.$1) {
+      _PokeGesture.headGiggle => .16,
+      _AmbientGesture.tiltBlink => .62,
+      _AmbientGesture.closeUpShy => .30,
+      _ => null,
+    };
+    return center == null
+        ? 0
+        : 1 - ((age - center).abs() / .10).clamp(0.0, 1.0);
+  }
 
   double get intensity => switch (moment) {
     MotionMoment.support || MotionMoment.refocus => .55 + .10 * _variation.$4,
@@ -131,7 +159,9 @@ class TrialMotion {
     return x * x * (3 - 2 * x);
   }
 
-  TrialPose at(double age) {
+  TrialPose at(double age, {double release = 1}) {
+    if (_ambient case final gesture?)
+      return _ambientPose(gesture, age, release);
     if (_poke case final poke?) return _pokePose(poke, age);
     final gesture = _variation.$1, vigor = _variation.$4;
     final t = (age / duration).clamp(0.0, 1.0);
@@ -217,6 +247,41 @@ class TrialMotion {
         wrist: _clamp(right ? .16 * sweep * reach : 0, rightWrist),
       ),
       expression: envelope * intensity,
+    );
+  }
+
+  TrialPose _ambientPose(_AmbientGesture gesture, double age, double release) {
+    final t = (age / duration).clamp(0.0, 1.0);
+    final blend = _smooth(t / .22) * _smooth((1 - t) / .31) * release;
+    final (pitch, yaw, roll, chest, gaze) = switch (gesture) {
+      _AmbientGesture.lookUp => (-.085, .018, -.025, .012, .045),
+      _AmbientGesture.lookAround => (
+        -.02,
+        .10 * math.sin(2 * math.pi * t),
+        -.035,
+        .01,
+        .16 * math.sin(2 * math.pi * t),
+      ),
+      _AmbientGesture.tiltBlink => (.018, -.012, -.088, -.01, -.035),
+      _AmbientGesture.exhale => (
+        .035,
+        .01,
+        .023 * math.sin(2 * math.pi * t),
+        .052,
+        0.0,
+      ),
+      _AmbientGesture.closeUpShy => (-.025, -.045, .068, .012, -.075),
+    };
+    return (
+      headPitch: pitch * blend,
+      headYaw: yaw * blend,
+      headRoll: roll * blend,
+      chest: chest * blend,
+      gaze: gaze * blend,
+      left: (upper: -1.32, forearm: -.08, wrist: 0),
+      right: (upper: 1.32, forearm: -.08, wrist: 0),
+      expression:
+          intensity * blend * (gesture == _AmbientGesture.closeUpShy ? 1 : .56),
     );
   }
 
@@ -328,6 +393,9 @@ class MotionDeck {
     LeoPokeZone.head => TrialMotion.headPokeReactions,
     LeoPokeZone.body => TrialMotion.bodyPokeReactions,
   });
+
+  TrialMotion nextIdleAlive() =>
+      _draw('idle-alive', TrialMotion.idleAliveReactions);
 
   TrialMotion _draw(Object key, List<TrialMotion> moves) {
     final bag = _bags.putIfAbsent(key, () => []);

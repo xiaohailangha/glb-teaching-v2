@@ -259,6 +259,7 @@ class SecondaryMotion {
     double reactionNod = 0,
     TrialPose? trialPose,
     bool pokeMotion = false,
+    double boardAttention = 0,
     double spatialFollow = 0,
   }) {
     final follow = trialSpatialMotion(spatialFollow);
@@ -345,10 +346,11 @@ class SecondaryMotion {
           ? 0
           : storyTime != null
           ? (track('turn', t) - .30) * .20
-          : (intent.head + (trialPose?.headYaw ?? 0) + follow.headYaw).clamp(
-              -.55,
-              .55,
-            ),
+          : (intent.head +
+                    (trialPose?.headYaw ?? 0) +
+                    follow.headYaw * (1 - boardAttention * .80) +
+                    boardAttention * .16)
+                .clamp(-.55, .55),
       20,
       dt,
     );
@@ -501,7 +503,11 @@ class SecondaryMotion {
       }
       w['SmileLeft'] = math.min(w['SmileLeft']!, 1 - .78 * a);
       w['SmileRight'] = math.min(w['SmileRight']!, 1 - .78 * a);
-      final gazeTarget = intent.gaze + (trialPose?.gaze ?? 0) + follow.gaze;
+      final gazeTarget =
+          intent.gaze +
+          (trialPose?.gaze ?? 0) +
+          follow.gaze * (1 - boardAttention * .80) +
+          boardAttention * .30;
       gaze = damp(
         gaze,
         storyTime != null

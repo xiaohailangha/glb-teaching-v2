@@ -786,6 +786,12 @@ class SceneRuntime extends ChangeNotifier {
           notifyListeners();
         case 'render-activity':
           _applyRenderActivity(c['idle'] == true);
+        case 'trial-board-glance':
+          _trialReaction.glanceAtBoard(now);
+        case 'trial-idle-stop':
+          _trialReaction.stopIdle(now);
+        case 'trial-focus':
+          trialCameraFocus.retarget(c['closeUp'] == true, now);
         case 'focus':
           closeUp = c['closeUp'] == true;
         case 'stop':
@@ -1422,6 +1428,7 @@ class SceneRuntime extends ChangeNotifier {
       reactionNod: _trialReaction.motion == null ? _trialReaction.nod(now) : 0,
       trialPose: trialPose,
       pokeMotion: trialPose != null && (_trialReaction.motion?.isPoke ?? false),
+      boardAttention: _trialReaction.boardAttention(now),
       spatialFollow: spatialView?.value.x ?? 0,
     );
     // Apply after secondary facial motion so its idle emotion blend cannot
@@ -1444,9 +1451,15 @@ class SceneRuntime extends ChangeNotifier {
 
   ValueListenable<TrialTilt>? spatialView;
 
+  final trialCameraFocus = TrialCameraFocus();
+
   PerspectiveCamera camera() {
     final tilt = spatialView?.value ?? neutralTrialTilt;
-    final baseDistance = closeUp ? .78 : 1.68;
+    final baseDistance = ui.lerpDouble(
+      1.68,
+      .78,
+      closeUp ? 1 : trialCameraFocus.at(now),
+    )!;
     final distance =
         baseDistance *
         math.max(1, .59 / (aspect * (centeredTeaching ? .9 : .55)));
@@ -1543,6 +1556,23 @@ class _TeachingProjection extends PerspectiveProjection {
   }
 
   final double offset;
+}
+
+class TrialCameraFocus {
+  double _origin = 0, _target = 0, _started = 0;
+
+  double at(double now) {
+    final t = ((now - _started) / .35).clamp(0.0, 1.0);
+    return _origin + (_target - _origin) * t * t * (3 - 2 * t);
+  }
+
+  void retarget(bool closeUp, double now) {
+    final next = closeUp ? 1.0 : 0.0;
+    if (next == _target) return;
+    _origin = at(now);
+    _target = next;
+    _started = now;
+  }
 }
 
 vm.Vector3 trialOrbit(double distance, double height, TrialTilt tilt) {

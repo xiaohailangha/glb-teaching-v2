@@ -25,6 +25,7 @@ class TrialReaction {
   String kind = 'neutral';
   double started = 0;
   TrialMotion? motion;
+  double? _idleRelease, _boardGlance;
   static const kinds = {
     'neutral',
     'listening',
@@ -36,16 +37,40 @@ class TrialReaction {
   void trigger(String next, double now, [TrialMotion? choreography]) {
     if (!kinds.contains(next) && choreography == null) return;
     motion = choreography;
+    _idleRelease = null;
+    if (next == 'neutral') _boardGlance = null;
     kind = next;
     started = now;
+  }
+
+  void glanceAtBoard(double now) => _boardGlance = now;
+
+  double boardAttention(double now) {
+    final start = _boardGlance;
+    if (start == null) return 0;
+    final age = now - start;
+    final attack = (age / .15).clamp(0.0, 1.0);
+    final release = ((1.12 - age) / .63).clamp(0.0, 1.0);
+    return attack * release;
+  }
+
+  void stopIdle(double now) {
+    if (kind == 'idle-alive') _idleRelease ??= now;
+  }
+
+  double _idleStrength(double now) {
+    final start = _idleRelease;
+    if (start == null) return 1;
+    return (1 - (now - start) / .24).clamp(0.0, 1.0);
   }
 
   TrialPose? pose(double now) {
     final current = motion;
     final age = now - started;
-    return current == null || age < 0 || age >= current.duration
+    final release = _idleStrength(now);
+    return current == null || age < 0 || age >= current.duration || release == 0
         ? null
-        : current.at(age);
+        : current.at(age, release: release);
   }
 
   double strength(double now) {
@@ -81,7 +106,7 @@ class TrialReaction {
         weights[name] = math.max(weights[name] ?? 0, emphasis * envelope);
       }
 
-      final blink = choreography.blinkAt(age);
+      final blink = choreography.blinkAt(age) * _idleStrength(now);
       if (blink > 0) weights['Blink'] = math.max(weights['Blink'] ?? 0, blink);
       upper('SmileEyes', smile);
       upper('Curious', curious);
