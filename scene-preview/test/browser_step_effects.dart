@@ -3,15 +3,31 @@ import 'dart:convert';
 
 import 'package:snow_speaks/core/avatar/scene/step_audio_web.dart';
 import 'package:snow_speaks/core/avatar/scene/step_playback_contract.dart';
+import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
+import 'package:snow_speaks/features/lesson/application/step_player.dart';
+import 'package:snow_speaks/features/lesson/application/trial_feedback_bank.dart';
 import 'package:web/web.dart' as web;
 
 Future<void> main() async {
+  final reader = RemoteStepAssetReader(Uri.base.resolve('/trial-media/'));
+  final bank = TrialFeedbackBank(reader);
+  final preloader = StepAudioPlayer();
   final player = StepAudioPlayer();
   final audibility = <bool>[];
   final listener = player.playbackStateStream.listen(audibility.add);
   final rows = <Map<String, dynamic>>[];
   try {
     await player.unlockFromGesture();
+    final missing = Stopwatch()..start();
+    await player.playEffect(StepEffect.pass);
+    await Future<void>.delayed(Duration.zero);
+    if (audibility.isNotEmpty) throw StateError('Cold effect produced sound');
+    final missingMs = missing.elapsedMilliseconds;
+    final index =
+        jsonDecode(utf8.decode(await reader.read('index.json'))) as Map;
+    await bank.load(index['feedbackPools'] as Map);
+    await StepPlayer.warmEffects(preloader, bank);
+    await preloader.dispose();
     player.useDuplexSession();
     player.usePlaybackSession();
     player.useDuplexSession();
@@ -22,6 +38,7 @@ Future<void> main() async {
       audibility.clear();
       final clock = Stopwatch()..start();
       await player.playEffect(effect);
+      final resolvedAt = web.window.performance.now();
       await Future<void>.delayed(Duration.zero);
       if (audibility.length != 2 || !audibility.first || audibility.last) {
         throw StateError('An effect opened more than one audibility window');
@@ -29,6 +46,7 @@ Future<void> main() async {
       rows.add({
         'effect': effect.name,
         'elapsedMs': clock.elapsedMilliseconds,
+        'resolvedAt': resolvedAt,
         'audibility': [...audibility],
       });
     }
@@ -49,6 +67,7 @@ Future<void> main() async {
       'passed': true,
       'effects': rows,
       'cancelMs': clock.elapsedMilliseconds,
+      'missingBufferSkippedMs': missingMs,
       'cancelAudibility': audibility,
     });
   } catch (error) {
@@ -57,6 +76,9 @@ Future<void> main() async {
       'error': error.toString(),
     });
   } finally {
+    await preloader.dispose();
+    bank.dispose();
+    reader.dispose();
     await listener.cancel();
     await player.dispose();
   }

@@ -51,6 +51,31 @@ class StepPlayer {
   void Function(bool playing)? onPlaybackChanged;
   void Function(Map<String, dynamic> clip)? onClipStarted;
   Future<void> playEffect(StepEffect effect) => _audio.playEffect(effect);
+
+  static Future<void> warmEffects(
+    StepAudioPlayer audio,
+    TrialFeedbackBank bank,
+  ) async {
+    // The microphone cue is used first. The other recordings decode in the
+    // same context without holding up entry or any classroom playback.
+    for (final effect in [
+      StepEffect.micReady,
+      ...StepEffect.values.where((effect) => effect != StepEffect.micReady),
+    ]) {
+      final clip = bank.effects[effect];
+      if (clip == null) continue;
+      try {
+        await audio.prepareEffectMedia(
+          effect,
+          clip['sha256'] as String,
+          () => bank.read(clip),
+        );
+      } catch (_) {
+        // Effects are optional when a verified buffer cannot be prepared.
+      }
+    }
+  }
+
   StepAudioRun? _playback;
   StepPlaybackResult? lastPlaybackResult;
   Future<void>? _releasing;

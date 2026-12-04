@@ -138,6 +138,11 @@ class StepAudioPlayer {
     if (!_audibility.isClosed) _audibility.add(false);
   }
 
+  Future<void> prepareEffectMedia(
+    StepEffect effect,
+    String hash,
+    Future<Uint8List> Function() load,
+  ) async {}
   Future<void> playEffect(StepEffect effect) async {}
   void cancelEffects() {}
   void releasePreparedMedia(String hash) {}

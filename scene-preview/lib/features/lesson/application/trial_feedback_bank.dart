@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../core/avatar/scene/step_playback_contract.dart';
 import 'step_asset_reader.dart';
 import 'trial_feedback_deck.dart';
 
@@ -21,6 +22,7 @@ class TrialFeedbackBank {
     'closing',
   ];
   TrialFeedbackDeck? deck;
+  Map<StepEffect, Map> effects = const {};
   Future<void>? _loading;
   bool _closed = false;
   final _reads = <String, Future<Uint8List>>{};
@@ -39,6 +41,15 @@ class TrialFeedbackBank {
       throw const FormatException('Invalid feedback pools');
     }
     if (_closed) return;
+    final recordings = value['effects'];
+    if (recordings is Map) {
+      effects = Map.unmodifiable({
+        for (final effect in StepEffect.values)
+          if (recordings[effect.name] case final Map audio
+              when audio['sha256'] is String)
+            effect: Map.unmodifiable(audio),
+      });
+    }
     deck = TrialFeedbackDeck(pools);
     unawaited(_warmBrowserCache(pools));
   }

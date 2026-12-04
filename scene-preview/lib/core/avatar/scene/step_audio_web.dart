@@ -32,6 +32,8 @@ class StepAudioPlayer {
     maximumEntries: 28,
   );
   static final _feedbackDecoding = <String, Future<web.AudioBuffer>>{};
+  static final _effectMedia = <StepEffect, (String, web.AudioBuffer)>{};
+  static final _effectDecoding = <StepEffect, (String, Future<void>)>{};
   static int get feedbackBufferCount => _feedbackMedia.length;
   static int get feedbackBufferBytes => _feedbackMedia.bytes;
   static final _decodeLanes = List<Future<void>>.generate(
@@ -46,6 +48,8 @@ class StepAudioPlayer {
       _sharedMedia.clear();
       _feedbackMedia.clear();
       _feedbackDecoding.clear();
+      _effectMedia.clear();
+      _effectDecoding.clear();
       _sharedContext = web.AudioContext();
     }
     _owners++;
@@ -412,14 +416,50 @@ class StepAudioPlayer {
     }
   }
 
+  Future<void> prepareEffectMedia(
+    StepEffect effect,
+    String hash,
+    Future<Uint8List> Function() load,
+  ) async {
+    if (_closed || _effectMedia[effect]?.$1 == hash) return;
+    final inFlight = _effectDecoding[effect];
+    if (inFlight?.$1 == hash) return inFlight!.$2;
+    final pending = () async {
+      final bytes = await load();
+      if (_closed || !identical(_context, _sharedContext)) return;
+      final buffer = await _context
+          .decodeAudioData(Uint8List.fromList(bytes).buffer.toJS)
+          .toDart
+          .timeout(const Duration(seconds: 8));
+      if (identical(_context, _sharedContext) &&
+          _effectDecoding[effect]?.$1 == hash &&
+          buffer.duration > 0 &&
+          buffer.duration <= 1.5 &&
+          buffer.numberOfChannels <= 2) {
+        _effectMedia[effect] = (hash, buffer);
+      }
+    }();
+    final job = (hash, pending);
+    _effectDecoding[effect] = job;
+    try {
+      await pending;
+    } finally {
+      if (_effectDecoding[effect] == job) _effectDecoding.remove(effect);
+    }
+  }
+
   Future<void> playEffect(StepEffect effect) async {
     if (_closed) return;
+    final buffer = _effectMedia[effect]?.$2;
+    if (buffer == null) return;
     final request = ++_effectRequest;
     // An interrupted clip may still have a short fade on this same context.
     while (_speechTracks.isNotEmpty && !_closed && request == _effectRequest) {
       await Future<void>.delayed(const Duration(milliseconds: 8));
     }
-    if (!_closed && request == _effectRequest) await _effects.play(effect);
+    if (!_closed && request == _effectRequest) {
+      await _effects.play(buffer, drainOutput: effect == StepEffect.micReady);
+    }
   }
 
   void useDuplexSession() => _useAudioSession('play-and-record');
@@ -479,6 +519,8 @@ class StepAudioPlayer {
         _sharedMedia.clear();
         _feedbackMedia.clear();
         _feedbackDecoding.clear();
+        _effectMedia.clear();
+        _effectDecoding.clear();
         unawaited(
           _context
               .close()

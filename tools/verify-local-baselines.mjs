@@ -12,7 +12,7 @@ for(const link of allow.links){const p=path.join(base,link.repo,link.path);asser
 for(const group of allow.hardlinks){let identity;for(const row of group){const p=path.join(base,row.repo,row.path),s=fs.statSync(p,{bigint:true}),id=s.dev+':'+s.ino;identity??=id;assert.equal(id,identity,'Hardlink identity changed');assert(s.nlink>=2n);}}
 const current=read(path.join(app,'records/development-live/step-trial-current.json'));
 const trialRevision=current.release.revision??current.release;
-const pilotRevisions=['step-trial-20261201-v12','step-trial-20261201-v13','step-trial-20261201-v14','step-trial-20261201-v15','step-trial-20261201-v16','step-trial-20261201-v17','step-trial-20261201-v18','step-trial-20261201-v19','step-trial-20261201-v20','step-trial-20261201-v21','step-trial-20261201-v22','step-trial-20261201-v23',formalPilotRevision];
+const pilotRevisions=['step-trial-20261201-v12','step-trial-20261201-v13','step-trial-20261201-v14','step-trial-20261201-v15','step-trial-20261201-v16','step-trial-20261201-v17','step-trial-20261201-v18','step-trial-20261201-v19','step-trial-20261201-v20','step-trial-20261201-v21','step-trial-20261201-v22','step-trial-20261201-v23','step-trial-20261201-v24',formalPilotRevision];
 assert(['step-trial-20261201-v11',...pilotRevisions].includes(trialRevision),'Unrecognized isolated trial');
 if(pilotRevisions.includes(trialRevision)){
   const versions=current.backend.exactRegistryVersions;

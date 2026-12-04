@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {checkTrialAsset,checkTrialReleaseScope,formalPilotIds,formalPilotRevision,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
+import {checkTrialAsset,checkTrialEffects,checkTrialReleaseScope,formalPilotIds,formalPilotRevision,readTrialAsset,readTrialMedia,trialEffectNames} from './step-trial-public-assets.mjs';
 
 test('the formal pilot release admits precisely the authorized catalogued courses',()=>{
   const index=ids=>({lessons:ids.map(id=>({id}))});
@@ -15,6 +15,21 @@ test('the formal pilot release admits precisely the authorized catalogued course
   assert.throws(()=>checkTrialReleaseScope('step-trial-20261201-v11',index(formalPilotIds)),/scoped/);
   assert.throws(()=>checkTrialAsset({path:'lessons/../U01-01.json',sha256:'a'.repeat(64),bytes:1}),/Unexpected/);
   assert.throws(()=>checkTrialAsset({path:'source/U01-01.wav',sha256:'a'.repeat(64),bytes:1}),/Unexpected/);
+});
+
+test('effect recordings are complete, distinct, short and bound to their public bytes',()=>{
+  const effects=Object.fromEntries(trialEffectNames.map((name,index)=>{
+    const sha256=String(index+1).repeat(64);
+    return [name,{sha256,url:'media/'+sha256+'.mp3',bytes:5000,duration:.35}];
+  }));
+  const byPath=new Map(Object.values(effects).map(audio=>[audio.url,{...audio}]));
+  assert.doesNotThrow(()=>checkTrialEffects(effects,byPath));
+  const {micReady,...missing}=effects;
+  assert.throws(()=>checkTrialEffects(missing,byPath),/all five/);
+  assert.throws(()=>checkTrialEffects({...effects,micReady:{...micReady,bytes:3970}},byPath),/micReady/);
+  assert.throws(()=>checkTrialEffects({...effects,micReady:{...micReady,duration:Infinity}},byPath),/micReady/);
+  assert.throws(()=>checkTrialEffects({...effects,micReady:effects.pass},byPath),/micReady/);
+  assert.throws(()=>checkTrialEffects(effects,byPath,new Set([effects.complete.sha256])),/complete/);
 });
 
 test('a trial media manifest binds its exact catalog entries and checks published bytes',t=>{

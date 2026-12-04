@@ -123,4 +123,5 @@ if(neuralUpgrade){
  }
  if(!fs.existsSync(path.join(build,'trial-vad',resources.key,'neural-vad-worker.js')))throw Error('Missing isolated VAD worker');
 }
-console.log(JSON.stringify({...release,legacyLessonsAndImagesBundled:false,trialMediaFiles:trialFiles.length},null,2));
+console.log(JSON.stringify({...release,legacyLessonsAndImagesBundled:false,trialMediaFiles:trialFiles.length,
+ trialEffectFiles:Object.keys(feedback?.effects??{}).length},null,2));

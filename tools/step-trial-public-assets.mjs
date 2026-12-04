@@ -5,8 +5,10 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v24';
+export const formalPilotRevision = 'step-trial-20261201-v25';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
+export const trialEffectNames = Object.freeze(['pass', 'celebrate', 'softRetry', 'complete', 'micReady']);
+const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', formalPilotRevision]);
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -62,13 +64,13 @@ export function readTrialMedia(directory) {
     'Public manifest contains different lessons from the isolated catalog');
   const pools = index.openRetryFeedback;
   let feedback;
-  if (index.feedbackPools || index.revision === formalPilotRevision || byPath.has(feedbackPath)) {
+  if (index.feedbackPools || openingRevisions.has(index.revision) || byPath.has(feedbackPath)) {
     const listed = byPath.get(feedbackPath), descriptor = index.feedbackPools;
     assert(listed && descriptor?.path === feedbackPath && descriptor.sha256 === listed.sha256 &&
       descriptor.bytes === listed.bytes && pools === undefined, 'Invalid shared feedback manifest binding');
     feedback = JSON.parse(readTrialAsset(directory, listed));
     assert.equal(feedback.schema, 'snow-speaks.step-feedback-pools/1');
-    const limits = [formalPilotRevision,'step-trial-20261201-v23'].includes(index.revision)
+    const limits = openingRevisions.has(index.revision)
       ? {...poolLimits,opening:[10,15,4,14]}
       : poolLimits;
     assert.deepEqual(Object.keys(feedback.pools).sort(), Object.keys(limits).sort(), 'Invalid public feedback categories');
@@ -103,6 +105,12 @@ export function readTrialMedia(directory) {
       assert(!Object.hasOwn(lesson,'feedback') && !lesson.steps.some(step => step.practice?.feedbackKey),
         'Lesson repeats shared trial guidance: '+name);
     }
+    if (feedback.effects !== undefined || index.revision === formalPilotRevision) {
+      checkTrialEffects(feedback.effects, byPath, hashes);
+      for (const audio of Object.values(feedback.effects)) {
+        readTrialAsset(directory, byPath.get(audio.url));
+      }
+    }
   }
   if (pools !== undefined) {
     const hashes = new Set();
@@ -127,10 +135,26 @@ export function readTrialMedia(directory) {
   return {manifest, manifestBytes, index, feedback};
 }
 
+export function checkTrialEffects(effects, byPath, voiceHashes = new Set()) {
+  assert(effects && !Array.isArray(effects) &&
+    Object.keys(effects).sort().join(',') === [...trialEffectNames].sort().join(','),
+  'Trial effects must list all five recordings');
+  const hashes = new Set(voiceHashes);
+  for (const name of trialEffectNames) {
+    const audio = effects[name], entry = byPath.get(audio?.url);
+    assert(audio && digest.test(audio.sha256) && audio.url === 'media/' + audio.sha256 + '.mp3' &&
+      entry?.sha256 === audio.sha256 && entry.bytes === audio.bytes &&
+      Number.isSafeInteger(audio.bytes) && audio.bytes > 0 && audio.bytes <= 32768 &&
+      Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration <= 1.5 &&
+      !hashes.has(audio.sha256), 'Invalid trial effect recording: ' + name);
+    hashes.add(audio.sha256);
+  }
+}
+
 export function checkTrialReleaseScope(revision, index) {
   const ids = index.lessons.map(entry => entry.id);
   if (revision === formalPilotRevision || ids.some(id => !/^[a-z-]+$/.test(id))) {
-    assert([formalPilotRevision, 'step-trial-20261201-v21', 'step-trial-20261201-v22','step-trial-20261201-v23'].includes(revision), 'Formal pilot is scoped to its isolated release');
+    assert(openingRevisions.has(revision) || ['step-trial-20261201-v21', 'step-trial-20261201-v22'].includes(revision), 'Formal pilot is scoped to its isolated release');
     assert.deepEqual(ids, formalPilotIds, 'Only the authorized pilot lessons may enter this release');
   }
 }

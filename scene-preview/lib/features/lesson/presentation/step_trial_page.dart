@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/avatar/avatar_view.dart';
+import '../../../core/avatar/scene/step_audio.dart';
 import '../../auth/auth_api.dart';
 import '../../settings/application/app_settings.dart';
 import '../../settings/presentation/settings_panel.dart';
@@ -14,6 +15,7 @@ import '../application/leo_classroom_address.dart';
 import '../application/trial_address_cache.dart';
 import '../application/trial_feedback_deck.dart';
 import '../application/step_asset_reader.dart';
+import '../application/step_player.dart';
 import '../application/trial_feedback_bank.dart';
 import 'guided_classroom_panel.dart' show GuidedModelAnswerText;
 import 'ipa_text.dart';
@@ -64,6 +66,7 @@ class _StepTrialPageState extends State<StepTrialPage>
       widget.assetReader ??
       RemoteStepAssetReader(_root, client: widget.auth.client);
   late final _feedbackBank = TrialFeedbackBank(_assetReader);
+  StepAudioPlayer? _effectPreloader;
   List<Map<String, dynamic>> _catalog = [];
   Map<String, dynamic> _openRetryPools = const {};
   TrialFeedbackDeck? _openRetryDeck;
@@ -105,7 +108,12 @@ class _StepTrialPageState extends State<StepTrialPage>
           _feedbackBank
               .load(feedback)
               .then((_) {
-                if (mounted) _session?.warmFeedback();
+                if (!mounted) return;
+                if (_feedbackBank.effects.isNotEmpty) {
+                  final preloader = _effectPreloader ??= StepAudioPlayer();
+                  unawaited(StepPlayer.warmEffects(preloader, _feedbackBank));
+                }
+                _session?.warmFeedback();
               })
               .catchError((Object _) {}),
         );
@@ -510,6 +518,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     _addressCache.dispose();
     _settings.removeListener(_applySettings);
     _settings.dispose();
+    unawaited(_effectPreloader?.dispose());
     _feedbackBank.dispose();
     _assetReader.dispose();
     if (widget.sharedController == null) _avatar.dispose();
