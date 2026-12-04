@@ -15,35 +15,47 @@ import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
 import 'package:snow_speaks/features/lesson/presentation/trial_classroom_light.dart';
 
 void main() {
-  testWidgets('welcome snow pauses behind a modal and in the background', (tester) async {
+  testWidgets('welcome snow pauses behind a modal and in the background', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
-    final auth = AuthApi(origin: Uri.parse('https://example.test'),
-        client: MockClient((_) async => http.Response('{}', 404)));
+    final auth = AuthApi(
+      origin: Uri.parse('https://example.test'),
+      client: MockClient((_) async => http.Response('{}', 404)),
+    );
     final avatar = LessonController();
+    final snowPaused = ValueNotifier<bool>(false);
     addTearDown(auth.dispose);
     addTearDown(avatar.dispose);
+    addTearDown(snowPaused.dispose);
     final binding = tester.binding;
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpWidget(MaterialApp(home: StepTrialPage(auth: auth, sharedController: avatar)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StepTrialPage(
+          auth: auth,
+          sharedController: avatar,
+          snowfallPaused: snowPaused,
+        ),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 100));
-    final snow = find.byType(SnowfallAtmosphere);
-    SnowfallAtmosphere state() => tester.widget<SnowfallAtmosphere>(snow);
-    expect(state().enabled, true);
-    expect(state().paused, false);
+    expect(find.byType(SnowfallAtmosphere), findsNothing);
+    expect(snowPaused.value, false);
     await tester.tap(find.byTooltip('课程'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 280));
-    expect(state().paused, true);
+    expect(snowPaused.value, true);
     await tester.tap(find.byTooltip('关闭'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(state().paused, false);
+    expect(snowPaused.value, false);
     binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
-    expect(state().paused, true);
+    expect(snowPaused.value, true);
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
-    expect(state().paused, false);
+    expect(snowPaused.value, false);
     await tester.pumpWidget(const SizedBox());
   });
 

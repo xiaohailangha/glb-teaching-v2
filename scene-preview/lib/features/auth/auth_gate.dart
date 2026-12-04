@@ -36,6 +36,7 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   static const _stepTrial = bool.fromEnvironment('SNOW_STEP_TRIAL');
   late final shared = widget.controller ?? LessonController();
+  final _trialSnowfallPaused = ValueNotifier<bool>(false);
   int sceneAttempt = 0;
   bool waitingForScene = false;
   bool pendingGuest = false;
@@ -391,6 +392,7 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   void dispose() {
+    _trialSnowfallPaused.dispose();
     timer?.cancel();
     shared.resourceTick.removeListener(_sceneChanged);
     if (widget.controller == null) shared.dispose();
@@ -436,6 +438,9 @@ class _AuthGateState extends State<AuthGate> {
                       key: ValueKey(sceneAttempt),
                       controller: shared,
                       teachingLayout: inLesson,
+                      snowfallPaused: inLesson && _stepTrial
+                          ? _trialSnowfallPaused
+                          : null,
                     ),
                   ),
                 if (inLesson && _stepTrial)
@@ -445,6 +450,7 @@ class _AuthGateState extends State<AuthGate> {
                     auth: api,
                     onLeave: _leave,
                     sharedController: shared,
+                    snowfallPaused: _trialSnowfallPaused,
                   ),
                 if (inLesson && !_stepTrial)
                   LessonPage(

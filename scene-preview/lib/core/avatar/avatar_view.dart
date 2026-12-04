@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_scene/scene.dart';
 
 import '../../features/lesson/application/lesson_controller.dart';
@@ -8,6 +9,7 @@ import 'scene/scene_runtime.dart';
 import 'scene/browser_graphics.dart';
 import '../../features/lesson/presentation/lesson_layout.dart';
 import '../../features/lesson/presentation/lesson_fireworks.dart';
+import '../../features/lesson/presentation/snowfall_atmosphere.dart';
 
 class AvatarView extends StatefulWidget {
   const AvatarView({
@@ -15,10 +17,12 @@ class AvatarView extends StatefulWidget {
     required this.controller,
     this.welcome = false,
     this.teachingLayout = true,
+    this.snowfallPaused,
   });
   final bool welcome;
   final bool teachingLayout;
   final LessonController controller;
+  final ValueListenable<bool>? snowfallPaused;
   @override
   State<AvatarView> createState() => _AvatarViewState();
 }
@@ -99,7 +103,9 @@ class _AvatarViewState extends State<AvatarView>
         runtime.centeredTeaching = widget.teachingLayout;
         runtime.background.enabled = !widget.teachingLayout;
         runtime.background.reduced = MediaQuery.disableAnimationsOf(context);
-        if (!runtime.loaded || _graphicsLost) {
+        final showScene = runtime.loaded && !_graphicsLost;
+        final snow = widget.snowfallPaused;
+        if (!showScene && snow == null) {
           return const SizedBox.expand();
         }
         return DecoratedBox(
@@ -113,6 +119,14 @@ class _AvatarViewState extends State<AvatarView>
           ),
           child: Stack(
             children: [
+              if (snow != null)
+                Positioned.fill(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: snow,
+                    builder: (context, paused, _) =>
+                        SnowfallAtmosphere(paused: paused || !_foreground),
+                  ),
+                ),
               if (widget.teachingLayout)
                 Positioned.fill(
                   child: ValueListenableBuilder<int?>(
@@ -122,21 +136,22 @@ class _AvatarViewState extends State<AvatarView>
                         : LessonFireworks(key: ValueKey(seed), seed: seed),
                   ),
                 ),
-              Positioned.fromRect(
-                rect: area,
-                child: IgnorePointer(
-                  child: RepaintBoundary(
-                    child: SceneView(
-                      runtime.scene,
-                      onTick: runtime.tick,
-                      cameraBuilder: (_) => runtime.camera(),
-                      pixelRatio: 1,
-                      maxFrameRate: runtime.targetFps,
-                      autoTick: _foreground,
+              if (showScene)
+                Positioned.fromRect(
+                  rect: area,
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: SceneView(
+                        runtime.scene,
+                        onTick: runtime.tick,
+                        cameraBuilder: (_) => runtime.camera(),
+                        pixelRatio: 1,
+                        maxFrameRate: runtime.targetFps,
+                        autoTick: _foreground,
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         );

@@ -816,6 +816,9 @@ class _Vocabulary extends StatelessWidget {
           c is LessonSession && columns == 3 && rows >= 2 && current.length == 4
           ? 2
           : columns;
+      final queueLabel = c is LessonSession && c.vocabularyPlaying
+          ? '停止词表连播'
+          : '连播本课核心词';
       final title = SizedBox(
         height: titleHeight,
         child: Row(
@@ -837,20 +840,29 @@ class _Vocabulary extends StatelessWidget {
               style: TextStyle(fontSize: t.caption, color: Colors.white54),
             ),
             if (c is LessonSession)
-              IconButton(
-                constraints: BoxConstraints.tightFor(
-                  width: 36,
-                  height: titleHeight,
-                ),
-                padding: EdgeInsets.zero,
-                tooltip: c.vocabularyPlaying ? '停止词表连播' : '连播本课核心词',
-                onPressed: c.toggleVocabularyPlayback,
-                color: _mint,
-                iconSize: 22,
-                icon: Icon(
-                  c.vocabularyPlaying
-                      ? Icons.stop_rounded
-                      : Icons.play_arrow_rounded,
+              Semantics(
+                identifier: 'trial-vocabulary-autoplay',
+                button: true,
+                label: queueLabel,
+                onTap: c.toggleVocabularyPlayback,
+                child: Tooltip(
+                  message: queueLabel,
+                  excludeFromSemantics: true,
+                  child: IconButton(
+                    constraints: BoxConstraints.tightFor(
+                      width: 36,
+                      height: titleHeight,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onPressed: c.toggleVocabularyPlayback,
+                    color: _mint,
+                    iconSize: 22,
+                    icon: Icon(
+                      c.vocabularyPlaying
+                          ? Icons.stop_rounded
+                          : Icons.play_arrow_rounded,
+                    ),
+                  ),
                 ),
               ),
           ],

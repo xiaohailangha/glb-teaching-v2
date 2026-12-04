@@ -14,7 +14,6 @@ class AppSettings extends ChangeNotifier {
   bool showCaptions = true;
   bool soundEffects = true;
   bool haptics = true;
-  bool snowfall = true;
   bool _disposed = false;
   int _revision = 0;
   Future<void> _saveQueue = Future.value();
@@ -40,7 +39,6 @@ class AppSettings extends ChangeNotifier {
       showCaptions = store.getBool('lesson.showCaptions') ?? true;
       soundEffects = store.getBool('lesson.soundEffects') ?? true;
       haptics = store.getBool('lesson.haptics') ?? true;
-      snowfall = store.getBool('lesson.snowfall') ?? true;
       notifyListeners();
       await _requestPlatformRate();
     } catch (_) {
@@ -54,21 +52,18 @@ class AppSettings extends ChangeNotifier {
     bool? captions,
     bool? soundEffects,
     bool? haptics,
-    bool? snowfall,
   }) async {
     preset = quality ?? preset;
     adaptive = automatic ?? adaptive;
     showCaptions = captions ?? showCaptions;
     this.soundEffects = soundEffects ?? this.soundEffects;
     this.haptics = haptics ?? this.haptics;
-    this.snowfall = snowfall ?? this.snowfall;
     _revision++;
     saveError = null;
     notifyListeners();
     final qualityName = preset.name, auto = adaptive;
     final subtitles = showCaptions;
     final sounds = this.soundEffects, vibration = this.haptics;
-    final snow = this.snowfall;
     _saveQueue = _saveQueue.then((_) async {
       try {
         final store = await SharedPreferences.getInstance();
@@ -80,13 +75,11 @@ class AppSettings extends ChangeNotifier {
         );
         final savedSounds = await store.setBool('lesson.soundEffects', sounds);
         final savedHaptics = await store.setBool('lesson.haptics', vibration);
-        final savedSnow = await store.setBool('lesson.snowfall', snow);
         if (!saved ||
             !savedAuto ||
             !savedCaptions ||
             !savedSounds ||
-            !savedHaptics ||
-            !savedSnow) {
+            !savedHaptics) {
           throw StateError('save failed');
         }
       } catch (_) {

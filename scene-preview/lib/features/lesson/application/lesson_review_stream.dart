@@ -30,7 +30,9 @@ class LessonReviewStream extends ValueNotifier<String> {
   String _draft = '';
 
   int _length(String text) => text.replaceAll(_whitespace, '').runes.length;
-  void showOffline(String text) {
+  void showOffline(String text) => _showFinal(text);
+
+  void _showFinal(String text) {
     _final = true;
     _reveal(text);
   }
@@ -179,7 +181,7 @@ class LessonReviewStream extends ValueNotifier<String> {
         if (payload.containsKey('review')) {
           final review = _accepted(payload);
           if (review != null) {
-            showOffline(review);
+            _showFinal(review);
             return;
           }
           break;

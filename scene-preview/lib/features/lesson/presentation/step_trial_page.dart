@@ -29,7 +29,6 @@ import 'live_speech_caption.dart';
 import 'teaching_engine_panel.dart';
 import 'trial_presentation.dart';
 import 'trial_classroom_light.dart';
-import 'snowfall_atmosphere.dart';
 
 /// Independently built trial surface; it never creates LearningSync or writes
 /// course activity. The AuthGate keeps ownership of the existing live avatar.
@@ -42,6 +41,7 @@ class StepTrialPage extends StatefulWidget {
     this.onLeave,
     this.root,
     this.assetReader,
+    this.snowfallPaused,
   });
   final LessonController? sharedController;
   final LearnerAccount? account;
@@ -49,6 +49,7 @@ class StepTrialPage extends StatefulWidget {
   final Future<void> Function()? onLeave;
   final Uri? root;
   final StepAssetReader? assetReader;
+  final ValueNotifier<bool>? snowfallPaused;
   @override
   State<StepTrialPage> createState() => _StepTrialPageState();
 }
@@ -86,7 +87,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   LessonSession? _session;
   bool _loading = true, _overlay = false;
   bool _snowPortrait = false, _snowBackground = false;
-  final _snowState = ValueNotifier((enabled: true, paused: false));
+  late final _snowPaused = widget.snowfallPaused ?? ValueNotifier<bool>(false);
   String _loadError = '';
   String? _renderSettings;
 
@@ -98,7 +99,9 @@ class _StepTrialPageState extends State<StepTrialPage>
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _snowBackground =
         lifecycle != null && lifecycle != AppLifecycleState.resumed;
-    _syncSnow();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncSnow();
+    });
     _settings.addListener(_applySettings);
     unawaited(_settings.load());
     unawaited(_loadCatalog());
@@ -421,7 +424,6 @@ class _StepTrialPageState extends State<StepTrialPage>
   }, reason: 'settings');
 
   void _applySettings() {
-    _syncSnow();
     _session?.setFeedbackPreferences(
       soundEffects: _settings.soundEffects,
       haptics: _settings.haptics,
@@ -433,10 +435,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   }
 
   void _syncSnow() {
-    _snowState.value = (
-      enabled: _settings.snowfall,
-      paused: _overlay || _snowBackground || _snowPortrait,
-    );
+    _snowPaused.value = _overlay || _snowBackground || _snowPortrait;
   }
 
   void _resume() {
@@ -482,7 +481,8 @@ class _StepTrialPageState extends State<StepTrialPage>
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (widget.sharedController == null) AvatarView(controller: _avatar),
+        if (widget.sharedController == null)
+          AvatarView(controller: _avatar, snowfallPaused: _snowPaused),
         if (current == null)
           Positioned.fromRect(
             rect: layout.reading,
@@ -535,33 +535,19 @@ class _StepTrialPageState extends State<StepTrialPage>
         ),
       ),
     );
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (_session == null)
-          content
-        else
-          LandscapeClassroom(
-            onPortrait: () {
-              _snowPortrait = true;
-              _syncSnow();
-              _session?.pauseForOverlay(reason: 'portrait');
-            },
-            onLandscape: () {
-              _snowPortrait = false;
-              _syncSnow();
-              _resume();
-            },
-            child: content,
-          ),
-        Positioned.fill(
-          child: ValueListenableBuilder(
-            valueListenable: _snowState,
-            builder: (context, snow, _) =>
-                SnowfallAtmosphere(enabled: snow.enabled, paused: snow.paused),
-          ),
-        ),
-      ],
+    if (_session == null) return content;
+    return LandscapeClassroom(
+      onPortrait: () {
+        _snowPortrait = true;
+        _syncSnow();
+        _session?.pauseForOverlay(reason: 'portrait');
+      },
+      onLandscape: () {
+        _snowPortrait = false;
+        _syncSnow();
+        _resume();
+      },
+      child: content,
     );
   }
 
@@ -573,7 +559,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     _addressCache.dispose();
     _settings.removeListener(_applySettings);
     _settings.dispose();
-    _snowState.dispose();
+    if (widget.snowfallPaused == null) _snowPaused.dispose();
     unawaited(_effectPreloader?.dispose());
     _feedbackBank.dispose();
     _assetReader.dispose();
