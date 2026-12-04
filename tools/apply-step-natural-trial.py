@@ -418,6 +418,10 @@ WantedBy=multi-user.target
         require(status == 401, 'Read-only shared login store is unavailable')
         require(http('/api/auth/learning/progress', 5298)[0] == 404, 'Trial process exposes formal learning route')
         require(processes() == base['processes'], 'Formal/admin process changed before cutover')
+        if weather_routing:
+            weather_route = '/api/auth/guided/trial-atmosphere'
+            status, data, _ = http(weather_route, 5298)
+            require(status == 401 and json.loads(data) == {'mode': 'none'}, 'Trial weather auth boundary is unavailable on 5298')
         if upgrade and not weather_routing:
             require(manifest['nginxCandidate'] == manifest['nginxOriginal'], 'Upgrade must preserve Nginx bytes')
         else:
@@ -429,6 +433,21 @@ WantedBy=multi-user.target
                 raise
             routed = True
             run(['systemctl', 'reload', 'nginx'])
+        if weather_routing:
+            # Nginx reload is asynchronous. Wait until a new TLS connection
+            # reaches the ready exact location before switching the trial UI.
+            status = None
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                try:
+                    status, data, _ = http(weather_route, timeout=2)
+                    if status == 401 and json.loads(data) == {'mode': 'none'}:
+                        break
+                except (OSError, ValueError):
+                    pass
+                time.sleep(0.25)
+            else:
+                raise RuntimeError(f'Public trial weather route did not become ready (HTTP {status})')
         os.rename(TRIAL, rollback / 'web-v6')
         try:
             os.rename(candidate, TRIAL)
@@ -441,8 +460,9 @@ WantedBy=multi-user.target
         require(release['bootstrapFile'].encode() in http('/scene/step-trial/index.html')[1], 'Public bootstrap differs')
         require(http('/internal/step-trial-health')[0] == 404, 'Internal trial health leaked publicly')
         if weather_routing:
-            status, data, _ = http('/api/auth/guided/trial-atmosphere')
-            require(status == 401 and json.loads(data) == {'mode': 'none'}, 'Public trial weather auth boundary is unavailable')
+            status, data, _ = http(weather_route)
+            require(status == 401 and json.loads(data) == {'mode': 'none'},
+                    f'Public trial weather auth boundary is unavailable (HTTP {status})')
         for route in ['/api/auth/guided/step-oral', '/api/auth/guided/judge-open', '/api/auth/guided/lesson-review', '/api/auth/guided/address-prefetch']:
             require(http(route, method='POST', body=b'{}', headers={'Content-Type': 'application/json'})[0] == 401, 'Trial route auth boundary is unavailable: ' + route)
         ws = subprocess.run(['curl', '-sS', '--http1.1', '--max-time', '5', '-o', '/dev/null', '-w', '%{http_code}', '-H', 'Origin: https://www.pillrill.com', '-H', 'Connection: Upgrade', '-H', 'Upgrade: websocket', '-H', 'Sec-WebSocket-Version: 13', '-H', 'Sec-WebSocket-Key: MTIzNDU2Nzg5MDEyMzQ1Ng==', 'https://www.pillrill.com/api/auth/guided/live'], capture_output=True, text=True)
