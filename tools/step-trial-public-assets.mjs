@@ -5,10 +5,11 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v25';
+export const formalPilotRevision = 'step-trial-20261201-v26';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 export const trialEffectNames = Object.freeze(['pass', 'celebrate', 'softRetry', 'complete', 'micReady']);
-const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', formalPilotRevision]);
+const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', formalPilotRevision]);
+const effectsRevisions = new Set(['step-trial-20261201-v25', formalPilotRevision]);
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -73,6 +74,7 @@ export function readTrialMedia(directory) {
     const limits = openingRevisions.has(index.revision)
       ? {...poolLimits,opening:[10,15,4,14]}
       : poolLimits;
+    if (index.revision === formalPilotRevision) limits.idleNudge = [50,50,5,10];
     assert.deepEqual(Object.keys(feedback.pools).sort(), Object.keys(limits).sort(), 'Invalid public feedback categories');
     const hashes = new Set(), texts = new Set(), ids = new Set();
     for (const [category,[minimum,maximum,shortest,longest]] of Object.entries(limits)) {
@@ -87,6 +89,7 @@ export function readTrialMedia(directory) {
           han >= shortest && han <= longest && !texts.has(text) &&
           Number.isFinite(audio?.duration) && audio.duration > 0 &&
           (category !== 'openReference' || audio.duration >= 1.2 && audio.duration <= 2) &&
+          (category !== 'idleNudge' || audio.duration >= 1.2 && audio.duration <= 1.8) &&
           audio.url === 'media/'+audio.sha256+'.mp3' && entry?.sha256 === audio.sha256 &&
           entry.bytes === audio.bytes && !hashes.has(audio.sha256), 'Invalid feedback recording: '+clip.id);
         assert.deepEqual(clip.captionTimeline, [[0,text]]);
@@ -105,7 +108,7 @@ export function readTrialMedia(directory) {
       assert(!Object.hasOwn(lesson,'feedback') && !lesson.steps.some(step => step.practice?.feedbackKey),
         'Lesson repeats shared trial guidance: '+name);
     }
-    if (feedback.effects !== undefined || index.revision === formalPilotRevision) {
+    if (feedback.effects !== undefined || effectsRevisions.has(index.revision)) {
       checkTrialEffects(feedback.effects, byPath, hashes);
       for (const audio of Object.values(feedback.effects)) {
         readTrialAsset(directory, byPath.get(audio.url));

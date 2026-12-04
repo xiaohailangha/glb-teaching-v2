@@ -43,7 +43,7 @@ class StepWebEffects {
       gain,
       start,
       end,
-      drainOutput ? _micOutputTail() : Duration.zero,
+      drainOutput ? outputTail() : Duration.zero,
     );
     try {
       gain.gain.setValueAtTime(0, start);
@@ -65,7 +65,7 @@ class StepWebEffects {
     await run.finished.future;
   }
 
-  Duration _micOutputTail() {
+  Duration outputTail() {
     var latency = 0.0;
     try {
       latency = context.baseLatency + context.outputLatency;

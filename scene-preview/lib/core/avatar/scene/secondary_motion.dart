@@ -6,6 +6,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 import 'authored_tracks.dart';
 import 'teaching_math.dart';
 import 'intent_motion.dart';
+import 'trial_motion.dart';
 
 // Mirror the authored Three.js XYZ rotations into Scene's left-handed basis.
 vm.Quaternion authoredRotation(double x, double y, double z) {
@@ -112,6 +113,7 @@ class SecondaryMotion {
     final nodes = descendants(model),
         byName = {for (final n in nodes) n.name: n};
     head = byName[rig['head']];
+    chest = byName['DEF-Spine4'];
     eyes = [
       for (final name in rig['eyes'] as List)
         if (byName[name] != null) byName[name]!,
@@ -124,6 +126,14 @@ class SecondaryMotion {
     headParts = [
       for (final node in nodes)
         if (parts.contains(node.name)) BonePose(node),
+    ];
+    chestJoints = [
+      for (final n in nodes)
+        if (parts.contains(n.name) ||
+            RegExp(
+              r'^DEF-(Spine4$|Neck|Shoulder\.|UpperArm_|Forearm_|Wrist\.|Finger)',
+            ).hasMatch(n.name))
+          n,
     ];
     for (final item in rig['hair'] as List) {
       final node = byName[item['name']];
@@ -149,6 +159,21 @@ class SecondaryMotion {
         arms.add((
           side: side,
           elbow: elbow,
+          upper: byName['DEF-UpperArm_1.$side'],
+          wrist: byName['DEF-Wrist.$side'],
+          upperJoints: [
+            for (final n in nodes)
+              if (n.name.endsWith('.$side') &&
+                  RegExp(r'^DEF-(UpperArm_|Forearm_|Wrist\.|Finger)')
+                      .hasMatch(n.name))
+                n,
+          ],
+          handJoints: [
+            for (final n in nodes)
+              if (n.name.endsWith('.$side') &&
+                  RegExp(r'^DEF-(Wrist\.|Finger)').hasMatch(n.name))
+                n,
+          ],
           records: [
             for (final n in nodes)
               if (n.name.endsWith(side) &&
@@ -167,13 +192,25 @@ class SecondaryMotion {
     ];
   }
   final Node model;
-  Node? head;
+  Node? head, chest;
+  late final List<Node> chestJoints;
   late List<Node> eyes;
   late List<BonePose> headParts, smoothed;
   final hair = <String, HairRecord>{};
   final headAnchors = <Node, vm.Vector3>{};
   final eyeBindRotations = <Node, vm.Quaternion>{};
-  final arms = <({String side, Node elbow, List<BonePose> records})>[];
+  final arms =
+      <
+        ({
+          String side,
+          Node elbow,
+          Node? upper,
+          Node? wrist,
+          List<Node> upperJoints,
+          List<Node> handJoints,
+          List<BonePose> records,
+        })
+      >[];
   final saved = <Node, BonePose>{};
   vm.Quaternion? lastHeadWorld;
   double time = 0,
@@ -198,6 +235,13 @@ class SecondaryMotion {
     saved.putIfAbsent(n, () => BonePose(n));
   }
 
+  void _turnJoint(Node node, vm.Vector3 pivot, vm.Quaternion rotation) {
+    remember(node);
+    node.position =
+        rotateAttachedVector(rotation, node.position - pivot) + pivot;
+    node.rotation = rotation * node.rotation;
+  }
+
   void update(
     double dt,
     Map<String, double> w, {
@@ -208,6 +252,7 @@ class SecondaryMotion {
     double? storyTime,
     double stageElapsed = 0,
     double reactionNod = 0,
+    TrialPose? trialPose,
   }) {
     final authoredHeadInverse = head == null
         ? null
@@ -292,7 +337,7 @@ class SecondaryMotion {
           ? 0
           : storyTime != null
           ? (track('turn', t) - .30) * .20
-          : intent.head,
+          : intent.head + (trialPose?.headYaw ?? 0),
       20,
       dt,
     );
@@ -302,7 +347,7 @@ class SecondaryMotion {
           ? 0
           : storyTime != null
           ? track('lean', t) * .5
-          : intent.roll,
+          : intent.roll + (trialPose?.headRoll ?? 0),
       18,
       dt,
     );
@@ -312,7 +357,7 @@ class SecondaryMotion {
           ? 0
           : storyTime != null
           ? track('nod', t)
-          : intent.pitch + reactionNod,
+          : intent.pitch + reactionNod + (trialPose?.headPitch ?? 0),
       24,
       dt,
     );
@@ -322,6 +367,14 @@ class SecondaryMotion {
       breathingOffset(time) - .004 * math.pow(math.sin(spin * .5), 2),
       0,
     );
+    if (chest case final center?
+        when trialPose != null && trialPose.chest.abs() > .0001) {
+      final pivot = center.position.clone();
+      final q = authoredRotation(trialPose.chest, 0, 0);
+      for (final joint in chestJoints) {
+        _turnJoint(joint, pivot, q);
+      }
+    }
     if (head != null) {
       final pivot = head!.position - vm.Vector3(0, .035, 0),
           q = authoredRotation(pitch, headYaw, roll);
@@ -333,6 +386,37 @@ class SecondaryMotion {
       }
     }
     for (final arm in arms) {
+      if (trialPose != null) {
+        final left = arm.side == 'L';
+        final angles = left ? trialPose.left : trialPose.right;
+        final spread = left ? angles.upper + 1.32 : 1.32 - angles.upper;
+        if (arm.upper case final shoulder? when spread > .0001) {
+          final pivot = shoulder.position.clone();
+          final outside = (pivot.x - (chest?.position.x ?? 0)).sign;
+          final q = authoredRotation(-spread * .6, 0, spread * outside);
+          for (final joint in arm.upperJoints) {
+            _turnJoint(joint, pivot, q);
+          }
+        }
+        final flex = angles.forearm + .08;
+        if (flex > .0001) {
+          final pivot = arm.elbow.position.clone();
+          final q = authoredRotation(-flex, 0, flex * (left ? -.09 : .09));
+          for (final record in arm.records) {
+            _turnJoint(record.node, pivot, q);
+          }
+        }
+        if (arm.wrist case final wrist? when angles.wrist.abs() > .0001) {
+          final pivot = wrist.position.clone();
+          final q = left
+              ? authoredRotation(0, angles.wrist, 0)
+              : authoredRotation(0, 0, angles.wrist);
+          for (final joint in arm.handJoints) {
+            _turnJoint(joint, pivot, q);
+          }
+        }
+        continue;
+      }
       final shift = arm.side == 'L' ? 0.30 : 0.0;
       final target = storyTime == null
           ? (emoting
@@ -406,7 +490,7 @@ class SecondaryMotion {
         gaze,
         storyTime != null
             ? boundedGaze((track('turn', t + .1) - .30) * .4)
-            : intent.gaze,
+            : boundedGaze(intent.gaze + (trialPose?.gaze ?? 0)),
         45,
         dt,
       );

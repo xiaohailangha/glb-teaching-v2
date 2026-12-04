@@ -59,6 +59,12 @@ class _Player extends Fake implements StepPlayer {
   String route = 'auto';
   bool disposed = false;
   Completer<void>? preparationBarrier;
+  Completer<void>? drainBarrier;
+  @override
+  Future<void> drainOutput() async {
+    await drainBarrier?.future;
+  }
+
   @override
   bool prepared = false;
   @override
@@ -211,6 +217,8 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   final voiceDetected = ValueNotifier<bool>(false);
   @override
+  bool get canIdleNudge => active.value && !voiceDetected.value && !_paused;
+  @override
   void setTeacherPlaying(bool playing) => teacherPlaying = playing;
   @override
   Future<void> prepareCapture() async {
@@ -362,6 +370,9 @@ class _Rig {
     String courseId = 'trial-pen',
     Map<String, dynamic>? Function()? readyAddresses,
     MockClient? client,
+    Duration idleNudgeDelay = const Duration(milliseconds: 7500),
+    Duration wordPlaybackGap = const Duration(milliseconds: 800),
+    List<Map<String, dynamic>> extraVocabulary = const [],
   }) {
     api = AuthApi(
       origin: Uri.parse('https://example.test'),
@@ -404,6 +415,7 @@ class _Rig {
             'wordClass': '名词',
             'replayKey': 'pen',
           },
+          ...extraVocabulary,
         ],
       },
       openRetryPools: openRetryPools,
@@ -411,6 +423,8 @@ class _Rig {
       readyAddresses: readyAddresses,
       nickname: nickname,
       leoAddress: leoAddress,
+      idleNudgeDelay: idleNudgeDelay,
+      wordPlaybackGap: wordPlaybackGap,
       haptics: haptics,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
@@ -532,6 +546,110 @@ TrialFeedbackBank _testBank(Map<String, dynamic> pools) => TrialFeedbackBank(
 )..deck = TrialFeedbackDeck(pools);
 
 void main() {
+  test('idle nudges suspend capture, wait out audio and stop after two on the same prompt', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      feedbackBank: _testBank({
+        'idleNudge': [_audio('nudge-1'), _audio('nudge-2'), _audio('nudge-3')],
+      }),
+      idleNudgeDelay: const Duration(milliseconds: 22),
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    expect(rig.avatar.renderIdle, false);
+    await Future<void>.delayed(const Duration(milliseconds: 45));
+    expect(rig.player.plays, hasLength(1));
+    expect(rig.speaking.active.value, false);
+    expect(rig.speaking.suspended, hasLength(1));
+    final drain = rig.player.drainBarrier = Completer<void>();
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.speaking.resumeAttempts, isEmpty);
+    drain.complete();
+    await _flush();
+    expect(rig.speaking.active.value, true);
+    await Future<void>.delayed(const Duration(milliseconds: 45));
+    expect(rig.player.plays, hasLength(2));
+    expect(rig.player.plays.map((play) => play.id).toSet(), hasLength(2));
+    rig.player.plays.last.finish();
+    await Future<void>.delayed(const Duration(milliseconds: 45));
+    expect(rig.speaking.active.value, true);
+    expect(rig.player.plays, hasLength(2));
+  });
+
+  test('voice onset and overlay cancel the idle timer', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      feedbackBank: _testBank({
+        'idleNudge': [_audio('nudge')],
+      }),
+      idleNudgeDelay: const Duration(milliseconds: 18),
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.speaking.voiceDetected.value = true;
+    rig.speaking.voiceDetected.value = false;
+    await Future<void>.delayed(const Duration(milliseconds: 32));
+    expect(rig.player.plays, isEmpty);
+    rig.session.pauseForOverlay();
+    await Future<void>.delayed(const Duration(milliseconds: 32));
+    expect(rig.player.plays, isEmpty);
+  });
+
+  test('cached review replay and vocabulary queue keep playback route and allow interruptions', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      extraReplays: {
+        'hello there': {
+          ..._audio('line'),
+          'speech': {'text': 'Hello there!', 'lang': 'en'},
+        },
+        'ink': {
+          ..._audio('ink'),
+          'speech': {'text': 'ink', 'lang': 'en'},
+        },
+      },
+      extraVocabulary: const [
+        {'word': 'ink', 'replayKey': 'ink'},
+      ],
+      wordPlaybackGap: const Duration(milliseconds: 24),
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    rig.session.navigateCourse(1);
+    await _flush();
+    expect(
+      rig.session.reviewLinks('再说 Hello there!').single.key,
+      'hello there',
+    );
+    rig.session.previewReview('hello there');
+    await _flush();
+    expect(rig.player.events.last, 'voice:line:playback');
+    rig.player.plays.last.finish();
+    await _flush();
+    rig.session.navigateCourse(1);
+    rig.session.toggleVocabularyPlayback();
+    await _flush();
+    expect(rig.session.vocabularyWord, 'pen');
+    expect(rig.player.events.last, 'voice:replay-pen:playback');
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.session.vocabularyWord, 'pen');
+    await Future<void>.delayed(const Duration(milliseconds: 38));
+    expect(rig.session.vocabularyWord, 'ink');
+    expect(rig.player.events.last, 'voice:ink:playback');
+    rig.session.previewIpa('p');
+    await _flush();
+    expect(rig.session.vocabularyPlaying, false);
+    expect(rig.player.events.last, 'voice:ipa-p:playback');
+    rig.player.plays.last.finish();
+    rig.session.toggleVocabularyPlayback();
+    await _flush();
+    rig.session.navigateCourse(-1);
+    expect(rig.session.vocabularyPlaying, false);
+    expect(rig.session.vocabularyWord, isNull);
+  });
+
   test('summary releases the mic before playback mode, completion chime, and closing voice', () async {
     final rig = _Rig(
       [_practice('turn')],

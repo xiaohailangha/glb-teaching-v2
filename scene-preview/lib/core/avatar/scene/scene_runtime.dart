@@ -33,6 +33,7 @@ import 'lesson_resources.dart';
 import 'render_budget.dart';
 import 'narration_timing.dart';
 import 'trial_reaction.dart';
+import 'trial_motion.dart';
 import 'trial_vad_warmup.dart';
 
 class SceneRuntime extends ChangeNotifier {
@@ -692,7 +693,11 @@ class SceneRuntime extends ChangeNotifier {
     try {
       switch (c['type']) {
         case 'trial-react':
-          _trialReaction.trigger(c['kind'] as String? ?? 'neutral', now);
+          _trialReaction.trigger(
+            c['kind'] as String? ?? 'neutral',
+            now,
+            c['motion'] as TrialMotion?,
+          );
         case 'audio-position':
           (c['read'] as void Function(double))(
             loadingAudio ? 0.0 : speech.seconds,
@@ -1399,6 +1404,11 @@ class SceneRuntime extends ChangeNotifier {
 
   void applyProceduralPose(double dt) {
     if (!loaded) return;
+    final trialPose = _trialReaction.pose(now);
+    final talking =
+        playingAudio && !loadingAudio ||
+        (mode == 'curriculum' &&
+            (controller.guidedTrackClock?.call() ?? -1) >= 0);
     secondary?.update(
       dt.clamp(0.0, .06),
       motion.weights,
@@ -1408,11 +1418,17 @@ class SceneRuntime extends ChangeNotifier {
       phase: phase,
       storyTime: mode == 'story' ? now - phaseStarted : null,
       stageElapsed: now - phaseStarted,
-      reactionNod: _trialReaction.nod(now),
+      reactionNod: _trialReaction.motion == null ? _trialReaction.nod(now) : 0,
+      trialPose: trialPose,
     );
     // Apply after secondary facial motion so its idle emotion blend cannot
     // erase the live listening/correct-answer reaction. Articulation is kept.
-    _trialReaction.apply(motion.weights, now);
+    _trialReaction.apply(
+      motion.weights,
+      now,
+      pose: trialPose,
+      speaking: talking,
+    );
     for (final node in meshes) {
       final names = node.morphTargetNames;
       if (names.isEmpty) continue;

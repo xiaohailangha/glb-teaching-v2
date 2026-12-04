@@ -53,6 +53,7 @@ class StepPlayer {
   Future<void> playEffect(StepEffect effect) => _audio.playEffect(effect);
   Future<void> get effectsDrained => _audio.effectsDrained;
   void cancelEffects() => _audio.cancelEffects();
+  Future<void> drainOutput() => _audio.drainOutput();
 
   static Future<void> warmEffects(
     StepAudioPlayer audio,

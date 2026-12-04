@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_review_stream.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
+import 'package:snow_speaks/features/lesson/application/review_replay_links.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 import 'package:snow_speaks/features/lesson/application/step_board_state.dart';
 import 'package:snow_speaks/features/lesson/domain/course_catalog.dart';
@@ -32,6 +33,8 @@ class _Speaking extends Fake implements SpeakingSession {
   @override
   final voiceDetected = ValueNotifier<bool>(false);
   @override
+  final micLevel = ValueNotifier<double>(0);
+  @override
   void dispose() {
     transcript.dispose();
     modelAnswer.dispose();
@@ -39,6 +42,7 @@ class _Speaking extends Fake implements SpeakingSession {
     wordFeedback.dispose();
     active.dispose();
     voiceDetected.dispose();
+    micLevel.dispose();
   }
 }
 
@@ -58,6 +62,18 @@ class _Session extends LessonController implements LessonSession {
   final boardState = StepBoardState();
   @override
   final lessonReview = LessonReviewStream();
+  @override
+  final atmosphere = ValueNotifier<int>(0);
+  @override
+  bool get waiting => phase == LessonPhase.waiting;
+  @override
+  bool vocabularyPlaying = false;
+  @override
+  String? vocabularyWord;
+  @override
+  void toggleVocabularyPlayback() {}
+  @override
+  List<ReviewReplayLink> reviewLinks(String text) => const [];
   @override
   final speaking = _Speaking();
   @override
@@ -135,6 +151,7 @@ class _Session extends LessonController implements LessonSession {
   @override
   void dispose() {
     boardState.dispose();
+    atmosphere.dispose();
     lessonReview.dispose();
     speaking.dispose();
     super.dispose();

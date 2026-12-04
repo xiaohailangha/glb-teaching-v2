@@ -169,6 +169,13 @@ class _DisplayPreferences extends StatelessWidget {
             settings.haptics,
             (value) => settings.update(haptics: value),
           ),
+          const SizedBox(height: 12),
+          _toggle(
+            '下雪氛围',
+            'lesson-snowfall',
+            settings.snowfall,
+            (value) => settings.update(snowfall: value),
+          ),
         ],
         if (settings.saveError != null)
           Text(

@@ -20,6 +20,7 @@ class TrialReader extends AutomaticReader {
     void Function(String)? onTranscript,
     Future<void> Function(Uint8List, Future<String>)? onGuidedUtterance,
     this.onTrialUtterance,
+    this.onMicLevel,
     void Function()? onSpeechStart,
     bool Function()? acceptsFrame,
     AudioRecorder? audioRecorder,
@@ -56,6 +57,8 @@ class TrialReader extends AutomaticReader {
   _transportFactory;
   final neuralGate = NeuralUtteranceGate();
   final Future<void> Function(TrialUtterance)? onTrialUtterance;
+  final void Function(double)? onMicLevel;
+  int _lastMeterMs = -100;
   String _lessonVersion = '',
       _turnVersion = '',
       _turnLesson = '',
@@ -450,6 +453,25 @@ class TrialReader extends AutomaticReader {
       _lastRawArrivalMs = _healthClock.elapsedMilliseconds;
       _submittedSamples += bytes.length ~/ 2;
       _vad?.add(bytes, _sampleGeneration);
+      final meter = onMicLevel;
+      if (meter != null &&
+          !_muted &&
+          !_teacherPlaying &&
+          !busy &&
+          acceptsFrame?.call() != false &&
+          _lastRawArrivalMs - _lastMeterMs >= 55) {
+        _lastMeterMs = _lastRawArrivalMs;
+        final pcm = ByteData.sublistView(bytes);
+        double sum = 0;
+        var count = 0;
+        for (var i = 0; i + 1 < bytes.length; i += 8) {
+          final value = pcm.getInt16(i, Endian.little) / 32768;
+          sum += value * value;
+          count++;
+        }
+        if (count > 0)
+          meter(((math.sqrt(sum / count) - .003) * 7).clamp(0.0, 1.0));
+      }
     }
   }
 

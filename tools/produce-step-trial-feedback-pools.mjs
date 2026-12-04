@@ -36,8 +36,14 @@ const source = await read(path.join(root, 'feedback-lines.json'));
 const jobs = Object.entries(source).flatMap(([category, lines]) => lines.map((text, index) => ({category, text, index})));
 assert.equal(new Set(jobs.map(job => job.text.replace(/\p{P}/gu, ''))).size, jobs.length);
 const openingOnly = process.argv.includes('--opening-only');
+const idleOnly = process.argv.includes('--idle-only');
 if (openingOnly) {
  assert(jobs.length >= 10 && jobs.length <= 15 && jobs.every(job => job.category === 'opening'));
+} else if (idleOnly) {
+ assert(jobs.length === 50 && jobs.every(job => job.category === 'idleNudge' &&
+  /^[\p{Script=Han}，。！？]+$/u.test(job.text) &&
+  (job.text.match(/\p{Script=Han}/gu)?.length ?? 0) >= 5 &&
+  (job.text.match(/\p{Script=Han}/gu)?.length ?? 0) <= 10));
 } else {
  assert.equal(jobs.length, 410);
 }
@@ -71,6 +77,10 @@ async function produce({category, text, index}) {
   const target = unscaled < 1.22 ? 1.25 : 1.93;
   reference = await ff(['-af', 'atempo=' + (unscaled / target), '-f', 's16le', 'pipe:1'], pcmWave(reference));
  }
+ if (category === 'idleNudge' && (unscaled < 1.22 || unscaled > 1.77)) {
+  const target = unscaled < 1.22 ? 1.25 : 1.73;
+  reference = await ff(['-af', 'atempo=' + (unscaled / target), '-f', 's16le', 'pipe:1'], pcmWave(reference));
+ }
  const scale = reference.length / 32000 / unscaled;
  const file = stem + '.mp3';
  await ff(['-map_metadata','-1','-ac','1','-ar','16000','-codec:a','libmp3lame','-b:a','64k',
@@ -81,6 +91,7 @@ async function produce({category, text, index}) {
  assert(Math.abs(decoded.length - reference.length) <= 576);
  const duration = decoded.length / 32000;
  if (category === 'openReference') assert(duration >= 1.2 && duration <= 2, text + ' duration=' + duration);
+ if (category === 'idleNudge') assert(duration >= 1.2 && duration <= 1.8, text + ' duration=' + duration);
  let xx = 0, yy = 0, xy = 0;
  for (let i = 0; i < Math.min(reference.length, decoded.length); i += 2) {
   const x = reference.readInt16LE(i), y = decoded.readInt16LE(i);
@@ -101,7 +112,7 @@ async function produce({category, text, index}) {
 }
 
 const jobsToRun = process.argv.includes('--sample')
- ? (openingOnly ? jobs.slice(0, 1) : [jobs[0],jobs.find(job=>job.category==='openReference')])
+ ? (openingOnly || idleOnly ? jobs.slice(0, 1) : [jobs[0],jobs.find(job=>job.category==='openReference')])
  : jobs;
 const results = new Array(jobsToRun.length);
 let next = 0, finished = 0;

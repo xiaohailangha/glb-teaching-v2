@@ -3,13 +3,16 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/avatar/scene/step_playback_contract.dart';
+import '../../../core/avatar/scene/trial_motion.dart';
 
 import '../../auth/auth_api.dart';
 import '../domain/course_catalog.dart';
 import 'lesson_controller.dart';
 import 'lesson_review_stream.dart';
+import 'review_replay_links.dart';
 import 'speaking_session.dart';
 import 'step_board_state.dart';
 import 'step_haptics.dart';
@@ -63,6 +66,9 @@ class LessonSession extends LessonController {
     TrialFeedbackDeck? openRetryDeck,
     LeoClassroomAddress? leoAddress,
     StepHaptics? haptics,
+    MotionDeck? motionDeck,
+    this.idleNudgeDelay = const Duration(milliseconds: 7500),
+    this.wordPlaybackGap = const Duration(milliseconds: 800),
     StepPlayer Function(StepBoardState)? playerFactory,
     SpeakingSession Function(
       void Function(SpeakingResult),
@@ -70,6 +76,7 @@ class LessonSession extends LessonController {
     )?
     speakingFactory,
   }) : _haptics = haptics ?? createStepHaptics(),
+       _motions = motionDeck ?? MotionDeck(),
        _leoAddress = leoAddress ?? LeoClassroomAddress(trialMode: true),
        _openRetryDeck = openRetryDeck ?? TrialFeedbackDeck(openRetryPools) {
     if (addressDeck != null) _addresses = addressDeck;
@@ -106,6 +113,7 @@ class LessonSession extends LessonController {
         );
     speaking.wordFeedback.addListener(_marks);
     speaking.voiceDetected.addListener(_voice);
+    speaking.active.addListener(_scheduleIdleNudge);
     _player.onPlaybackChanged = speaking.setTeacherPlaying;
     _player.onClipStarted = _clipStarted;
   }
@@ -121,6 +129,12 @@ class LessonSession extends LessonController {
   final TrialFeedbackDeck _openRetryDeck;
   final LeoClassroomAddress _leoAddress;
   final StepHaptics _haptics;
+  final MotionDeck _motions;
+  final Duration idleNudgeDelay, wordPlaybackGap;
+  final atmosphere = ValueNotifier<int>(0);
+  final _nudgesByStep = <String, int>{};
+  Timer? _idleNudge;
+  bool _heardInWindow = false;
   bool _soundEffectsEnabled = true, _hapticsEnabled = true;
   late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
     Map<String, dynamic>.from(lesson['feedback'] as Map? ?? {}),
@@ -158,6 +172,11 @@ class LessonSession extends LessonController {
   Future<void>? _backgroundRelease, _release;
   Future<void>? _captureRelease;
   Future<bool>? _summaryAudioReady;
+  bool _summarySpeaking = false, _reviewPreviewPlaying = false;
+  bool vocabularyPlaying = false;
+  String? vocabularyWord;
+  Timer? _wordGapTimer;
+  Completer<void>? _wordGap;
   String failure = '';
   final deferred = <String>{}, skipped = <String>{}, passed = <String>{};
   final _supported = <String>{};
@@ -234,7 +253,11 @@ class LessonSession extends LessonController {
   @override
   void notifyListeners() {
     avatar.setRenderIdle(
-      phase != LessonPhase.playing && phase != LessonPhase.feedback,
+      phase != LessonPhase.playing &&
+          phase != LessonPhase.feedback &&
+          phase != LessonPhase.waiting &&
+          !_summarySpeaking &&
+          !vocabularyPlaying,
     );
     super.notifyListeners();
   }
@@ -319,6 +342,7 @@ class LessonSession extends LessonController {
     Future<Map<String, dynamic>?>? addressPreparation,
   }) {
     _consecutive = 0;
+    _nudgesByStep.clear();
     _addressPreparation = addressPreparation;
     _audioHandoff = _player.unlock().then<void>((_) async {
       await afterRelease;
@@ -393,7 +417,13 @@ class LessonSession extends LessonController {
         reaction.generation == _generation &&
         reaction.step == currentStep['id']) {
       _pendingReaction = null;
-      avatar.trialReact(reaction.kind);
+      _act(switch (reaction.kind) {
+        'retry' => MotionMoment.support,
+        'recovered' || 'celebrate' => MotionMoment.celebrate,
+        _ => MotionMoment.pass,
+      }, kind: reaction.kind);
+    } else if (run.purpose == 'lesson' || run.purpose == 'dialogue-context') {
+      _act(MotionMoment.explain);
     }
   }
 
@@ -418,11 +448,73 @@ class LessonSession extends LessonController {
     if (!_closed &&
         speaking.voiceDetected.value &&
         phase == LessonPhase.waiting) {
-      avatar.trialReact('listening');
+      _heardInWindow = true;
+      _cancelIdleNudge();
+      _act(MotionMoment.listen, kind: 'listening');
     }
   }
 
   bool _current(int generation) => !_closed && generation == _generation;
+
+  void _act(MotionMoment moment, {String? kind}) {
+    avatar.trialReact(kind ?? moment.name, motion: _motions.next(moment));
+  }
+
+  void _cancelIdleNudge() {
+    _idleNudge?.cancel();
+    _idleNudge = null;
+  }
+
+  void _scheduleIdleNudge() {
+    _cancelIdleNudge();
+    if (_closed ||
+        phase != LessonPhase.waiting ||
+        _pauseReasons.isNotEmpty ||
+        _heardInWindow ||
+        !speaking.active.value ||
+        _publicDeck == null)
+      return;
+    final id = currentStep['id'] as String;
+    if ((_nudgesByStep[id] ?? 0) >= 2) return;
+    final generation = _generation;
+    _idleNudge = Timer(idleNudgeDelay, () => unawaited(_nudge(generation, id)));
+  }
+
+  Future<void> _nudge(int generation, String id) async {
+    if (!_current(generation) ||
+        phase != LessonPhase.waiting ||
+        _pauseReasons.isNotEmpty ||
+        _heardInWindow ||
+        !speaking.canIdleNudge)
+      return;
+    final nudge = _nextFeedback('idleNudge');
+    if (nudge == null) return;
+    final token = speaking.suspendForModel();
+    _nudgesByStep.update(id, (count) => count + 1, ifAbsent: () => 1);
+    phase = LessonPhase.feedback;
+    notifyListeners();
+    _act(MotionMoment.refocus);
+    try {
+      await _playVoice(nudge, purpose: 'idle-nudge');
+      await _player.drainOutput();
+    } catch (_) {
+      // A missing optional prompt cannot close the next answer window.
+    }
+    if (!_current(generation)) return;
+    try {
+      if (!await _cueForAnswer(generation, invite: false)) return;
+      phase = LessonPhase.waiting;
+      await speaking.resumeAfterModel(token);
+      if (!_current(generation)) return;
+      notifyListeners();
+      _scheduleIdleNudge();
+    } catch (_) {
+      if (!_current(generation)) return;
+      failure = _captureFailureMessage();
+      phase = LessonPhase.failed;
+      notifyListeners();
+    }
+  }
 
   void setFeedbackPreferences({
     required bool soundEffects,
@@ -435,6 +527,9 @@ class LessonSession extends LessonController {
   }
 
   Future<void> _playFeedback(StepEffect effect) async {
+    if (effect == StepEffect.celebrate || effect == StepEffect.complete) {
+      atmosphere.value++;
+    }
     await Future.wait<void>([
       if (_soundEffectsEnabled)
         _player.playEffect(effect)
@@ -447,13 +542,15 @@ class LessonSession extends LessonController {
     ]);
   }
 
-  Future<bool> _cueForAnswer(int generation) async {
+  Future<bool> _cueForAnswer(int generation, {bool invite = true}) async {
     while (_current(generation)) {
       if (_pauseReasons.isNotEmpty) await _pauseRelease?.future;
       if (!_current(generation)) return false;
       if (_pauseReasons.isNotEmpty) continue;
       final pauseEpoch = _pauseEpoch;
+      _heardInWindow = false;
       _player.useDuplexSession();
+      if (invite) _act(MotionMoment.invite);
       // The reader stays muted until the last cue sample and output tail end.
       await _playFeedback(StepEffect.micReady);
       if (_current(generation) && _pauseEpoch == pauseEpoch) return true;
@@ -486,9 +583,20 @@ class LessonSession extends LessonController {
     if (!await ready || !_current(generation) || pauseEpoch != _pauseEpoch) {
       return;
     }
-    await _playFeedback(StepEffect.complete);
-    if (_current(generation) && pauseEpoch == _pauseEpoch)
-      await _closing(generation);
+    _summarySpeaking = true;
+    notifyListeners();
+    try {
+      _act(MotionMoment.closing);
+      await _playFeedback(StepEffect.complete);
+      if (_current(generation) && pauseEpoch == _pauseEpoch) {
+        await _closing(generation);
+      }
+    } finally {
+      if (_current(generation) && pauseEpoch == _pauseEpoch) {
+        _summarySpeaking = false;
+        notifyListeners();
+      }
+    }
   }
 
   Future<void> _go(
@@ -497,6 +605,9 @@ class LessonSession extends LessonController {
     String? completedReplyKey,
   }) async {
     final generation = ++_generation;
+    _cancelIdleNudge();
+    _stopReviewPlayback();
+    _summarySpeaking = false;
     _pendingReaction = null;
     _voiceChoices.clear();
     _publicChoices.clear();
@@ -644,6 +755,7 @@ class LessonSession extends LessonController {
         phase = LessonPhase.waiting;
         notifyListeners();
         await speaking.begin(courseId, current['id'] as String, practice);
+        if (_current(generation)) _scheduleIdleNudge();
         return;
       }
       phase = LessonPhase.playing;
@@ -668,6 +780,7 @@ class LessonSession extends LessonController {
     if (result.stepId != null && result.stepId != currentStep['id']) return;
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
+    _cancelIdleNudge();
     final id = currentStep['id'] as String;
     _consecutive = result.passed ? _consecutive + 1 : 0;
     if (!result.passed && result.confirmed) {
@@ -701,13 +814,26 @@ class LessonSession extends LessonController {
       _pendingReaction = (
         step: id,
         generation: generation,
-        kind: recovered ? 'recovered' : 'correct',
+        kind: recovered
+            ? 'recovered'
+            : effect == StepEffect.celebrate
+            ? 'celebrate'
+            : 'correct',
       );
     phase = LessonPhase.feedback;
     notifyListeners();
     if (_stepIndex == _lastPracticeIndex) unawaited(_requestReview());
     unawaited(() async {
-      if (result.passed) await _playFeedback(effect);
+      if (result.passed) {
+        if (effect == StepEffect.celebrate || recovered) {
+          _act(
+            MotionMoment.celebrate,
+            kind: recovered ? 'recovered' : 'celebrate',
+          );
+          _pendingReaction = null;
+        }
+        await _playFeedback(effect);
+      }
       if (!_current(generation)) return;
       String? completedReplyKey;
       if (reply is Map<String, dynamic>) {
@@ -910,6 +1036,7 @@ class LessonSession extends LessonController {
         if (_closed || generation != _generation) return;
         failure = '';
         phase = LessonPhase.waiting;
+        _scheduleIdleNudge();
       } catch (_) {
         if (_closed || generation != _generation) return;
         failure = _captureFailureMessage();
@@ -984,6 +1111,7 @@ class LessonSession extends LessonController {
       },
       purpose: purpose,
       onStarted: () {
+        if (addressMoment == LeoMoment.opening) _act(MotionMoment.opening);
         if (choice?.commit() == true && publicCategory != null) {
           unawaited(_player.warmFeedback(category: publicCategory));
         }
@@ -1051,6 +1179,11 @@ class LessonSession extends LessonController {
     bool releaseCapture = false,
   }) {
     if (_closed || !_pauseReasons.add(reason)) return;
+    _cancelIdleNudge();
+    if (phase == LessonPhase.complete) {
+      _stopReviewPlayback();
+      _summarySpeaking = false;
+    }
     _pauseEpoch++;
     if (_pauseRelease == null) {
       _pausedPhase = phase;
@@ -1110,6 +1243,7 @@ class LessonSession extends LessonController {
         if (_closed || generation != _generation || _pauseReasons.isNotEmpty)
           return;
         notifyListeners();
+        _scheduleIdleNudge();
       } catch (_) {
         if (_closed || generation != _generation) return;
         failure = _captureFailureMessage();
@@ -1127,6 +1261,7 @@ class LessonSession extends LessonController {
   void navigateCourse(int direction) {
     if (_closed) return;
     if (phase == LessonPhase.complete) {
+      _stopReviewPlayback();
       reviewPage = (reviewPage + direction.sign).clamp(0, reviewPageCount - 1);
       notifyListeners();
       return;
@@ -1144,11 +1279,7 @@ class LessonSession extends LessonController {
     unawaited(_go(_stepIndex + direction.sign));
   }
 
-  String _soundKey(String text) =>
-      RegExp(r"[a-z]+(?:'[a-z]+)?")
-          .allMatches(text.toLowerCase().replaceAll('’', "'"))
-          .map((match) => match[0]!)
-          .join(' ');
+  String _soundKey(String text) => englishReplayKey(text);
   Map<String, dynamic>? _replay(String text) {
     final replays = lesson['replays'] as Map? ?? {};
     final key = _soundKey(text);
@@ -1178,6 +1309,118 @@ class LessonSession extends LessonController {
     _playPreview(clip);
   }
 
+  Iterable<Map<String, dynamic>> get _reviewRecordings =>
+      (lesson['replays'] as Map? ?? const {}).values
+          .whereType<Map<String, dynamic>>();
+  late final _reviewClips = <String, Map<String, dynamic>>{
+    for (final clip in _reviewRecordings)
+      if (clip['speech']?['lang'] == 'en' && clip['speech']?['text'] is String)
+        englishReplayKey(clip['speech']['text'] as String): clip,
+  };
+
+  List<ReviewReplayLink> reviewLinks(String text) => reviewReplayLinks(
+    text,
+    _reviewClips.keys.where((key) => _player.hasClip(_reviewClips[key]!)),
+  );
+
+  void previewReview(String key) {
+    final clip = _reviewClips[key];
+    if (phase == LessonPhase.complete &&
+        reviewPage == 0 &&
+        clip != null &&
+        _player.hasClip(clip))
+      _playPreview(clip, lookAtText: true);
+  }
+
+  void _stopReviewPlayback() {
+    if (!vocabularyPlaying && !_reviewPreviewPlaying) return;
+    if (_reviewPreviewPlaying) _summarySpeaking = false;
+    _previewSerial++;
+    vocabularyPlaying = _reviewPreviewPlaying = false;
+    vocabularyWord = null;
+    _wordGapTimer?.cancel();
+    final gap = _wordGap;
+    if (gap != null && !gap.isCompleted) gap.complete();
+    _wordGap = null;
+    _player.stop();
+  }
+
+  void _interruptClosing() {
+    _pauseEpoch++;
+    if (!_summarySpeaking) return;
+    _summarySpeaking = false;
+    _player.stop();
+  }
+
+  Future<bool> _playReviewClip(
+    Map<String, dynamic> clip,
+    int serial, {
+    bool lookAtText = false,
+  }) async {
+    if (!await (_summaryAudioReady ?? Future.value(false)) ||
+        _closed ||
+        serial != _previewSerial ||
+        !_player.hasClip(clip))
+      return false;
+    if (lookAtText) {
+      avatar.trialReact(
+        'preview',
+        motion: MotionDeck.variants[MotionMoment.explain]![2],
+      );
+    }
+    try {
+      return await _player.play({
+        ...clip,
+        'board': Map<String, dynamic>.from(boardState.board.value),
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void toggleVocabularyPlayback() {
+    if (_closed || phase != LessonPhase.complete || reviewPage == 0) return;
+    final wasPlaying = vocabularyPlaying;
+    _stopReviewPlayback();
+    if (wasPlaying) {
+      notifyListeners();
+      return;
+    }
+    _interruptClosing();
+    final queue = [
+      for (final word in _vocabulary)
+        if (_replay((word['replayKey'] ?? word['word']) as String)
+            case final clip? when _player.hasClip(clip))
+          (word['word'] as String, clip),
+    ];
+    if (queue.isEmpty) {
+      notifyListeners();
+      return;
+    }
+    final serial = ++_previewSerial;
+    vocabularyPlaying = true;
+    unawaited(() async {
+      for (final (index, (word, clip)) in queue.indexed) {
+        if (_closed || serial != _previewSerial) return;
+        vocabularyWord = word;
+        notifyListeners();
+        if (!await _playReviewClip(clip, serial, lookAtText: true)) break;
+        if (_closed || serial != _previewSerial) return;
+        if (index < queue.length - 1) {
+          final gap = _wordGap = Completer<void>();
+          _wordGapTimer = Timer(wordPlaybackGap, gap.complete);
+          await gap.future;
+          if (identical(_wordGap, gap)) _wordGap = null;
+        }
+      }
+      if (!_closed && serial == _previewSerial) {
+        vocabularyPlaying = false;
+        vocabularyWord = null;
+        notifyListeners();
+      }
+    }());
+  }
+
   void _preview(String text, {int? occurrence}) {
     final replay = _replay(text);
     if (_closed || replay == null) return;
@@ -1191,7 +1434,22 @@ class LessonSession extends LessonController {
     });
   }
 
-  void _playPreview(Map<String, dynamic> clip) {
+  void _playPreview(Map<String, dynamic> clip, {bool lookAtText = false}) {
+    if (phase == LessonPhase.complete) {
+      _stopReviewPlayback();
+      _interruptClosing();
+      final serial = ++_previewSerial;
+      _reviewPreviewPlaying = _summarySpeaking = true;
+      notifyListeners();
+      unawaited(() async {
+        await _playReviewClip(clip, serial, lookAtText: lookAtText);
+        if (!_closed && serial == _previewSerial) {
+          _reviewPreviewPlaying = _summarySpeaking = false;
+          notifyListeners();
+        }
+      }());
+      return;
+    }
     final original = Map<String, dynamic>.from(boardState.board.value);
     final summaryReady = _summaryAudioReady;
     final serial = ++_previewSerial;
@@ -1209,7 +1467,9 @@ class LessonSession extends LessonController {
       if (!_closed && generation == _generation) {
         resumeFromOverlay(reason: reason);
         avatar.setRenderIdle(
-          phase != LessonPhase.playing && phase != LessonPhase.feedback,
+          phase != LessonPhase.playing &&
+              phase != LessonPhase.feedback &&
+              phase != LessonPhase.waiting,
         );
       }
     }());
@@ -1221,6 +1481,8 @@ class LessonSession extends LessonController {
   void dispose() {
     if (_closed) return;
     _closed = true;
+    _cancelIdleNudge();
+    _stopReviewPlayback();
     _haptics.cancel();
     _pendingReaction = null;
     _voiceChoices.clear();
@@ -1235,6 +1497,8 @@ class LessonSession extends LessonController {
     if (paused != null && !paused.isCompleted) paused.complete();
     speaking.wordFeedback.removeListener(_marks);
     speaking.voiceDetected.removeListener(_voice);
+    speaking.active.removeListener(_scheduleIdleNudge);
+    atmosphere.dispose();
     _release = Future.wait<void>([
       speaking.release(),
       _player.release(),

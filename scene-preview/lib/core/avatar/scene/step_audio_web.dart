@@ -378,6 +378,7 @@ class StepAudioPlayer {
   }
 
   Future<void> get effectsDrained => _effects.drained;
+  Future<void> drainOutput() => Future<void>.delayed(_effects.outputTail());
 
   Future<void> pause() async {
     if (_playing)

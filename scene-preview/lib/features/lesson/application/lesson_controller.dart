@@ -495,9 +495,13 @@ class LessonController extends ChangeNotifier {
   }
 
   bool _renderIdle = false;
-  void trialReact(String kind) {
+  void trialReact(String kind, {Object? motion}) {
     if (_disposed || !ready) return;
-    _send?.call({'type': 'trial-react', 'kind': kind});
+    _send?.call({
+      'type': 'trial-react',
+      'kind': kind,
+      if (motion != null) 'motion': motion,
+    });
   }
 
   bool get renderIdle => _renderIdle;

@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
+import 'trial_motion.dart';
+
 /// Additive classroom expression. It never replaces articulation or the model's
 /// authored animation mode, and never writes a mouth/jaw/viseme weight.
 class TrialReaction {
   String kind = 'neutral';
   double started = 0;
+  TrialMotion? motion;
   static const kinds = {
     'neutral',
     'listening',
@@ -13,10 +16,19 @@ class TrialReaction {
     'retry',
     'recovered',
   };
-  void trigger(String next, double now) {
-    if (!kinds.contains(next)) return;
+  void trigger(String next, double now, [TrialMotion? choreography]) {
+    if (!kinds.contains(next) && choreography == null) return;
+    motion = choreography;
     kind = next;
     started = now;
+  }
+
+  TrialPose? pose(double now) {
+    final current = motion;
+    final age = now - started;
+    return current == null || age < 0 || age >= current.duration
+        ? null
+        : current.at(age);
   }
 
   double strength(double now) {
@@ -33,9 +45,42 @@ class TrialReaction {
     return .021 * math.sin(math.pi * age / .68) * strength(now);
   }
 
-  void apply(Map<String, double> weights, double now) {
+  void apply(
+    Map<String, double> weights,
+    double now, {
+    TrialPose? pose,
+    bool speaking = false,
+  }) {
+    if (motion case final choreography?) {
+      if (pose == null) return;
+      final value = pose.expression;
+      // Storm's emotion morphs include the lips and jaw. During a spoken clip
+      // only use its baked eye and brow morphs, even between viseme cues.
+      final emotion =
+          choreography.emotion == 'surprised' &&
+              now - started > choreography.duration * .42
+          ? 'happy'
+          : choreography.emotion;
+      if (speaking) {
+        final eye = switch (emotion) {
+          'happy' || 'proud' || 'relieved' || 'shy' => 'SmileEyes',
+          'curious' || 'confused' => 'Curious',
+          _ => 'Attentive',
+        };
+        weights[eye] = math.max(weights[eye] ?? 0, value);
+        final brow = pose.headRoll < 0 ? 'BrowLeft' : 'BrowRight';
+        weights[brow] = math.max(weights[brow] ?? 0, value * .65);
+      } else {
+        final key = 'Emotion_$emotion';
+        weights[key] = math.max(weights[key] ?? 0, value);
+        weights['EmotionBlink_$emotion'] =
+            (weights['Blink'] ?? 0) * weights[key]!;
+      }
+      return;
+    }
     final value = strength(now);
     if (value == 0) return;
+    if (speaking) return;
     final emotion = switch (kind) {
       'listening' || 'retry' => 'curious',
       'early' || 'recovered' => 'proud',

@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 
 import '../../../core/avatar/avatar_view.dart';
 import '../../../core/avatar/scene/step_audio.dart';
+import '../../../core/avatar/scene/trial_motion.dart';
 import '../../auth/auth_api.dart';
 import '../../settings/application/app_settings.dart';
 import '../../settings/presentation/settings_panel.dart';
@@ -26,6 +28,8 @@ import 'lesson_navigation.dart';
 import 'live_speech_caption.dart';
 import 'teaching_engine_panel.dart';
 import 'trial_presentation.dart';
+import 'trial_classroom_light.dart';
+import 'snowfall_atmosphere.dart';
 
 /// Independently built trial surface; it never creates LearningSync or writes
 /// course activity. The AuthGate keeps ownership of the existing live avatar.
@@ -53,6 +57,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     with WidgetsBindingObserver {
   static const accent = Color(0xFFBDE5DD);
   final _settings = AppSettings();
+  final _motions = MotionDeck();
   late final _avatar = widget.sharedController ?? LessonController();
   late final _root =
       widget.root ??
@@ -80,6 +85,8 @@ class _StepTrialPageState extends State<StepTrialPage>
   var _leoAddress = LeoClassroomAddress(trialMode: true);
   LessonSession? _session;
   bool _loading = true, _overlay = false;
+  bool _snowPortrait = false, _snowBackground = false;
+  final _snowState = ValueNotifier((enabled: true, paused: false));
   String _loadError = '';
   String? _renderSettings;
 
@@ -88,6 +95,10 @@ class _StepTrialPageState extends State<StepTrialPage>
     super.initState();
     _avatar.setRenderIdle(true);
     WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _snowBackground =
+        lifecycle != null && lifecycle != AppLifecycleState.resumed;
+    _syncSnow();
     _settings.addListener(_applySettings);
     unawaited(_settings.load());
     unawaited(_loadCatalog());
@@ -272,6 +283,7 @@ class _StepTrialPageState extends State<StepTrialPage>
           root: _root,
           lesson: lesson,
           feedbackBank: _feedbackBank,
+          motionDeck: _motions,
           addressDeck: _addressDeck,
           readyAddresses: addressLesson == null
               ? null
@@ -300,11 +312,13 @@ class _StepTrialPageState extends State<StepTrialPage>
     if (_overlay) return;
     final current = _session;
     _overlay = true;
+    _syncSnow();
     current?.pauseForOverlay(reason: reason);
     try {
       await show();
     } finally {
       _overlay = false;
+      if (mounted) _syncSnow();
       if (mounted && identical(current, _session)) {
         current?.resumeFromOverlay(reason: reason);
       }
@@ -407,6 +421,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   }, reason: 'settings');
 
   void _applySettings() {
+    _syncSnow();
     _session?.setFeedbackPreferences(
       soundEffects: _settings.soundEffects,
       haptics: _settings.haptics,
@@ -415,6 +430,13 @@ class _StepTrialPageState extends State<StepTrialPage>
     if (signature == _renderSettings) return;
     _renderSettings = signature;
     _avatar.setRenderSettings(_settings.command);
+  }
+
+  void _syncSnow() {
+    _snowState.value = (
+      enabled: _settings.snowfall,
+      paused: _overlay || _snowBackground || _snowPortrait,
+    );
   }
 
   void _resume() {
@@ -429,6 +451,8 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _snowBackground = state != AppLifecycleState.resumed;
+    _syncSnow();
     if (state == AppLifecycleState.resumed) {
       _resume();
     } else {
@@ -511,11 +535,33 @@ class _StepTrialPageState extends State<StepTrialPage>
         ),
       ),
     );
-    if (_session == null) return content;
-    return LandscapeClassroom(
-      onPortrait: () => _session?.pauseForOverlay(reason: 'portrait'),
-      onLandscape: _resume,
-      child: content,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_session == null)
+          content
+        else
+          LandscapeClassroom(
+            onPortrait: () {
+              _snowPortrait = true;
+              _syncSnow();
+              _session?.pauseForOverlay(reason: 'portrait');
+            },
+            onLandscape: () {
+              _snowPortrait = false;
+              _syncSnow();
+              _resume();
+            },
+            child: content,
+          ),
+        Positioned.fill(
+          child: ValueListenableBuilder(
+            valueListenable: _snowState,
+            builder: (context, snow, _) =>
+                SnowfallAtmosphere(enabled: snow.enabled, paused: snow.paused),
+          ),
+        ),
+      ],
     );
   }
 
@@ -527,6 +573,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     _addressCache.dispose();
     _settings.removeListener(_applySettings);
     _settings.dispose();
+    _snowState.dispose();
     unawaited(_effectPreloader?.dispose());
     _feedbackBank.dispose();
     _assetReader.dispose();
@@ -561,6 +608,10 @@ class StepTrialPanel extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
+            Positioned.fromRect(
+              rect: lane,
+              child: TrialAtmosphere(pulses: session.atmosphere),
+            ),
             Positioned.fromRect(
               rect: lane,
               child: complete
@@ -603,6 +654,8 @@ class StepTrialPanel extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (session.waiting)
+                          TrialMicLight(level: session.speaking.micLevel),
                         ValueListenableBuilder<String>(
                           valueListenable: session.speaking.feedback,
                           builder: (context, feedback, _) {
@@ -873,25 +926,69 @@ class StepTrialPanel extends StatelessWidget {
   }
 }
 
-class _LessonReview extends StatelessWidget {
+class _LessonReview extends StatefulWidget {
   const _LessonReview({required this.session, required this.compact});
   final LessonSession session;
   final bool compact;
+
+  @override
+  State<_LessonReview> createState() => _LessonReviewState();
+}
+
+class _LessonReviewState extends State<_LessonReview> {
+  final _taps = <String, TapGestureRecognizer>{};
+
+  @override
+  void dispose() {
+    for (final tap in _taps.values) {
+      tap.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _englishLinks(String review, bool ready) {
+    final style = TextStyle(
+      fontFamily: 'NotoSansSC',
+      fontSize: widget.compact ? 13 : 16,
+      height: 1.44,
+      color: const Color(0xFFBDE5DD),
+    );
+    final links = ready ? widget.session.reviewLinks(review) : const [];
+    if (links.isEmpty) return Text(review, style: style);
+    final children = <InlineSpan>[];
+    var offset = 0;
+    for (final link in links) {
+      children.add(TextSpan(text: review.substring(offset, link.start)));
+      final tap = _taps.putIfAbsent(link.key, TapGestureRecognizer.new);
+      tap.onTap = () => widget.session.previewReview(link.key);
+      children.add(
+        TextSpan(
+          text: review.substring(link.start, link.end),
+          recognizer: tap,
+          mouseCursor: SystemMouseCursors.click,
+          style: const TextStyle(
+            color: Color(0xFFDDF6EE),
+            decoration: TextDecoration.underline,
+            decorationColor: Color(0x709FCEC2),
+          ),
+        ),
+      );
+      offset = link.end;
+    }
+    children.add(TextSpan(text: review.substring(offset)));
+    return Text.rich(TextSpan(children: children), style: style);
+  }
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
-    valueListenable: session.lessonReview,
+    valueListenable: widget.session.lessonReview,
     builder: (context, review, _) {
       if (review.isEmpty) return const SizedBox.shrink();
       return Semantics(
         identifier: 'lesson-review-copy',
-        child: Text(
-          review,
-          style: TextStyle(
-            fontFamily: 'NotoSansSC',
-            fontSize: compact ? 13 : 16,
-            height: 1.44,
-            color: const Color(0xFFBDE5DD),
-          ),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: widget.session.lessonReview.linksReady,
+          builder: (context, ready, _) => _englishLinks(review, ready),
         ),
       );
     },

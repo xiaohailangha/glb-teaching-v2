@@ -836,6 +836,23 @@ class _Vocabulary extends StatelessWidget {
               '${page + 1} / $pages',
               style: TextStyle(fontSize: t.caption, color: Colors.white54),
             ),
+            if (c is LessonSession)
+              IconButton(
+                constraints: BoxConstraints.tightFor(
+                  width: 36,
+                  height: titleHeight,
+                ),
+                padding: EdgeInsets.zero,
+                tooltip: c.vocabularyPlaying ? '停止词表连播' : '连播本课核心词',
+                onPressed: c.toggleVocabularyPlayback,
+                color: _mint,
+                iconSize: 22,
+                icon: Icon(
+                  c.vocabularyPlaying
+                      ? Icons.stop_rounded
+                      : Icons.play_arrow_rounded,
+                ),
+              ),
           ],
         ),
       );
@@ -862,10 +879,11 @@ class _Vocabulary extends StatelessWidget {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                TeachingEnginePanel(controller: c).english(
+                                _vocabularyWord(
+                                  c,
                                   current[row * pageColumns + col],
                                   t,
-                                  size: wordSize,
+                                  wordSize,
                                 ),
                                 SizedBox(height: ipaGap),
                                 IpaText(
@@ -939,6 +957,28 @@ class _Vocabulary extends StatelessWidget {
       );
     },
   );
+
+  Widget _vocabularyWord(
+    LessonController controller,
+    String word,
+    TrialType type,
+    double size,
+  ) {
+    final text = TeachingEnginePanel(controller: controller)
+        .english(word, type, size: size);
+    if (controller is! LessonSession || controller.vocabularyWord != word)
+      return text;
+    return Semantics(
+      selected: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: _mint.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: text,
+      ),
+    );
+  }
 }
 
 class VocabularyFooter extends StatelessWidget {

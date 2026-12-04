@@ -87,6 +87,7 @@ class SpeakingSession {
   final wordFeedback = ValueNotifier<List<Map<String, dynamic>>>(const []);
   final active = ValueNotifier<bool>(false);
   final voiceDetected = ValueNotifier<bool>(false);
+  final micLevel = ValueNotifier<double>(0);
   ValueNotifier<bool> get voiceActivity => voiceDetected;
   final String sessionId = DateTime.now().microsecondsSinceEpoch.toString();
   late final AutomaticReader _reader = _createReader();
@@ -125,6 +126,7 @@ class SpeakingSession {
           onTrialUtterance: _scoreReceipt,
           onSpeechStart: onSpeechStart,
           acceptsFrame: acceptsFrame,
+          onMicLevel: (level) => micLevel.value = level,
         );
   }
 
@@ -140,6 +142,15 @@ class SpeakingSession {
   Timer? _hintTimer;
   Future<void>? _starting;
   bool _paused = false, _submitted = false, _pauseRetainedScore = false;
+  bool get canIdleNudge =>
+      !_closed &&
+      _answerDesired &&
+      active.value &&
+      !_busy &&
+      !_modelSuspended &&
+      !_paused &&
+      !voiceDetected.value &&
+      _inputReady;
   Completer<void>? _pauseRelease;
   Future<void>? _release;
 
@@ -198,6 +209,7 @@ class SpeakingSession {
 
   /// Use the actual playback boundary, including its short fade-out tail.
   void setTeacherPlaying(bool playing) {
+    if (playing && !_closed) micLevel.value = 0;
     final reader = _reader;
     if (reader is TrialReader) reader.setTeacherPlaying(playing);
   }
@@ -601,6 +613,7 @@ class SpeakingSession {
     _generation++;
     _hintTimer?.cancel();
     active.value = false;
+    micLevel.value = 0;
     _answerDesired = false;
     voiceDetected.value = false;
     _busy = false;
@@ -629,6 +642,7 @@ class SpeakingSession {
     _utteranceEarly = null;
     _hintTimer?.cancel();
     active.value = false;
+    micLevel.value = 0;
     voiceDetected.value = false;
     _busy = false;
     _reader.playing = true;
@@ -684,6 +698,7 @@ class SpeakingSession {
     _pauseRelease = Completer<void>();
     _hintTimer?.cancel();
     active.value = false;
+    micLevel.value = 0;
     voiceDetected.value = false;
     _reader.playing = true;
     if (_submitted && _busy) {
@@ -754,6 +769,7 @@ class SpeakingSession {
     wordFeedback.dispose();
     active.dispose();
     voiceDetected.dispose();
+    micLevel.dispose();
   }();
 
   void dispose() {

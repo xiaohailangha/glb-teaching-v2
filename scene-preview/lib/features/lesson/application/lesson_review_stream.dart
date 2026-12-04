@@ -25,10 +25,15 @@ class LessonReviewStream extends ValueNotifier<String> {
   int _shown = 0;
   Timer? _typeTimer;
   bool _disposed = false, _visible = false;
+  bool _final = false;
+  final linksReady = ValueNotifier<bool>(false);
   String _draft = '';
 
   int _length(String text) => text.replaceAll(_whitespace, '').runes.length;
-  void showOffline(String text) => _reveal(text);
+  void showOffline(String text) {
+    _final = true;
+    _reveal(text);
+  }
 
   void show() {
     _visible = true;
@@ -42,6 +47,8 @@ class LessonReviewStream extends ValueNotifier<String> {
     _typeTimer?.cancel();
     _typeTimer = null;
     _visible = false;
+    _final = false;
+    linksReady.value = false;
     _draft = '';
     _target = [];
     _shown = 0;
@@ -94,6 +101,7 @@ class LessonReviewStream extends ValueNotifier<String> {
     );
     value = String.fromCharCodes(_target.take(_shown));
     if (_shown == _target.length) {
+      linksReady.value = _final && _shown > 0;
       _typeTimer?.cancel();
       _typeTimer = null;
     }
@@ -127,7 +135,7 @@ class LessonReviewStream extends ValueNotifier<String> {
       final response = await api.client.send(request).timeout(_deadline);
       if (!current()) return;
       if (response.statusCode != 200) {
-        _reveal(offlineReview());
+        showOffline(offlineReview());
         return;
       }
       streamExpected =
@@ -141,10 +149,14 @@ class LessonReviewStream extends ValueNotifier<String> {
         final review = _accepted(jsonDecode(body) as Map);
         if (current()) {
           if (review == null) {
-            _reveal(offlineReview());
+            showOffline(offlineReview());
           } else {
+            _final = true;
             _draft = review;
-            if (_visible) value = review;
+            if (_visible) {
+              value = review;
+              linksReady.value = true;
+            }
           }
         }
         return;
@@ -167,7 +179,7 @@ class LessonReviewStream extends ValueNotifier<String> {
         if (payload.containsKey('review')) {
           final review = _accepted(payload);
           if (review != null) {
-            _reveal(review);
+            showOffline(review);
             return;
           }
           break;
@@ -180,10 +192,10 @@ class LessonReviewStream extends ValueNotifier<String> {
           }
         }
       }
-      if (current()) _reveal(offlineReview());
+      if (current()) showOffline(offlineReview());
     } catch (_) {
       // A broken stream can never leave half a review on the summary.
-      if (current() && streamExpected) _reveal(offlineReview());
+      if (current() && streamExpected) showOffline(offlineReview());
     } finally {
       timeout.cancel();
       if (!abort.isCompleted) abort.complete();
@@ -196,6 +208,7 @@ class LessonReviewStream extends ValueNotifier<String> {
     final abort = _abort;
     if (abort != null && !abort.isCompleted) abort.complete();
     _typeTimer?.cancel();
+    linksReady.dispose();
     super.dispose();
   }
 }
