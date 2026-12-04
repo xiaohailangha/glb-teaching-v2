@@ -63,8 +63,6 @@ class _Session extends LessonController implements LessonSession {
   @override
   final lessonReview = LessonReviewStream();
   @override
-  final atmosphere = ValueNotifier<int>(0);
-  @override
   bool get waiting => phase == LessonPhase.waiting;
   @override
   bool vocabularyPlaying = false;
@@ -151,7 +149,6 @@ class _Session extends LessonController implements LessonSession {
   @override
   void dispose() {
     boardState.dispose();
-    atmosphere.dispose();
     lessonReview.dispose();
     speaking.dispose();
     super.dispose();

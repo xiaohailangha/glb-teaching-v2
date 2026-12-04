@@ -361,7 +361,11 @@ class SecondaryMotion {
       24,
       dt,
     );
-    model.rotation = authoredRotation(0, yaw, roll * .32);
+    // Keep the widened head gesture distinct from the shoulder silhouette.
+    final bodyRoll = trialPose == null
+        ? roll * .32
+        : (roll * .22).clamp(-.04, .04);
+    model.rotation = authoredRotation(0, yaw, bodyRoll);
     model.position = vm.Vector3(
       .006 * math.sin(spin),
       breathingOffset(time) - .004 * math.pow(math.sin(spin * .5), 2),

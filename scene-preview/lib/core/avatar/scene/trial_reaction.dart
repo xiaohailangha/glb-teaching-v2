@@ -1,6 +1,23 @@
 import 'dart:math' as math;
 
+import 'teaching_math.dart' show articulation;
 import 'trial_motion.dart';
+
+// Smile eyes, curiosity, attention and independent left/right brows.
+const _upperFace = <String, (double, double, double, double, double)>{
+  'happy': (.85, 0, .45, .50, .50),
+  'sad': (0, .45, .53, .74, .62),
+  'frustrated': (0, .61, .80, .76, .48),
+  'afraid': (0, .53, .83, .79, .81),
+  'angry': (0, .45, .84, .50, .76),
+  'surprised': (0, .57, .82, .85, .85),
+  'curious': (0, .85, .63, .79, .49),
+  'confused': (0, .78, .51, .48, .83),
+  'shy': (.58, .58, .45, .48, .65),
+  'proud': (.77, .45, .62, .52, .72),
+  'disgusted': (0, .60, .68, .74, .46),
+  'relieved': (.68, 0, .49, .48, .48),
+};
 
 /// Additive classroom expression. It never replaces articulation or the model's
 /// authored animation mode, and never writes a mouth/jaw/viseme weight.
@@ -54,33 +71,29 @@ class TrialReaction {
     if (motion case final choreography?) {
       if (pose == null) return;
       final value = pose.expression;
-      // Storm's emotion morphs include the lips and jaw. During a spoken clip
-      // only use its baked eye and brow morphs, even between viseme cues.
+      // The brow and eye shapes are independent of articulation. The full
+      // emotion can include lips or jaw, so it yields on pronounced phonemes.
       final emotion =
           choreography.emotion == 'surprised' &&
               now - started > choreography.duration * .42
           ? 'happy'
           : choreography.emotion;
-      if (speaking) {
-        final eye = switch (emotion) {
-          'happy' || 'proud' || 'relieved' || 'shy' => 'SmileEyes',
-          'curious' || 'confused' => 'Curious',
-          _ => 'Attentive',
-        };
-        weights[eye] = math.max(weights[eye] ?? 0, value);
-        final brow = pose.headRoll < 0 ? 'BrowLeft' : 'BrowRight';
-        weights[brow] = math.max(weights[brow] ?? 0, value * .65);
-      } else {
-        final key = 'Emotion_$emotion';
-        weights[key] = math.max(weights[key] ?? 0, value);
-        weights['EmotionBlink_$emotion'] =
-            (weights['Blink'] ?? 0) * weights[key]!;
+      final (smile, curious, attentive, left, right) = _upperFace[emotion]!;
+      final envelope = (value / choreography.intensity).clamp(0.0, 1.0);
+      void upper(String name, double emphasis) {
+        weights[name] = math.max(weights[name] ?? 0, emphasis * envelope);
       }
+
+      upper('SmileEyes', smile);
+      upper('Curious', curious);
+      upper('Attentive', attentive);
+      upper('BrowLeft', left);
+      upper('BrowRight', right);
+      _blend(weights, emotion, value, speaking);
       return;
     }
     final value = strength(now);
     if (value == 0) return;
-    if (speaking) return;
     final emotion = switch (kind) {
       'listening' || 'retry' => 'curious',
       'early' || 'recovered' => 'proud',
@@ -91,7 +104,22 @@ class TrialReaction {
         : kind == 'listening'
         ? .27
         : .34;
+    _blend(weights, emotion, value * intensity, speaking);
+  }
+
+  void _blend(
+    Map<String, double> weights,
+    String emotion,
+    double value,
+    bool speaking,
+  ) {
+    final ducked = value * (1 - .85 * (speaking ? articulation(weights) : 0));
     final key = 'Emotion_$emotion';
-    weights[key] = math.max(weights[key] ?? 0, value * intensity);
+    weights[key] = math.max(weights[key] ?? 0, ducked);
+    final blink = 'EmotionBlink_$emotion';
+    weights[blink] = math.max(
+      weights[blink] ?? 0,
+      (weights['Blink'] ?? 0) * ducked,
+    );
   }
 }

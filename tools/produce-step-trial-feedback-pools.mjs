@@ -37,6 +37,7 @@ const jobs = Object.entries(source).flatMap(([category, lines]) => lines.map((te
 assert.equal(new Set(jobs.map(job => job.text.replace(/\p{P}/gu, ''))).size, jobs.length);
 const openingOnly = process.argv.includes('--opening-only');
 const idleOnly = process.argv.includes('--idle-only');
+const snowOnly = process.argv.includes('--snow-only');
 if (openingOnly) {
  assert(jobs.length >= 10 && jobs.length <= 15 && jobs.every(job => job.category === 'opening'));
 } else if (idleOnly) {
@@ -44,8 +45,20 @@ if (openingOnly) {
   /^[\p{Script=Han}，。！？]+$/u.test(job.text) &&
   (job.text.match(/\p{Script=Han}/gu)?.length ?? 0) >= 5 &&
   (job.text.match(/\p{Script=Han}/gu)?.length ?? 0) <= 10));
+} else if (snowOnly) {
+ assert(jobs.length === 10 && jobs.every(job => job.category === 'snowEasterEgg' &&
+  /^[\p{Script=Han}，。！？]+$/u.test(job.text)));
 } else {
  assert.equal(jobs.length, 410);
+}
+
+async function loudness(file) {
+ const {stderr} = await run(ffmpeg, ['-nostdin','-hide_banner','-i',file,
+  '-af','ebur128=peak=true','-f','null','-'], {maxBuffer:2e6});
+ const integrated = [...stderr.matchAll(/I:\s+(-?\d+(?:\.\d+)?) LUFS/g)].at(-1);
+ const peak = [...stderr.matchAll(/Peak:\s+(-?\d+(?:\.\d+)?) dBFS/g)].at(-1);
+ assert(integrated && peak, 'Missing integrated LUFS or true peak');
+ return {integrated:Number(integrated[1]), peak:Number(peak[1])};
 }
 
 async function produce({category, text, index}) {
@@ -82,9 +95,32 @@ async function produce({category, text, index}) {
   reference = await ff(['-af', 'atempo=' + (unscaled / target), '-f', 's16le', 'pipe:1'], pcmWave(reference));
  }
  const scale = reference.length / 32000 / unscaled;
+ let normalized;
  const file = stem + '.mp3';
- await ff(['-map_metadata','-1','-ac','1','-ar','16000','-codec:a','libmp3lame','-b:a','64k',
-  '-write_xing','1','-id3v2_version','3','-y',file], pcmWave(reference));
+ const encode = raw => ff(['-map_metadata','-1','-ac','1','-ar','16000','-codec:a','libmp3lame','-b:a','64k',
+  '-write_xing','1','-id3v2_version','3','-y',file], pcmWave(raw));
+ if (category === 'snowEasterEgg') {
+  const trimmed = stem + '.trimmed.wav';
+  const original = reference;
+  await fs.writeFile(trimmed, pcmWave(original));
+  const measurement = await loudness(trimmed);
+  let gain = -17.8 - measurement.integrated;
+  let limit = .82;
+  for (let pass = 0; pass < 8; pass++) {
+   reference = await ff(['-af','volume=' + gain + 'dB,alimiter=limit=' + limit + ':level=false:latency=true',
+    '-f','s16le','pipe:1'],pcmWave(original));
+   assert(Math.abs(reference.length - original.length) <= 32);
+   await encode(reference);
+   normalized = await loudness(file);
+   if (Math.abs(normalized.integrated + 17.8) <= .15 && normalized.peak < -.8) break;
+   gain += -17.8 - normalized.integrated;
+   if (normalized.peak >= -.8) limit = Math.max(.65, limit - .04);
+  }
+  assert(Math.abs(normalized.integrated + 17.8) <= .25 && normalized.peak < -.8,
+   text + ' measured ' + JSON.stringify(normalized));
+ } else {
+  await encode(reference);
+ }
  const bytes = await fs.readFile(file), digest = sha(bytes);
  const decoded = await ff(['-i',file,'-f','s16le','-ac','1','-ar','16000','pipe:1']);
  // Gapless metadata can leave a few milliseconds of encoder padding.
@@ -108,11 +144,12 @@ async function produce({category, text, index}) {
   audio:{url:'media/' + digest + '.mp3',sha256:digest,bytes:bytes.length,duration},
   visemes:cues,captionTimeline:[[0,text]],focusTimeline:[]};
  return {category, clip, proof:{text, category, voice:403008, speed, duration, originalDuration,
-  sourceSha256:sha(wav), audioSha256:digest, correlation, visemes:cues.length}};
+  sourceSha256:sha(wav), audioSha256:digest, correlation, visemes:cues.length,
+  ...(normalized && {integratedLufs:normalized.integrated,truePeakDbtp:normalized.peak})}};
 }
 
 const jobsToRun = process.argv.includes('--sample')
- ? (openingOnly || idleOnly ? jobs.slice(0, 1) : [jobs[0],jobs.find(job=>job.category==='openReference')])
+ ? (openingOnly || idleOnly || snowOnly ? jobs.slice(0, 1) : [jobs[0],jobs.find(job=>job.category==='openReference')])
  : jobs;
 const results = new Array(jobsToRun.length);
 let next = 0, finished = 0;

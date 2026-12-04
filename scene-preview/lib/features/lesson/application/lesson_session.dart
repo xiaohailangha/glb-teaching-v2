@@ -134,7 +134,6 @@ class LessonSession extends LessonController {
   final MotionDeck _motions;
   final VoidCallback? onSnowEasterEgg;
   final Duration idleNudgeDelay, wordPlaybackGap;
-  final atmosphere = ValueNotifier<int>(0);
   final _nudgesByStep = <String, int>{};
   Timer? _idleNudge;
   bool _heardInWindow = false;
@@ -425,6 +424,8 @@ class LessonSession extends LessonController {
         'recovered' || 'celebrate' => MotionMoment.celebrate,
         _ => MotionMoment.pass,
       }, kind: reaction.kind);
+    } else if (run.purpose == 'snow-easter-egg') {
+      _smileAtSnow();
     } else if (run.purpose == 'lesson' || run.purpose == 'dialogue-context') {
       _act(MotionMoment.explain);
     }
@@ -463,6 +464,13 @@ class LessonSession extends LessonController {
     avatar.trialReact(kind ?? moment.name, motion: _motions.next(moment));
   }
 
+  void _smileAtSnow() {
+    avatar.trialReact(
+      'snow',
+      motion: MotionDeck.variants[MotionMoment.celebrate]!.first,
+    );
+  }
+
   void _cancelIdleNudge() {
     _idleNudge?.cancel();
     _idleNudge = null;
@@ -492,13 +500,21 @@ class LessonSession extends LessonController {
       return;
     final nudge = _nextFeedback('idleNudge');
     if (nudge == null) return;
-    final token = speaking.suspendForModel();
     _nudgesByStep.update(id, (count) => count + 1, ifAbsent: () => 1);
+    await _playSamePromptFeedback(nudge, generation, purpose: 'idle-nudge');
+  }
+
+  Future<void> _playSamePromptFeedback(
+    Map<String, dynamic> clip,
+    int generation, {
+    required String purpose,
+  }) async {
+    final token = speaking.suspendForModel();
     phase = LessonPhase.feedback;
     notifyListeners();
-    _act(MotionMoment.refocus);
+    if (purpose == 'idle-nudge') _act(MotionMoment.refocus);
     try {
-      await _playVoice(nudge, purpose: 'idle-nudge');
+      await _playVoice(clip, purpose: purpose);
       await _player.drainOutput();
     } catch (_) {
       // A missing optional prompt cannot close the next answer window.
@@ -530,9 +546,6 @@ class LessonSession extends LessonController {
   }
 
   Future<void> _playFeedback(StepEffect effect) async {
-    if (effect == StepEffect.celebrate || effect == StepEffect.complete) {
-      atmosphere.value++;
-    }
     await Future.wait<void>([
       if (_soundEffectsEnabled)
         _player.playEffect(effect)
@@ -785,12 +798,21 @@ class LessonSession extends LessonController {
       return;
     if (result.snowEasterEgg) {
       onSnowEasterEgg?.call();
-      avatar.trialReact(
-        'snow',
-        motion: MotionDeck.variants[MotionMoment.celebrate]!.first,
-      );
-      _heardInWindow = false;
-      _scheduleIdleNudge();
+      final reply = _nextFeedback('snowEasterEgg');
+      if (reply != null) {
+        _cancelIdleNudge();
+        unawaited(
+          _playSamePromptFeedback(
+            reply,
+            _generation,
+            purpose: 'snow-easter-egg',
+          ),
+        );
+      } else {
+        _smileAtSnow();
+        _heardInWindow = false;
+        _scheduleIdleNudge();
+      }
       return;
     }
     _cancelIdleNudge();
@@ -1511,7 +1533,6 @@ class LessonSession extends LessonController {
     speaking.wordFeedback.removeListener(_marks);
     speaking.voiceDetected.removeListener(_voice);
     speaking.active.removeListener(_scheduleIdleNudge);
-    atmosphere.dispose();
     _release = Future.wait<void>([
       speaking.release(),
       _player.release(),

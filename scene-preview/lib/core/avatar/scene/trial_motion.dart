@@ -55,11 +55,11 @@ class TrialMotion {
   double get duration => _variation.$3;
 
   double get intensity => switch (moment) {
-    MotionMoment.support || MotionMoment.refocus => .42 + .08 * _variation.$4,
-    MotionMoment.invite || MotionMoment.listen => .45 + .10 * _variation.$4,
-    MotionMoment.pass => .62 + .08 * _variation.$4,
-    MotionMoment.celebrate => .68 + .08 * _variation.$4,
-    _ => .44 + .16 * _variation.$4,
+    MotionMoment.support || MotionMoment.refocus => .55 + .10 * _variation.$4,
+    MotionMoment.invite || MotionMoment.listen => .58 + .12 * _variation.$4,
+    MotionMoment.pass => .65 + .13 * _variation.$4,
+    MotionMoment.celebrate => .72 + .10 * _variation.$4,
+    _ => .55 + .20 * _variation.$4,
   };
 
   // FK controls are baked into model-space DEF joints in the shipping GLB.
@@ -100,62 +100,63 @@ class TrialMotion {
         gesture == _Gesture.waveL ||
         gesture == _Gesture.waveR ||
         gesture == _Gesture.waveBoth;
-    final emphatic =
-        gesture == _Gesture.doubleNod || gesture == _Gesture.surprise;
     final nod = switch (gesture) {
-      _Gesture.nod ||
-      _Gesture.doubleNod ||
-      _Gesture.proud ||
-      _Gesture.surprise =>
-        (.08 + .03 * vigor) *
-            math.pow(math.sin(math.pi * (emphatic ? 2 : 1) * t), 2),
-      _ => .016 * math.sin(math.pi * t),
+      _Gesture.nod || _Gesture.doubleNod || _Gesture.proud =>
+        (.13 + .05 * vigor) *
+            math.pow(
+              math.sin(math.pi * (gesture == _Gesture.doubleNod ? 2 : 1) * t),
+              2,
+            ),
+      _Gesture.surprise => -.10 * _smooth(t / .27) * _smooth((.82 - t) / .34),
+      _ => .024 * math.sin(math.pi * t),
     };
     final look = pointing || gesture == _Gesture.glance;
     final tilt = switch (gesture) {
-      _Gesture.tiltL || _Gesture.offerL => -.06 - .05 * vigor,
-      _Gesture.tiltR || _Gesture.offerR => .06 + .05 * vigor,
-      _ => .022 * (left ? -1 : 1),
+      _Gesture.tiltL || _Gesture.offerL => -.16 - .08 * vigor,
+      _Gesture.tiltR || _Gesture.offerR => .16 + .08 * vigor,
+      _ => .035 * (left ? -1 : 1),
     };
     final chest = switch (gesture) {
-      _Gesture.lean || _Gesture.offerL || _Gesture.offerR => -.058,
-      _Gesture.proud || _Gesture.surprise || _Gesture.openHands => .055,
-      _Gesture.settle => .035,
-      _ => -.020,
+      _Gesture.lean || _Gesture.offerL || _Gesture.offerR => -.08 - .03 * vigor,
+      _Gesture.proud ||
+      _Gesture.surprise ||
+      _Gesture.openHands => .08 + .03 * vigor,
+      _Gesture.settle => .05,
+      _ => -.025,
     };
     final sweep = waving ? math.sin(5.0 * math.pi * t) : .3;
     final reach = envelope * (.64 + .36 * vigor);
     final shoulder =
         reach *
         (waving
-            ? .31
+            ? .37
             : pointing
-            ? .27
-            : .21);
+            ? .33
+            : .28);
     final bend =
         reach *
         (waving
-            ? 1.16
+            ? 1.62
             : pointing
-            ? .74
-            : .81);
+            ? 1.04
+            : 1.14);
     return (
       headPitch: nod * envelope,
       headYaw:
-          (look ? .17 + .09 * vigor : .03 * tilt.sign) *
+          (look ? .24 + .12 * vigor : .045 * tilt.sign) *
           (look ? lead : envelope),
       headRoll: tilt * envelope,
       chest: chest * envelope,
-      gaze: look ? (.23 + .13 * vigor) * lead : .04 * tilt.sign * envelope,
+      gaze: look ? (.28 + .10 * vigor) * lead : .07 * tilt.sign * envelope,
       left: (
         upper: _clamp(-1.32 + (left ? shoulder : 0), leftUpper),
         forearm: _clamp(-.08 + (left ? bend : 0), leftForearm),
-        wrist: _clamp(left ? (-.22 + .18 * sweep) * reach : 0, leftWrist),
+        wrist: _clamp(left ? (-.27 + .23 * sweep) * reach : 0, leftWrist),
       ),
       right: (
         upper: _clamp(1.32 - (right ? shoulder : 0), rightUpper),
         forearm: _clamp(-.08 + (right ? bend : 0), rightForearm),
-        wrist: _clamp(right ? .14 * sweep * reach : 0, rightWrist),
+        wrist: _clamp(right ? .16 * sweep * reach : 0, rightWrist),
       ),
       expression: envelope * intensity,
     );
@@ -193,121 +194,121 @@ class MotionDeck {
 
 const _choreography = <MotionMoment, List<_Variation>>{
   MotionMoment.opening: [
-    (_Gesture.waveR, 'happy', 1.6, .8),
-    (_Gesture.waveL, 'happy', 1.8, .9),
-    (_Gesture.offerR, 'relieved', 1.4, .55),
-    (_Gesture.offerL, 'happy', 1.7, .7),
-    (_Gesture.glance, 'curious', 1.9, .55),
-    (_Gesture.openHands, 'happy', 1.8, .85),
-    (_Gesture.nod, 'happy', 1.25, .6),
-    (_Gesture.lean, 'shy', 1.6, .6),
-    (_Gesture.waveBoth, 'happy', 2.1, .63),
-    (_Gesture.boardL, 'curious', 2.15, .7),
+    (_Gesture.waveR, 'happy', 2.08, .8),
+    (_Gesture.waveL, 'happy', 2.36, .9),
+    (_Gesture.offerR, 'relieved', 1.79, .55),
+    (_Gesture.offerL, 'happy', 2.22, .7),
+    (_Gesture.glance, 'curious', 2.51, .55),
+    (_Gesture.openHands, 'happy', 2.36, .85),
+    (_Gesture.nod, 'happy', 1.57, .6),
+    (_Gesture.lean, 'shy', 2.08, .6),
+    (_Gesture.waveBoth, 'happy', 2.80, .63),
+    (_Gesture.boardL, 'curious', 2.87, .7),
   ],
   MotionMoment.explain: [
-    (_Gesture.boardL, 'curious', 1.9, .8),
-    (_Gesture.boardR, 'happy', 1.65, .58),
-    (_Gesture.glance, 'curious', 1.2, .72),
-    (_Gesture.glance, 'proud', 2.15, .9),
-    (_Gesture.openHands, 'happy', 2.15, .77),
-    (_Gesture.nod, 'proud', 1.3, .8),
-    (_Gesture.doubleNod, 'happy', 1.85, .83),
-    (_Gesture.offerR, 'relieved', 1.52, .67),
-    (_Gesture.offerL, 'curious', 1.9, .9),
-    (_Gesture.lean, 'curious', 1.6, .65),
-    (_Gesture.boardL, 'happy', 2.3, .58),
-    (_Gesture.boardR, 'proud', 2.05, .86),
-    (_Gesture.tiltL, 'confused', 1.4, .64),
-    (_Gesture.tiltR, 'shy', 1.55, .7),
-    (_Gesture.surprise, 'surprised', 1.5, .8),
-    (_Gesture.settle, 'relieved', 1.45, .52),
-    (_Gesture.nod, 'sad', 1.65, .55),
-    (_Gesture.lean, 'afraid', 1.3, .58),
-    (_Gesture.tiltL, 'frustrated', 1.7, .53),
-    (_Gesture.tiltR, 'disgusted', 1.62, .57),
-    (_Gesture.offerR, 'angry', 1.35, .53),
-    (_Gesture.openHands, 'proud', 2.38, .95),
+    (_Gesture.boardL, 'curious', 2.51, .8),
+    (_Gesture.boardR, 'happy', 2.15, .58),
+    (_Gesture.glance, 'curious', 1.50, .72),
+    (_Gesture.glance, 'proud', 2.87, .9),
+    (_Gesture.openHands, 'happy', 2.87, .77),
+    (_Gesture.nod, 'proud', 1.64, .8),
+    (_Gesture.doubleNod, 'happy', 2.44, .83),
+    (_Gesture.offerR, 'relieved', 1.96, .67),
+    (_Gesture.offerL, 'curious', 2.51, .9),
+    (_Gesture.lean, 'curious', 2.08, .65),
+    (_Gesture.boardL, 'happy', 3.08, .58),
+    (_Gesture.boardR, 'proud', 2.72, .86),
+    (_Gesture.tiltL, 'confused', 1.79, .64),
+    (_Gesture.tiltR, 'shy', 2.00, .7),
+    (_Gesture.surprise, 'surprised', 1.93, .8),
+    (_Gesture.settle, 'relieved', 1.86, .52),
+    (_Gesture.nod, 'sad', 2.15, .55),
+    (_Gesture.lean, 'afraid', 1.64, .58),
+    (_Gesture.tiltL, 'frustrated', 2.22, .53),
+    (_Gesture.tiltR, 'disgusted', 2.11, .57),
+    (_Gesture.offerR, 'angry', 1.72, .53),
+    (_Gesture.openHands, 'proud', 3.20, .95),
   ],
   MotionMoment.invite: [
-    (_Gesture.offerL, 'curious', 1.45, .8),
-    (_Gesture.offerR, 'happy', 1.62, .8),
-    (_Gesture.lean, 'curious', 1.4, .7),
-    (_Gesture.openHands, 'happy', 1.75, .66),
-    (_Gesture.tiltL, 'curious', 1.54, .69),
-    (_Gesture.tiltR, 'relieved', 1.7, .52),
-    (_Gesture.nod, 'happy', 1.13, .7),
-    (_Gesture.boardL, 'curious', 1.9, .67),
-    (_Gesture.offerR, 'curious', 2.1, .94),
-    (_Gesture.doubleNod, 'happy', 1.6, .55),
+    (_Gesture.offerL, 'curious', 1.86, .8),
+    (_Gesture.offerR, 'happy', 2.11, .8),
+    (_Gesture.lean, 'curious', 1.79, .7),
+    (_Gesture.openHands, 'happy', 2.29, .66),
+    (_Gesture.tiltL, 'curious', 1.99, .69),
+    (_Gesture.tiltR, 'relieved', 2.22, .52),
+    (_Gesture.nod, 'happy', 1.40, .7),
+    (_Gesture.boardL, 'curious', 2.51, .67),
+    (_Gesture.offerR, 'curious', 2.80, .94),
+    (_Gesture.doubleNod, 'happy', 2.08, .55),
   ],
   MotionMoment.listen: [
-    (_Gesture.lean, 'curious', 1.85, .84),
-    (_Gesture.tiltL, 'curious', 1.8, .76),
-    (_Gesture.tiltR, 'curious', 1.77, .81),
-    (_Gesture.nod, 'happy', 1.4, .67),
-    (_Gesture.doubleNod, 'curious', 2.25, .73),
-    (_Gesture.settle, 'relieved', 1.9, .58),
-    (_Gesture.lean, 'happy', 2.15, .68),
-    (_Gesture.tiltR, 'confused', 1.42, .63),
-    (_Gesture.tiltL, 'happy', 1.65, .81),
-    (_Gesture.nod, 'proud', 1.6, .88),
+    (_Gesture.lean, 'curious', 2.44, .84),
+    (_Gesture.tiltL, 'curious', 2.36, .76),
+    (_Gesture.tiltR, 'curious', 2.32, .81),
+    (_Gesture.nod, 'happy', 1.79, .67),
+    (_Gesture.doubleNod, 'curious', 3.01, .73),
+    (_Gesture.settle, 'relieved', 2.51, .58),
+    (_Gesture.lean, 'happy', 2.87, .68),
+    (_Gesture.tiltR, 'confused', 1.82, .63),
+    (_Gesture.tiltL, 'happy', 2.15, .81),
+    (_Gesture.nod, 'proud', 2.08, .88),
   ],
   MotionMoment.pass: [
-    (_Gesture.nod, 'happy', 1.17, .78),
-    (_Gesture.nod, 'proud', 1.4, .86),
-    (_Gesture.doubleNod, 'happy', 1.6, .8),
-    (_Gesture.proud, 'proud', 1.45, .68),
-    (_Gesture.offerL, 'happy', 1.55, .71),
-    (_Gesture.offerR, 'happy', 1.48, .75),
-    (_Gesture.openHands, 'happy', 1.8, .74),
-    (_Gesture.lean, 'happy', 1.35, .62),
-    (_Gesture.waveL, 'happy', 1.68, .69),
-    (_Gesture.waveR, 'happy', 1.58, .8),
-    (_Gesture.settle, 'relieved', 1.5, .66),
-    (_Gesture.tiltR, 'proud', 1.3, .72),
+    (_Gesture.nod, 'happy', 1.46, .78),
+    (_Gesture.nod, 'proud', 1.79, .86),
+    (_Gesture.doubleNod, 'happy', 2.08, .8),
+    (_Gesture.proud, 'proud', 1.86, .68),
+    (_Gesture.offerL, 'happy', 2.00, .71),
+    (_Gesture.offerR, 'happy', 1.90, .75),
+    (_Gesture.openHands, 'happy', 2.36, .74),
+    (_Gesture.lean, 'happy', 1.72, .62),
+    (_Gesture.waveL, 'happy', 2.19, .69),
+    (_Gesture.waveR, 'happy', 2.05, .8),
+    (_Gesture.settle, 'relieved', 1.93, .66),
+    (_Gesture.tiltR, 'proud', 1.64, .72),
   ],
   MotionMoment.celebrate: [
-    (_Gesture.openHands, 'happy', 2.1, .92),
-    (_Gesture.surprise, 'surprised', 1.85, .95),
-    (_Gesture.proud, 'proud', 1.8, .88),
-    (_Gesture.doubleNod, 'happy', 1.73, 1.0),
-    (_Gesture.waveBoth, 'happy', 2.35, .91),
-    (_Gesture.waveL, 'happy', 2.0, .93),
-    (_Gesture.waveR, 'happy', 1.9, .91),
-    (_Gesture.offerR, 'proud', 1.77, .93),
-    (_Gesture.offerL, 'relieved', 1.84, .87),
-    (_Gesture.nod, 'proud', 1.67, .98),
+    (_Gesture.openHands, 'happy', 2.80, .92),
+    (_Gesture.surprise, 'surprised', 2.44, .95),
+    (_Gesture.proud, 'proud', 2.36, .88),
+    (_Gesture.doubleNod, 'happy', 2.26, 1.0),
+    (_Gesture.waveBoth, 'happy', 3.16, .91),
+    (_Gesture.waveL, 'happy', 2.65, .93),
+    (_Gesture.waveR, 'happy', 2.51, .91),
+    (_Gesture.offerR, 'proud', 2.32, .93),
+    (_Gesture.offerL, 'relieved', 2.42, .87),
+    (_Gesture.nod, 'proud', 2.18, .98),
   ],
   MotionMoment.support: [
-    (_Gesture.boardL, 'curious', 1.85, .8),
-    (_Gesture.boardL, 'relieved', 2.25, .7),
-    (_Gesture.glance, 'curious', 1.8, .84),
-    (_Gesture.tiltL, 'confused', 1.5, .67),
-    (_Gesture.offerL, 'happy', 1.68, .62),
-    (_Gesture.nod, 'relieved', 1.35, .69),
-    (_Gesture.lean, 'curious', 1.66, .76),
-    (_Gesture.openHands, 'relieved', 2.15, .52),
-    (_Gesture.boardR, 'happy', 1.9, .66),
-    (_Gesture.settle, 'relieved', 1.7, .65),
+    (_Gesture.boardL, 'curious', 2.44, .8),
+    (_Gesture.boardL, 'relieved', 3.01, .7),
+    (_Gesture.glance, 'curious', 2.36, .84),
+    (_Gesture.tiltL, 'confused', 1.93, .67),
+    (_Gesture.offerL, 'happy', 2.19, .62),
+    (_Gesture.nod, 'relieved', 1.72, .69),
+    (_Gesture.lean, 'curious', 2.16, .76),
+    (_Gesture.openHands, 'relieved', 2.87, .52),
+    (_Gesture.boardR, 'happy', 2.51, .66),
+    (_Gesture.settle, 'relieved', 2.22, .65),
   ],
   MotionMoment.refocus: [
-    (_Gesture.tiltL, 'curious', 1.46, .65),
-    (_Gesture.tiltR, 'curious', 1.52, .84),
-    (_Gesture.lean, 'curious', 1.75, .76),
-    (_Gesture.nod, 'happy', 1.25, .54),
-    (_Gesture.offerL, 'relieved', 1.88, .58),
-    (_Gesture.offerR, 'curious', 1.8, .71),
+    (_Gesture.tiltL, 'curious', 1.88, .65),
+    (_Gesture.tiltR, 'curious', 1.96, .84),
+    (_Gesture.lean, 'curious', 2.29, .76),
+    (_Gesture.nod, 'happy', 1.57, .54),
+    (_Gesture.offerL, 'relieved', 2.48, .58),
+    (_Gesture.offerR, 'curious', 2.36, .71),
   ],
   MotionMoment.closing: [
-    (_Gesture.waveL, 'happy', 1.9, .65),
-    (_Gesture.waveR, 'happy', 1.85, .78),
-    (_Gesture.waveBoth, 'happy', 2.31, .62),
-    (_Gesture.settle, 'relieved', 1.92, .77),
-    (_Gesture.proud, 'proud', 1.7, .74),
-    (_Gesture.nod, 'proud', 1.42, .66),
-    (_Gesture.offerL, 'relieved', 1.75, .67),
-    (_Gesture.offerR, 'happy', 1.8, .75),
-    (_Gesture.openHands, 'relieved', 2.28, .7),
-    (_Gesture.lean, 'happy', 1.6, .55),
+    (_Gesture.waveL, 'happy', 2.51, .65),
+    (_Gesture.waveR, 'happy', 2.44, .78),
+    (_Gesture.waveBoth, 'happy', 3.10, .62),
+    (_Gesture.settle, 'relieved', 2.54, .77),
+    (_Gesture.proud, 'proud', 2.22, .74),
+    (_Gesture.nod, 'proud', 1.82, .66),
+    (_Gesture.offerL, 'relieved', 2.29, .67),
+    (_Gesture.offerR, 'happy', 2.36, .75),
+    (_Gesture.openHands, 'relieved', 3.06, .7),
+    (_Gesture.lean, 'happy', 2.08, .55),
   ],
 };

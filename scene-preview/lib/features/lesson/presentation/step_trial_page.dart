@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 
@@ -29,7 +30,6 @@ import 'lesson_navigation.dart';
 import 'live_speech_caption.dart';
 import 'teaching_engine_panel.dart';
 import 'trial_presentation.dart';
-import 'trial_classroom_light.dart';
 
 /// Independently built trial surface; it never creates LearningSync or writes
 /// course activity. The AuthGate keeps ownership of the existing live avatar.
@@ -612,10 +612,6 @@ class StepTrialPanel extends StatelessWidget {
           children: [
             Positioned.fromRect(
               rect: lane,
-              child: TrialAtmosphere(pulses: session.atmosphere),
-            ),
-            Positioned.fromRect(
-              rect: lane,
               child: complete
                   ? TeachingEnginePanel(
                       controller: session,
@@ -637,13 +633,13 @@ class StepTrialPanel extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: compact ? 5 : 10),
-                        LinearProgressIndicator(
-                          value: session.phase == LessonPhase.complete
-                              ? 1
-                              : session.progress,
-                          minHeight: 2,
-                          color: const Color(0xFFBDE5DD),
-                          backgroundColor: Colors.white24,
+                        Semantics(
+                          identifier: 'trial-lesson-progress',
+                          child: TrialLessonProgress(
+                            progress: session.progress,
+                            waiting: session.waiting,
+                            micLevel: session.speaking.micLevel,
+                          ),
                         ),
                         SizedBox(height: compact ? 6 : 14),
                         Expanded(
@@ -656,8 +652,6 @@ class StepTrialPanel extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (session.waiting)
-                          TrialMicLight(level: session.speaking.micLevel),
                         ValueListenableBuilder<String>(
                           valueListenable: session.speaking.feedback,
                           builder: (context, feedback, _) {
@@ -925,6 +919,85 @@ class StepTrialPanel extends StatelessWidget {
     if (session.phase != LessonPhase.waiting) return '';
     final practice = session.currentStep['practice'] as Map?;
     return (practice?['modelAnswers'] as List?)?.firstOrNull as String? ?? '';
+  }
+}
+
+/// The visible listening state belongs to the existing progress track.
+class TrialLessonProgress extends StatelessWidget {
+  const TrialLessonProgress({
+    super.key,
+    required this.progress,
+    required this.waiting,
+    required this.micLevel,
+  });
+
+  static const _mint = Color(0xFFBDE5DD);
+  final double progress;
+  final bool waiting;
+  final ValueListenable<double> micLevel;
+
+  @override
+  Widget build(BuildContext context) {
+    final track = LinearProgressIndicator(
+      value: progress,
+      minHeight: 2,
+      color: _mint,
+      backgroundColor: Colors.white24,
+    );
+    if (!waiting || MediaQuery.disableAnimationsOf(context)) return track;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        track,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: LayoutBuilder(
+              builder: (context, bounds) => Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: RepaintBoundary(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: micLevel,
+                    builder: (context, level, _) =>
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: level.clamp(0.0, 1.0)),
+                          duration: const Duration(milliseconds: 110),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, amount, _) => SizedBox(
+                            width: math.min(
+                              bounds.maxWidth,
+                              math.max(3.0, bounds.maxWidth * progress),
+                            ),
+                            height: 2,
+                            child: DecoratedBox(
+                              key: const ValueKey(
+                                'trial-listening-progress-fill',
+                              ),
+                              decoration: BoxDecoration(
+                                color: Color.lerp(
+                                  _mint,
+                                  Colors.white,
+                                  .35 * amount,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _mint.withValues(
+                                      alpha: .12 + .33 * amount,
+                                    ),
+                                    blurRadius: 3 + 3 * amount,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 

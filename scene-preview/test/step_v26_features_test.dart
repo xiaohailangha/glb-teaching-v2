@@ -12,7 +12,6 @@ import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/application/review_replay_links.dart';
 import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
-import 'package:snow_speaks/features/lesson/presentation/trial_classroom_light.dart';
 
 void main() {
   testWidgets('welcome snow pauses behind a modal and in the background', (
@@ -65,6 +64,15 @@ void main() {
       final deck = MotionDeck(random: Random(26));
       const counts = [10, 22, 10, 10, 12, 10, 10, 6, 10];
       final ids = <String>{}, styles = <String>{}, emotions = <String>{};
+      final durations = <double>[];
+      var leftTilt = 0.0,
+          rightTilt = 0.0,
+          boardYaw = 0.0,
+          nod = 0.0,
+          surprise = 0.0,
+          lean = 0.0,
+          proud = 0.0;
+
       void within(double angle, (double, double) span) {
         expect(angle, inInclusiveRange(span.$1, span.$2));
       }
@@ -89,7 +97,9 @@ void main() {
             ].toString(),
           );
           emotions.add(motion.emotion);
-          expect(motion.duration, inInclusiveRange(1, 2.4));
+          expect(motion.duration, inInclusiveRange(1.4, 3.2));
+          expect(motion.intensity, inInclusiveRange(.55, .82));
+          durations.add(motion.duration);
           expect(motion.at(0), motion.at(motion.duration));
           for (var frame = 0; frame <= 48; frame++) {
             final pose = motion.at(motion.duration * frame / 48);
@@ -99,31 +109,83 @@ void main() {
             within(pose.right.forearm, TrialMotion.rightForearm);
             within(pose.left.wrist, TrialMotion.leftWrist);
             within(pose.right.wrist, TrialMotion.rightWrist);
-            within(pose.headPitch, (0, .11));
-            within(pose.gaze, (-.38, .38));
+            within(pose.headPitch, (-.10001, .18001));
+            within(pose.headRoll, (-.24001, .24001));
+            within(pose.headYaw, (-.36001, .36001));
+            within(pose.chest, (-.11001, .11001));
+            within(pose.gaze, (-.38001, .38001));
+            if (pose.headYaw > .24) expect(pose.gaze, greaterThan(.25));
+            leftTilt = min(leftTilt, pose.headRoll);
+            rightTilt = max(rightTilt, pose.headRoll);
+            boardYaw = max(boardYaw, pose.headYaw);
+            nod = max(nod, pose.headPitch);
+            surprise = min(surprise, pose.headPitch);
+            lean = min(lean, pose.chest);
+            proud = max(proud, pose.chest);
           }
         }
       }
       expect(ids, hasLength(100));
       expect(styles, hasLength(100));
       expect(emotions, hasLength(12));
+      expect(durations.reduce(min), 1.4);
+      expect(durations.reduce(max), 3.2);
+      expect(leftTilt, lessThan(-.21));
+      expect(rightTilt, greaterThan(.21));
+      expect(boardYaw, greaterThan(.33));
+      expect(nod, greaterThan(.15));
+      expect(surprise, lessThan(-.095));
+      expect(lean, lessThan(-.095));
+      expect(proud, greaterThan(.095));
     },
   );
 
-  test('full-face morphs stay out of every spoken frame', () {
-    final move = MotionDeck.variants[MotionMoment.celebrate]![1];
-    final reaction = TrialReaction()..trigger('celebrate', 0, move);
-    final spoken = {'AA': .4, 'JawOpen': .61, 'Blink': .3};
-    reaction.apply(spoken, .5, pose: reaction.pose(.5), speaking: true);
-    expect(spoken.keys.where((key) => key.startsWith('Emotion_')), isEmpty);
-    expect(spoken['AA'], .4);
-    expect(spoken['JawOpen'], .61);
-    final still = {'Blink': .2};
-    reaction.apply(still, .5, pose: reaction.pose(.5));
-    expect(still['Emotion_surprised'], greaterThan(.68));
-    reaction.apply(still, 1, pose: reaction.pose(1));
-    expect(still['Emotion_happy'], greaterThan(.68));
-    expect(reaction.pose(3), isNull);
+  test('all twelve spoken expressions yield to articulation and keep their distinct upper faces', () {
+    final byEmotion = {
+      for (final motion in MotionDeck.variants.values.expand((value) => value))
+        motion.emotion: motion,
+    };
+    final profiles = <String>{};
+    const upper = [
+      'SmileEyes',
+      'Curious',
+      'Attentive',
+      'BrowLeft',
+      'BrowRight',
+    ];
+    for (final entry in byEmotion.entries) {
+      final move = entry.value, emotion = entry.key;
+      final reaction = TrialReaction()..trigger('explain', 0, move);
+      final at = move.duration * .35;
+      final pose = reaction.pose(at)!;
+      final wide = {'AA': 1.0, 'JawOpen': .61, 'Blink': .3};
+      final light = {'AA': .18, 'JawOpen': .21, 'Blink': .3};
+      final between = {'AA': 0.0, 'Blink': .3};
+      final idle = {'AA': 1.0, 'Blink': .3};
+      reaction.apply(wide, at, pose: pose, speaking: true);
+      reaction.apply(light, at, pose: pose, speaking: true);
+      reaction.apply(between, at, pose: pose, speaking: true);
+      reaction.apply(idle, at, pose: pose);
+      final key = 'Emotion_' + emotion, blink = 'EmotionBlink_' + emotion;
+      expect(wide[key], closeTo(pose.expression * .15, 1e-8));
+      expect(light[key], closeTo(pose.expression * (1 - .85 * .18), 1e-8));
+      expect(between[key], closeTo(pose.expression, 1e-8));
+      expect(idle[key], closeTo(pose.expression, 1e-8));
+      expect(wide[blink], closeTo(wide[key]! * .3, 1e-8));
+      expect(wide['AA'], 1);
+      expect(wide['JawOpen'], .61);
+      expect(light['AA'], .18);
+      expect(light['JawOpen'], .21);
+      expect(
+        upper.map((name) => wide[name]),
+        upper.map((name) => between[name]),
+      );
+      final profile = upper.map((name) => wide[name]!).toList();
+      expect(profile.reduce(max), inInclusiveRange(.45, .85));
+      profiles.add(profile.join(','));
+      expect(reaction.pose(move.duration + .01), isNull);
+    }
+    expect(profiles, hasLength(12));
   });
 
   test(
@@ -145,74 +207,61 @@ void main() {
   );
 
   testWidgets(
-    'mic light follows samples and reduced motion keeps fixed width',
+    'microphone intensity lights the existing 2px progress fill only while waiting',
     (tester) async {
-      final volume = ValueNotifier<double>(.05);
+      final volume = ValueNotifier<double>(0);
       addTearDown(volume.dispose);
-      Future<void> render(bool reduced) => tester.pumpWidget(
+      Future<void> render({
+        bool reduced = false,
+        bool waiting = true,
+        double progress = 0,
+      }) => tester.pumpWidget(
         MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(disableAnimations: reduced),
             child: Center(
-              child: SizedBox(width: 200, child: TrialMicLight(level: volume)),
+              child: SizedBox(
+                width: 200,
+                child: TrialLessonProgress(
+                  progress: progress,
+                  waiting: waiting,
+                  micLevel: volume,
+                ),
+              ),
             ),
           ),
         ),
       );
-      final line = find.descendant(
-        of: find.byType(TrialMicLight),
-        matching: find.byType(DecoratedBox),
-      );
-      await render(false);
-      final quiet = tester.getSize(line).width;
-      volume.value = .95;
+      final fill = find.byKey(const ValueKey('trial-listening-progress-fill'));
+      final bar = find.byType(LinearProgressIndicator);
+      BoxShadow glow() =>
+          (tester.widget<DecoratedBox>(fill).decoration as BoxDecoration)
+              .boxShadow!
+              .single;
+      await render();
+      expect(tester.getSize(bar), const Size(200, 2));
+      expect(tester.getSize(fill), const Size(3, 2));
+      expect(glow().blurRadius, 3);
+      expect(glow().color.a, closeTo(.12, 1e-5));
+      volume.value = 1;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 130));
-      expect(tester.getSize(line).width, greaterThan(quiet + 60));
-      await render(true);
-      final fixed = tester.getSize(line).width;
-      volume.value = 0;
-      await tester.pump(const Duration(milliseconds: 140));
-      expect(tester.getSize(line).width, fixed);
+      expect(glow().blurRadius, 6);
+      expect(glow().color.a, closeTo(.45, 1e-5));
+      await render(progress: .4);
+      expect(tester.getSize(fill), const Size(80, 2));
+      expect(tester.getSize(bar), const Size(200, 2));
+      await render(progress: .4, reduced: true);
+      expect(fill, findsNothing);
+      expect(
+        tester.widget<LinearProgressIndicator>(bar).color,
+        const Color(0xFFBDE5DD),
+      );
+      await render(progress: .4, waiting: false);
+      expect(fill, findsNothing);
+      expect(tester.getSize(bar), const Size(200, 2));
     },
   );
-
-  for (final reduced in [false, true]) {
-    testWidgets('classroom glow respects reduced motion $reduced', (
-      tester,
-    ) async {
-      final pulses = ValueNotifier<int>(0);
-      addTearDown(pulses.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduced),
-            child: TrialAtmosphere(pulses: pulses),
-          ),
-        ),
-      );
-      final glow = find.descendant(
-        of: find.byType(TrialAtmosphere),
-        matching: find.byType(DecoratedBox),
-      );
-      expect(glow, findsNothing);
-      pulses.value++;
-      await tester.pump();
-      expect(glow, findsOneWidget);
-      double alpha() =>
-          ((tester.widget<DecoratedBox>(glow).decoration as BoxDecoration)
-                      .gradient
-                  as RadialGradient)
-              .colors
-              .first
-              .a;
-      final start = alpha();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(alpha(), reduced ? start : greaterThan(start));
-      await tester.pump(const Duration(milliseconds: 620));
-      expect(glow, findsNothing);
-    });
-  }
 
   testWidgets(
     'approved snow paints above controls, suspends and hides when disabled',

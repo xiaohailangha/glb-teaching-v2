@@ -2562,4 +2562,51 @@ void main() {
       },
     );
   }
+
+  test('ten snow replies shuffle without repetition and suspend capture until the same prompt resumes', () async {
+    final bank = _testBank({
+      'snowEasterEgg': [for (var i = 0; i < 10; i++) _audio('snow-reply-$i')],
+    });
+    addTearDown(bank.reader.dispose);
+    addTearDown(bank.dispose);
+    var activations = 0;
+    final rig = _Rig(
+      [_practice('turn', 'open'), _practice('next')],
+      feedbackBank: bank,
+      onSnowEasterEgg: () => activations++,
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    for (var i = 0; i < 11; i++) {
+      rig.speaking.answer(
+        SpeakingResult(
+          passed: false,
+          snowEasterEgg: true,
+          stepId: 'turn',
+          attemptId: 'egg-$i',
+        ),
+      );
+      expect(activations, i + 1);
+      expect(rig.session.phase, LessonPhase.feedback);
+      expect(rig.speaking.active.value, isFalse);
+      await _flush();
+      final clip = rig.player.plays.last;
+      expect(clip.id, startsWith('snow-reply-'));
+      expect(clip.step['publicFeedback'], true);
+      expect(rig.speaking.active.value, isFalse);
+      clip.finish();
+      await _flush();
+      expect(rig.session.phase, LessonPhase.waiting);
+      expect(rig.speaking.active.value, isTrue);
+      expect(rig.speaking.began.last.step, 'turn');
+      expect(rig.session.deferred, isEmpty);
+      expect(rig.session.passed, isEmpty);
+      expect(rig.speaking.modelAnswer.value, isEmpty);
+    }
+    expect(
+      rig.player.plays.take(10).map((clip) => clip.id).toSet(),
+      hasLength(10),
+    );
+    expect(rig.player.plays[9].id, isNot(rig.player.plays[10].id));
+  });
 }

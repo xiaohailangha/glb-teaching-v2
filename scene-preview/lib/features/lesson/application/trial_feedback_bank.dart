@@ -21,6 +21,7 @@ class TrialFeedbackBank {
     'deferred',
     'closing',
     'idleNudge',
+    'snowEasterEgg',
   ];
   TrialFeedbackDeck? deck;
   Map<StepEffect, Map> effects = const {};
@@ -38,7 +39,11 @@ class TrialFeedbackBank {
     if (value['schema'] != 'snow-speaks.step-feedback-pools/1' ||
         categories
             .where(
-              (category) => category != 'opening' && category != 'idleNudge',
+              (category) => !const {
+                'opening',
+                'idleNudge',
+                'snowEasterEgg',
+              }.contains(category),
             )
             .any((category) => pools[category] is! List)) {
       throw const FormatException('Invalid feedback pools');

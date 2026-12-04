@@ -27,13 +27,13 @@ class WeatherAtmosphere extends StatefulWidget {
 
 class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     with SingleTickerProviderStateMixin {
-  // ---- Snow constants (refined fine delicate snow, calibrated for iPhone 844x310) ----
+  // ---- Snow constants (V28 balanced compromise between V26 and V27, calibrated for iPhone 844x310) ----
   static const int _heightBins = 144;
-  static const double _maxSnowPx = 11.5;
+  static const double _maxSnowPx = 13.8;
   static const double _bounceProb = 0.48;
   static const double _sprayProb = 0.85;
   static const double _snowGravity = 260.0;
-  static const double _depositAmount = 0.45;
+  static const double _depositAmount = 0.55;
 
   // ---- Calm healing rain constants (1:1 approved v2) ----
   static const int _dropCount = 44;
@@ -110,7 +110,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
 
   // ==================== SNOW ENGINE ====================
   int get _targetFlakeCount =>
-      ((_size.width * _size.height) / 9200).round().clamp(36, 72);
+      ((_size.width * _size.height) / 4400).round().clamp(58, 96);
 
   void _initSnowbank() {
     for (var i = 0; i < _heightBins; i++) {
@@ -136,7 +136,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
       x: _rng.nextDouble() * w,
       y: randomY ? _rng.nextDouble() * (h - 22) : -6 - _rng.nextDouble() * 45,
       z: z,
-      r: 0.52 + z * 0.88, // Fine delicate snow: 0.71 ~ 1.40 px core (half previous size)
+      r: 0.74 + z * 1.24, // Balanced V28 snow: 1.01 ~ 1.98 px core (compromise between V26 and V27)
       vy: 22 + z * 38,
       swayAmp: 6 + (1 - z) * 9 + _rng.nextDouble() * 6,
       swayFreq: 0.48 + _rng.nextDouble() * 0.65,
@@ -208,7 +208,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
             y: y - 0.8,
             vx: dir * (24 + _rng.nextDouble() * 44),
             vy: -(38 + _rng.nextDouble() * 54),
-            r: 0.50 + _rng.nextDouble() * 0.60,
+            r: 0.65 + _rng.nextDouble() * 0.75,
             alpha: math.min(0.92, alpha * 0.92),
             life: 0.34 + _rng.nextDouble() * 0.20,
           ),
@@ -554,7 +554,7 @@ class _WeatherPainter extends CustomPainter {
     final w = size.width, h = size.height;
     final flakePaint = Paint()..style = PaintingStyle.fill;
     for (final f in flakes) {
-      final radius = f.r * 1.40;
+      final radius = f.r * 1.48;
       flakePaint.shader = ui.Gradient.radial(
         Offset(f.x, f.y),
         radius,
