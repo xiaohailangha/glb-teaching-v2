@@ -12,6 +12,7 @@ import 'lesson_review_stream.dart';
 import 'speaking_session.dart';
 import 'step_board_state.dart';
 import 'step_player.dart';
+import 'step_address_prefix.dart';
 import 'leo_classroom_address.dart';
 import 'trial_feedback_deck.dart';
 import 'trial_feedback_bank.dart';
@@ -284,6 +285,25 @@ class LessonSession extends LessonController {
     if (_publicDeck != null) unawaited(_player.warmFeedback());
   }
 
+  StepAddressPrefix? _prefix(Map<String, dynamic>? pack, String tone) {
+    final clip = (pack?['clips']?[tone] as List?)?.firstOrNull;
+    if (clip is! Map || clip['text'] != nickname.trim()) return null;
+    final hash = clip['audio']?['sha256'];
+    final bytes = pack?['bytes']?[hash];
+    final visemes = clip['visemes'];
+    if (hash is! String || bytes is! Uint8List || visemes is! List) return null;
+    return StepAddressPrefix(clip['text'] as String, hash, bytes, visemes);
+  }
+
+  void warmAddresses() {
+    if (_closed) return;
+    final pack = readyAddresses?.call();
+    for (final tone in ['cheer', 'warm']) {
+      final prefix = _prefix(pack, tone);
+      if (prefix != null) unawaited(_player.warmAddress(prefix));
+    }
+  }
+
   Future<void> start({
     Future<void>? afterRelease,
     Future<Map<String, dynamic>?>? addressPreparation,
@@ -460,6 +480,7 @@ class LessonSession extends LessonController {
         // Keep the first WASM allocation clear of the batch MP3 decoding peak.
         await _capturePreparation!;
         if (_closed || generation != _generation) return;
+        warmAddresses();
         final warmHeads = _publicDeck == null ? null : _player.warmFeedback();
         final preparation = _lessonPreparation ??= _player.prepareLesson(
           openRetryPools.isEmpty
@@ -496,11 +517,15 @@ class LessonSession extends LessonController {
       if (_closed || generation != _generation) return;
       if (!_opened) {
         _opened = true;
-        final opening = _personal(LeoMoment.opening, 'opening');
+        final opening = _addressableFeedback('opening', LeoMoment.opening);
         if (opening != null) {
           phase = LessonPhase.playing;
           notifyListeners();
-          await _playVoice(opening, personalized: true);
+          try {
+            await _playVoice(opening, addressMoment: LeoMoment.opening);
+          } catch (_) {
+            // A welcome recording is optional.
+          }
           if (_closed || generation != _generation) return;
         }
       }
@@ -602,14 +627,15 @@ class LessonSession extends LessonController {
       }
       if (_closed || generation != _generation) return;
       final nextIndex = _stepIndex + 1;
-      final personal = result.passed
-          ? _personal(LeoMoment.encouragement, 'correct')
-          : null;
-      final encouragement =
-          personal ?? _nextFeedback(!result.passed ? 'deferred' : 'correct');
+      final encouragement = result.passed
+          ? _addressableFeedback('correct', LeoMoment.encouragement)
+          : _nextFeedback('deferred');
       if (encouragement != null) {
         try {
-          await _playVoice(encouragement, personalized: personal != null);
+          await _playVoice(
+            encouragement,
+            addressMoment: result.passed ? LeoMoment.encouragement : null,
+          );
         } catch (_) {}
       } else if (reply is! Map) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -816,20 +842,36 @@ class LessonSession extends LessonController {
     return choice.clip;
   }
 
+  Map<String, dynamic>? _addressableFeedback(
+    String category,
+    LeoMoment moment,
+  ) =>
+      (_publicDeck == null ? _personal(moment, category) : null) ??
+      _nextFeedback(category);
+
   Future<bool> _playVoice(
     Map<String, dynamic> clip, {
-    bool personalized = false,
+    LeoMoment? addressMoment,
     String purpose = 'feedback',
   }) {
     final choice = _voiceChoices.remove(clip);
-    final moment = _namedMoments.remove(clip);
+    final legacyMoment = _namedMoments.remove(clip);
     final audioBytes = _addressBytes.remove(clip);
     final publicCategory = _publicChoices.remove(clip);
+    StepAddressPrefix? prefix;
+    if (publicCategory != null &&
+        addressMoment != null &&
+        _leoAddress.canAddress(nickname, courseId, addressMoment)) {
+      final tone = addressMoment == LeoMoment.closing ? 'warm' : 'cheer';
+      final ready = _prefix(readyAddresses?.call(), tone);
+      if (ready != null && _player.addressReady(ready)) prefix = ready;
+    }
     return _playClip(
       {
         ...clip,
         if (audioBytes != null) 'verifiedAddressBytes': audioBytes,
         if (publicCategory != null) 'publicFeedback': true,
+        if (prefix != null) 'addressPrefix': prefix,
         'board': Map<String, dynamic>.from(boardState.board.value),
       },
       purpose: purpose,
@@ -837,7 +879,12 @@ class LessonSession extends LessonController {
         if (choice?.commit() == true && publicCategory != null) {
           unawaited(_player.warmFeedback(category: publicCategory));
         }
-        if (personalized && moment != null) {
+        final moment =
+            legacyMoment ??
+            (prefix != null && _player.lastPlaybackNamed
+                ? addressMoment
+                : null);
+        if (moment != null) {
           _leoAddress.markAddressed(nickname, courseId, moment);
         } else {
           _leoAddress.markPlain();
@@ -847,11 +894,10 @@ class LessonSession extends LessonController {
   }
 
   Future<void> _closing(int generation) async {
-    final personalized = _personal(LeoMoment.closing, 'closing');
-    final clip = personalized ?? _nextFeedback('closing');
+    final clip = _addressableFeedback('closing', LeoMoment.closing);
     if (clip == null || _closed || generation != _generation) return;
     try {
-      await _playVoice(clip, personalized: personalized != null);
+      await _playVoice(clip, addressMoment: LeoMoment.closing);
     } catch (_) {}
   }
 

@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import {formalPilotRevision, formalPilotReleaseRoot, checkTrialReleaseScope, readTrialAsset, readTrialMedia} from './step-trial-public-assets.mjs';
+import {fileURLToPath} from 'node:url';
+import {checkTrialReleaseScope, readTrialAsset, readTrialMedia} from './step-trial-public-assets.mjs';
 import {stepLessonContract} from './step-lesson-contract.mjs';
 
-const root = formalPilotReleaseRoot;
+const formalPilotRevision = 'step-trial-20261201-v22';
+const root = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 const previous = path.resolve(root, '../step-trial-20261201-v21/media');
 const destination = path.join(root,'media'), registry = path.join(root,'registry');
 const {manifest,index}=readTrialMedia(previous);

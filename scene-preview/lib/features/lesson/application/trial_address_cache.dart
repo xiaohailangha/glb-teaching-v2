@@ -13,7 +13,7 @@ class TrialAddressCache {
   final _pending = <String, Future<void>>{};
   bool _closed = false;
   static final _path = RegExp(
-    r'^/api/auth/guided/address-audio/[a-f0-9]{64}/(?:(?:opening|closing|correct)-(?:[1-9]|10)|opening|early|streak|recovery|closing)\.mp3$',
+    r'^/api/auth/guided/address-audio/[a-f0-9]{64}/(?:(?:opening|closing|correct)-(?:[1-9]|10)|opening|early|streak|recovery|closing|cheer|warm)\.mp3$',
   );
   void remember(String id, Map<String, dynamic> pack) {
     if (_closed ||

@@ -35,7 +35,12 @@ const save = async (file, value) => {
 const source = await read(path.join(root, 'feedback-lines.json'));
 const jobs = Object.entries(source).flatMap(([category, lines]) => lines.map((text, index) => ({category, text, index})));
 assert.equal(new Set(jobs.map(job => job.text.replace(/\p{P}/gu, ''))).size, jobs.length);
-assert.equal(jobs.length, 410);
+const openingOnly = process.argv.includes('--opening-only');
+if (openingOnly) {
+ assert(jobs.length >= 10 && jobs.length <= 15 && jobs.every(job => job.category === 'opening'));
+} else {
+ assert.equal(jobs.length, 410);
+}
 
 async function produce({category, text, index}) {
  const speed = category === 'openReference' ? .55 : 0;
@@ -95,7 +100,9 @@ async function produce({category, text, index}) {
   sourceSha256:sha(wav), audioSha256:digest, correlation, visemes:cues.length}};
 }
 
-const jobsToRun = process.argv.includes('--sample') ? [jobs[0], jobs.find(job => job.category === 'openReference')] : jobs;
+const jobsToRun = process.argv.includes('--sample')
+ ? (openingOnly ? jobs.slice(0, 1) : [jobs[0],jobs.find(job=>job.category==='openReference')])
+ : jobs;
 const results = new Array(jobsToRun.length);
 let next = 0, finished = 0;
 const errors = [];

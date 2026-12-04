@@ -23,13 +23,16 @@ class StepAudioPlayer {
     String hash,
     Future<Uint8List> Function() load,
   ) async {}
-  Future<void> setFeedbackMedia(
+  bool hasPreparedAddress(String hash) => false;
+  Future<({double nameSeconds, double bodyStart})?> setFeedbackMedia(
     String hash,
     Future<Uint8List> Function() load,
-    bool Function() current,
-  ) async {
+    bool Function() current, {
+    String? addressHash,
+  }) async {
     final bytes = await load();
     if (!_closed && current()) await setVerifiedMedia(bytes, hash);
+    return null;
   }
 
   Future<void> setAddressMedia(

@@ -15,6 +15,7 @@ import 'package:snow_speaks/features/lesson/application/trial_feedback_deck.dart
 import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 import 'package:snow_speaks/features/lesson/application/step_player.dart';
+import 'package:snow_speaks/features/lesson/application/step_address_prefix.dart';
 import 'package:snow_speaks/features/lesson/application/leo_classroom_address.dart';
 
 const _trialVersion =
@@ -36,7 +37,17 @@ class _Player extends Fake implements StepPlayer {
   final plays = <_Play>[];
   final cached = <Map<String, dynamic>>[];
   final failingIds = <String>{};
-  bool autoStart = true;
+  bool autoStart = true, prefixReady = true;
+  final warmedTones = <String>{};
+  @override
+  bool lastPlaybackNamed = false;
+  @override
+  bool addressReady(StepAddressPrefix prefix) => prefixReady;
+  @override
+  Future<void> warmAddress(StepAddressPrefix prefix) async {
+    warmedTones.add(prefix.hash);
+  }
+
   int stopped = 0, preparations = 0;
   int tones = 0, duplexRequests = 0;
   bool disposed = false;
@@ -90,6 +101,7 @@ class _Player extends Fake implements StepPlayer {
   Future<bool> play(Map<String, dynamic> step, {double from = 0}) {
     final value = _Play(step['id'] as String, from, step);
     plays.add(value);
+    lastPlaybackNamed = step['addressPrefix'] != null;
     if (failingIds.contains(value.id))
       value.completed.completeError(StateError('Isolated unavailable audio'));
     else if (autoStart)
@@ -273,6 +285,8 @@ class _Rig {
     LeoClassroomAddress? leoAddress,
     Map<String, dynamic> openRetryPools = const {},
     TrialFeedbackBank? feedbackBank,
+    String courseId = 'trial-pen',
+    Map<String, dynamic>? Function()? readyAddresses,
     MockClient? client,
   }) {
     api = AuthApi(
@@ -286,7 +300,7 @@ class _Rig {
       api: api,
       root: Uri.parse('https://example.test/assets/'),
       lesson: {
-        'id': 'trial-pen',
+        'id': courseId,
         'packageVersion': _trialVersion,
         'title': '向身边的人借一支笔',
         'steps': steps,
@@ -320,6 +334,7 @@ class _Rig {
       },
       openRetryPools: openRetryPools,
       feedbackBank: feedbackBank,
+      readyAddresses: readyAddresses,
       nickname: nickname,
       leoAddress: leoAddress,
       playerFactory: (_) => player,
@@ -419,7 +434,122 @@ _Rig _dialogueHandoffRig() {
   );
 }
 
+Map<String, dynamic> _v23NamePack() => {
+  'clips': {
+    for (final tone in ['cheer', 'warm'])
+      tone: [
+        {
+          'text': '莉莉',
+          'audio': {'sha256': tone},
+          'visemes': [
+            {'time': 0.0, 'id': 1},
+            {'time': 0.2, 'id': 0},
+          ],
+        },
+      ],
+  },
+  'bytes': {'cheer': Uint8List(5), 'warm': Uint8List(5)},
+};
+
+TrialFeedbackBank _testBank(Map<String, dynamic> pools) => TrialFeedbackBank(
+  RemoteStepAssetReader(Uri.parse('https://example.test/assets/')),
+)..deck = TrialFeedbackDeck(pools);
+
 void main() {
+  test('cold opening plays a public recording without waiting, then cheer and warm use the same body paths', () async {
+    final bank = _testBank({
+      'opening': [_audio('opening-body')],
+      'correct': [_audio('praise-body')],
+      'closing': [_audio('closing-body')],
+    });
+    addTearDown(bank.reader.dispose);
+    addTearDown(bank.dispose);
+    final rig = _Rig(
+      [_practice('one'), _audio('review')],
+      nickname: '莉莉',
+      readyAddresses: _v23NamePack,
+      feedbackBank: bank,
+    );
+    addTearDown(rig.dispose);
+    rig.player.prefixReady = false;
+    final start = rig.session.start();
+    await _flush();
+    final opening = rig.player.plays.single;
+    expect(opening.id, 'opening-body');
+    expect(opening.step['addressPrefix'], isNull);
+    expect(rig.player.warmedTones, {'cheer', 'warm'});
+    expect(rig.speaking.active.value, isFalse);
+    opening.finish();
+    await start;
+
+    rig.player.prefixReady = true;
+    rig.speaking.answer(const SpeakingResult(passed: true, confirmed: true));
+    await _flush();
+    final praise = rig.player.plays.last;
+    expect(praise.id, 'praise-body');
+    expect((praise.step['addressPrefix'] as StepAddressPrefix).hash, 'cheer');
+    expect(rig.speaking.active.value, isFalse);
+    praise.finish();
+    await _flush();
+    expect(rig.player.plays.last.id, 'review');
+    rig.player.plays.last.finish();
+    await _flush();
+    final closing = rig.player.plays.last;
+    expect(closing.id, 'closing-body');
+    expect((closing.step['addressPrefix'] as StepAddressPrefix).hash, 'warm');
+    expect(rig.player.plays.map((play) => play.id), [
+      'opening-body',
+      'praise-body',
+      'review',
+      'closing-body',
+    ]);
+  });
+
+  test('one public 50-voice bag serves both named and plain turns across courses and refills without repeats', () async {
+    final bank = _testBank({
+      'correct': [for (var i = 0; i < 50; i++) _audio('praise-$i')],
+    });
+    addTearDown(bank.reader.dispose);
+    addTearDown(bank.dispose);
+    final leo = LeoClassroomAddress(trialMode: true);
+    final played = <String>[], named = <bool>[];
+    Future<void> takeTurns(String id, int turns) async {
+      final rig = _Rig(
+        [for (var i = 0; i <= turns; i++) _practice('p$i')],
+        courseId: id,
+        nickname: '莉莉',
+        feedbackBank: bank,
+        leoAddress: leo,
+        readyAddresses: _v23NamePack,
+      );
+      try {
+        await rig.session.start();
+        for (var i = 0; i < turns; i++) {
+          rig.speaking.answer(
+            const SpeakingResult(passed: true, confirmed: true),
+          );
+          await _flush();
+          final current = rig.player.plays.last;
+          played.add(current.id);
+          named.add(current.step['addressPrefix'] != null);
+          expect(rig.speaking.active.value, isFalse);
+          current.finish();
+          await _flush();
+        }
+      } finally {
+        rig.dispose();
+      }
+    }
+
+    await takeTurns('course-one', 31);
+    await takeTurns('course-two', 19);
+    await takeTurns('course-three', 50);
+    expect(played.take(50).toSet().length, 50);
+    expect(played.skip(50).toSet().length, 50);
+    expect(played[49], isNot(played[50]));
+    expect(named, [for (var i = 0; i < 100; i++) i.isEven]);
+  });
+
   test('open turn performs Leo context and Chinese hand-off before enabling answers, including direct re-entry', () async {
     final turn = _practice('response', 'open');
     turn['practice']['contextClipId'] = 'context';

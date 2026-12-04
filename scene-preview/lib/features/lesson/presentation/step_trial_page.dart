@@ -195,14 +195,20 @@ class _StepTrialPageState extends State<StepTrialPage>
           cache.remember(id, pack);
           await cache.prefetch(id, mayLoad: current);
           if (!current()) return;
+          _session?.warmAddresses();
           if (pack['complete'] != false) {
             final completeCount = (pack['clips'] as Map).values.fold<int>(
               0,
               (total, clips) => total + (clips as List).length,
             );
-            final ready = cache.ready(id)?['bytes'] as Map?;
+            final ready = cache.ready(id)?['clips'] as Map?;
             _addressesComplete =
-                completeCount == 0 || ready?.length == completeCount;
+                completeCount == 0 ||
+                ready?.values.fold<int>(
+                      0,
+                      (sum, group) => sum + (group as List).length,
+                    ) ==
+                    completeCount;
             if (_addressesComplete) return;
           }
         }

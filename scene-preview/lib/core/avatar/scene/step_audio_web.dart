@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart' show ProcessingState;
 import 'package:web/web.dart' as web;
 
 import 'step_playback_contract.dart';
+import 'step_feedback_splice_web.dart';
 import 'step_shared_media_pool.dart';
 
 extension type _StepNavigator(JSObject _) implements JSObject {
@@ -141,18 +142,33 @@ class StepAudioPlayer {
     await _feedbackBuffer(hash, load);
   }
 
-  Future<void> setFeedbackMedia(
+  bool hasPreparedAddress(String hash) =>
+      !_closed && _buffers.containsKey(hash);
+
+  Future<({double nameSeconds, double bodyStart})?> setFeedbackMedia(
     String hash,
     Future<Uint8List> Function() load,
-    bool Function() current,
-  ) async {
+    bool Function() current, {
+    String? addressHash,
+  }) async {
     final buffer = await _feedbackBuffer(hash, load);
-    if (_closed || !current()) return;
+    if (_closed || !current()) return null;
     await pause();
-    if (_closed || !current()) return;
+    if (_closed || !current()) return null;
     _selected = hash;
     _selectedFeedback = buffer;
     _offset = 0;
+    final address = _buffers[addressHash];
+    if (address != null) {
+      try {
+        final mix = spliceStepFeedbackBuffers(_context, address, buffer);
+        _selectedFeedback = mix.buffer;
+        return (nameSeconds: mix.nameSeconds, bodyStart: mix.bodyStart);
+      } catch (_) {
+        // The same reserved public recording is already selected.
+      }
+    }
+    return null;
   }
 
   Future<void> setAddressMedia(

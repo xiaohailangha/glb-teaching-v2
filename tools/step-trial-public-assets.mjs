@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v22';
+export const formalPilotRevision = 'step-trial-20261201-v23';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
@@ -68,9 +68,12 @@ export function readTrialMedia(directory) {
       descriptor.bytes === listed.bytes && pools === undefined, 'Invalid shared feedback manifest binding');
     feedback = JSON.parse(readTrialAsset(directory, listed));
     assert.equal(feedback.schema, 'snow-speaks.step-feedback-pools/1');
-    assert.deepEqual(Object.keys(feedback.pools).sort(), Object.keys(poolLimits).sort(), 'Invalid public feedback categories');
+    const limits = index.revision === formalPilotRevision
+      ? {...poolLimits,opening:[10,15,4,14]}
+      : poolLimits;
+    assert.deepEqual(Object.keys(feedback.pools).sort(), Object.keys(limits).sort(), 'Invalid public feedback categories');
     const hashes = new Set(), texts = new Set(), ids = new Set();
-    for (const [category,[minimum,maximum,shortest,longest]] of Object.entries(poolLimits)) {
+    for (const [category,[minimum,maximum,shortest,longest]] of Object.entries(limits)) {
       const clips = feedback.pools[category];
       assert(Array.isArray(clips) && clips.length >= minimum && clips.length <= maximum, 'Invalid feedback count: '+category);
       for (const clip of clips) {
@@ -127,7 +130,7 @@ export function readTrialMedia(directory) {
 export function checkTrialReleaseScope(revision, index) {
   const ids = index.lessons.map(entry => entry.id);
   if (revision === formalPilotRevision || ids.some(id => !/^[a-z-]+$/.test(id))) {
-    assert([formalPilotRevision, 'step-trial-20261201-v21'].includes(revision), 'Formal pilot is scoped to its isolated release');
+    assert([formalPilotRevision, 'step-trial-20261201-v21', 'step-trial-20261201-v22'].includes(revision), 'Formal pilot is scoped to its isolated release');
     assert.deepEqual(ids, formalPilotIds, 'Only the authorized pilot lessons may enter this release');
   }
 }

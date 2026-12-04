@@ -13,6 +13,7 @@ import '../../../core/avatar/scene/phonetic_references.dart';
 import '../domain/ipa_units.dart';
 import '../domain/ipa_sounds.dart';
 import 'lesson_controller.dart';
+import 'step_address_prefix.dart';
 import 'step_board_state.dart';
 import 'trial_feedback_bank.dart';
 
@@ -57,6 +58,7 @@ class StepPlayer {
   int _generation = 0;
   int _preparationEpoch = 0;
   bool _closed = false;
+  bool lastPlaybackNamed = false;
   bool get prepared => _prepared;
   bool hasClip(Map<String, dynamic> clip) =>
       _prepared && _ready.contains(clip['audio']?['sha256']);
@@ -67,6 +69,18 @@ class StepPlayer {
 
   Future<void> unlock() => _audio.unlockFromGesture();
   void useDuplexSession() => _audio.useDuplexSession();
+
+  bool addressReady(StepAddressPrefix prefix) =>
+      !_closed && _audio.hasPreparedAddress(prefix.hash);
+
+  Future<void> warmAddress(StepAddressPrefix prefix) async {
+    if (_closed || addressReady(prefix)) return;
+    try {
+      await _audio.prepareMedia(prefix.bytes, prefix.hash);
+    } catch (_) {
+      // The optional name can be omitted while the public body plays.
+    }
+  }
 
   Future<void> warmFeedback({String? category}) async {
     final deck = feedbackBank?.deck;
@@ -307,9 +321,11 @@ class StepPlayer {
 
   Future<bool> play(Map<String, dynamic> step, {double from = 0}) async {
     _stop(preserveEffects: true);
+    lastPlaybackNamed = false;
     final generation = _generation;
     final audio = step['audio'];
-    board.show(step);
+    var presented = step;
+    board.show(presented);
     if (audio is! Map) return true;
     final hash = audio['sha256'] as String;
     final publicFeedback =
@@ -329,14 +345,25 @@ class StepPlayer {
       bool stillCurrent() =>
           !_closed && generation == _generation && !run.settled;
       if (publicFeedback) {
+        final prefix = step['addressPrefix'] as StepAddressPrefix?;
         if (!await current(
           _audio
               .setFeedbackMedia(
                 hash,
                 () => feedbackBank!.read(audio),
                 stillCurrent,
+                addressHash: prefix?.hash,
               )
-              .timeout(const Duration(seconds: 4)),
+              .timeout(const Duration(seconds: 4))
+              .then((mix) {
+                if (mix != null && prefix != null && stillCurrent()) {
+                  presented = prefix.applyTo(
+                    step,
+                    nameSeconds: mix.nameSeconds,
+                    bodyStart: mix.bodyStart,
+                  );
+                }
+              }),
         ))
           return false;
       } else if (addressBytes != null) {
@@ -372,11 +399,12 @@ class StepPlayer {
       if (_closed || generation != _generation || run.settled) return false;
       if (started) {
         run.markStarted();
-        avatar.guidedMouthCues = MouthCue.fromJson(step['visemes']);
+        lastPlaybackNamed = !identical(presented, step);
+        avatar.guidedMouthCues = MouthCue.fromJson(presented['visemes']);
         avatar.guidedTrackClock = _mouthClock;
         avatar.setCurriculumPhase('demonstrate');
-        board.updateAudio(step, seconds);
-        _clock = Ticker((_) => board.updateAudio(step, seconds))..start();
+        board.updateAudio(presented, seconds);
+        _clock = Ticker((_) => board.updateAudio(presented, seconds))..start();
         onClipStarted?.call(step);
       }
       final result = await Future.any([playback.done, run.done]);

@@ -9,6 +9,7 @@ class TrialFeedbackBank {
   TrialFeedbackBank(this.reader);
   final StepAssetReader reader;
   static const categories = [
+    'opening',
     'correct',
     'wordCorrection',
     'unclear',
@@ -32,7 +33,9 @@ class TrialFeedbackBank {
     final value = jsonDecode(utf8.decode(data)) as Map;
     final pools = Map<String, dynamic>.from(value['pools'] as Map);
     if (value['schema'] != 'snow-speaks.step-feedback-pools/1' ||
-        categories.any((category) => pools[category] is! List)) {
+        categories
+            .where((category) => category != 'opening')
+            .any((category) => pools[category] is! List)) {
       throw const FormatException('Invalid feedback pools');
     }
     if (_closed) return;
@@ -55,7 +58,8 @@ class TrialFeedbackBank {
     if (reader is BundledStepAssetReader) return;
     final audio = [
       for (final category in categories)
-        for (final clip in pools[category] as List) clip['audio'] as Map,
+        for (final clip in pools[category] as List? ?? const [])
+          clip['audio'] as Map,
     ];
     var next = 0;
     Future<void> worker() async {
