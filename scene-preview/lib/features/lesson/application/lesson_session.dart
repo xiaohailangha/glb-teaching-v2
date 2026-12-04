@@ -12,6 +12,7 @@ import 'lesson_controller.dart';
 import 'lesson_review_stream.dart';
 import 'speaking_session.dart';
 import 'step_board_state.dart';
+import 'step_haptics.dart';
 import 'step_player.dart';
 import 'step_address_prefix.dart';
 import 'leo_classroom_address.dart';
@@ -61,13 +62,15 @@ class LessonSession extends LessonController {
     this.openRetryPools = const {},
     TrialFeedbackDeck? openRetryDeck,
     LeoClassroomAddress? leoAddress,
+    StepHaptics? haptics,
     StepPlayer Function(StepBoardState)? playerFactory,
     SpeakingSession Function(
       void Function(SpeakingResult),
       void Function(String),
     )?
     speakingFactory,
-  }) : _leoAddress = leoAddress ?? LeoClassroomAddress(trialMode: true),
+  }) : _haptics = haptics ?? createStepHaptics(),
+       _leoAddress = leoAddress ?? LeoClassroomAddress(trialMode: true),
        _openRetryDeck = openRetryDeck ?? TrialFeedbackDeck(openRetryPools) {
     if (addressDeck != null) _addresses = addressDeck;
     courseId = lesson['id'] as String;
@@ -117,6 +120,8 @@ class LessonSession extends LessonController {
   final Map<String, dynamic> openRetryPools;
   final TrialFeedbackDeck _openRetryDeck;
   final LeoClassroomAddress _leoAddress;
+  final StepHaptics _haptics;
+  bool _soundEffectsEnabled = true, _hapticsEnabled = true;
   late final TrialFeedbackDeck _feedback = TrialFeedbackDeck(
     Map<String, dynamic>.from(lesson['feedback'] as Map? ?? {}),
   );
@@ -419,6 +424,29 @@ class LessonSession extends LessonController {
 
   bool _current(int generation) => !_closed && generation == _generation;
 
+  void setFeedbackPreferences({
+    required bool soundEffects,
+    required bool haptics,
+  }) {
+    if (_soundEffectsEnabled && !soundEffects) _player.cancelEffects();
+    if (_hapticsEnabled && !haptics) _haptics.cancel();
+    _soundEffectsEnabled = soundEffects;
+    _hapticsEnabled = haptics;
+  }
+
+  Future<void> _playFeedback(StepEffect effect) async {
+    await Future.wait<void>([
+      if (_soundEffectsEnabled)
+        _player.playEffect(effect)
+      else if (effect == StepEffect.micReady)
+        _player.effectsDrained,
+      if (_hapticsEnabled && effect != StepEffect.softRetry)
+        _haptics.play(effect)
+      else if (effect == StepEffect.micReady)
+        _haptics.drained,
+    ]);
+  }
+
   Future<bool> _cueForAnswer(int generation) async {
     while (_current(generation)) {
       if (_pauseReasons.isNotEmpty) await _pauseRelease?.future;
@@ -427,7 +455,7 @@ class LessonSession extends LessonController {
       final pauseEpoch = _pauseEpoch;
       _player.useDuplexSession();
       // The reader stays muted until the last cue sample and output tail end.
-      await _player.playEffect(StepEffect.micReady);
+      await _playFeedback(StepEffect.micReady);
       if (_current(generation) && _pauseEpoch == pauseEpoch) return true;
     }
     return false;
@@ -458,7 +486,7 @@ class LessonSession extends LessonController {
     if (!await ready || !_current(generation) || pauseEpoch != _pauseEpoch) {
       return;
     }
-    await _player.playEffect(StepEffect.complete);
+    await _playFeedback(StepEffect.complete);
     if (_current(generation) && pauseEpoch == _pauseEpoch)
       await _closing(generation);
   }
@@ -484,6 +512,7 @@ class LessonSession extends LessonController {
     _pausedPhase = null;
     if (paused != null && !paused.isCompleted) paused.complete();
     _player.stop();
+    _haptics.cancel();
     speaking.cancel();
     failure = '';
     if (nextIndex <= _lastPracticeIndex && _reviewRequested) {
@@ -678,7 +707,7 @@ class LessonSession extends LessonController {
     notifyListeners();
     if (_stepIndex == _lastPracticeIndex) unawaited(_requestReview());
     unawaited(() async {
-      if (result.passed) await _player.playEffect(effect);
+      if (result.passed) await _playFeedback(effect);
       if (!_current(generation)) return;
       String? completedReplyKey;
       if (reply is Map<String, dynamic>) {
@@ -828,7 +857,7 @@ class LessonSession extends LessonController {
     unawaited(() async {
       try {
         if (openRetry || corrected) {
-          await _player.playEffect(StepEffect.softRetry);
+          await _playFeedback(StepEffect.softRetry);
           if (!_current(generation)) return;
         }
         if (needsDemo && fullExpression == null) {
@@ -1035,6 +1064,7 @@ class LessonSession extends LessonController {
       if (interrupted != null && !interrupted.isCompleted)
         interrupted.complete();
       _player.stop();
+      _haptics.cancel();
       unawaited(speaking.pause());
       if (phase != LessonPhase.complete) phase = LessonPhase.paused;
       notifyListeners();
@@ -1065,7 +1095,7 @@ class LessonSession extends LessonController {
         if (_pausedPhase == LessonPhase.waiting) {
           final pauseEpoch = _pauseEpoch;
           _player.useDuplexSession();
-          await _player.playEffect(StepEffect.micReady);
+          await _playFeedback(StepEffect.micReady);
           if (pauseEpoch != _pauseEpoch) return;
         }
         if (!_current(generation) || _pauseReasons.isNotEmpty) return;
@@ -1191,6 +1221,7 @@ class LessonSession extends LessonController {
   void dispose() {
     if (_closed) return;
     _closed = true;
+    _haptics.cancel();
     _pendingReaction = null;
     _voiceChoices.clear();
     _namedMoments.clear();
@@ -1204,8 +1235,11 @@ class LessonSession extends LessonController {
     if (paused != null && !paused.isCompleted) paused.complete();
     speaking.wordFeedback.removeListener(_marks);
     speaking.voiceDetected.removeListener(_voice);
-    _release = Future.wait<void>([speaking.release(), _player.release()])
-        .then((_) {});
+    _release = Future.wait<void>([
+      speaking.release(),
+      _player.release(),
+      _haptics.drained,
+    ]).then((_) {});
     boardState.dispose();
     lessonReview.dispose();
     super.dispose();

@@ -265,22 +265,26 @@ class _StepTrialPageState extends State<StepTrialPage>
     _prefetchAddress();
     final addressCache = _addressCache, addressLesson = _addressLesson;
     final old = _session;
-    final next = LessonSession(
-      avatar: _avatar,
-      api: widget.auth,
-      root: _root,
-      lesson: lesson,
-      feedbackBank: _feedbackBank,
-      addressDeck: _addressDeck,
-      readyAddresses: addressLesson == null
-          ? null
-          : () => addressCache.ready(addressLesson),
+    final next =
+        LessonSession(
+          avatar: _avatar,
+          api: widget.auth,
+          root: _root,
+          lesson: lesson,
+          feedbackBank: _feedbackBank,
+          addressDeck: _addressDeck,
+          readyAddresses: addressLesson == null
+              ? null
+              : () => addressCache.ready(addressLesson),
 
-      nickname: widget.account?.nickname ?? '',
-      leoAddress: _leoAddress,
-      openRetryPools: _openRetryPools,
-      openRetryDeck: _openRetryDeck,
-    );
+          nickname: widget.account?.nickname ?? '',
+          leoAddress: _leoAddress,
+          openRetryPools: _openRetryPools,
+          openRetryDeck: _openRetryDeck,
+        )..setFeedbackPreferences(
+          soundEffects: _settings.soundEffects,
+          haptics: _settings.haptics,
+        );
     setState(() => _session = next);
     old?.dispose();
     // start() unlocks audio synchronously inside this course selection gesture.
@@ -385,6 +389,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     await showLearningSettings(
       context,
       settings: _settings,
+      showClassroomFeedback: true,
       lesson: _avatar,
       account: widget.account,
       onLeave: widget.onLeave,
@@ -402,6 +407,10 @@ class _StepTrialPageState extends State<StepTrialPage>
   }, reason: 'settings');
 
   void _applySettings() {
+    _session?.setFeedbackPreferences(
+      soundEffects: _settings.soundEffects,
+      haptics: _settings.haptics,
+    );
     final signature = '${_settings.preset}/${_settings.adaptive}';
     if (signature == _renderSettings) return;
     _renderSettings = signature;

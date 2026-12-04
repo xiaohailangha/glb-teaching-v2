@@ -12,6 +12,8 @@ class AppSettings extends ChangeNotifier {
       : RenderPreset.high;
   bool adaptive = true;
   bool showCaptions = true;
+  bool soundEffects = true;
+  bool haptics = true;
   bool _disposed = false;
   int _revision = 0;
   Future<void> _saveQueue = Future.value();
@@ -35,6 +37,8 @@ class AppSettings extends ChangeNotifier {
           (isMobileBrowser ? RenderPreset.medium : RenderPreset.high);
       adaptive = store.getBool('render.adaptive') ?? true;
       showCaptions = store.getBool('lesson.showCaptions') ?? true;
+      soundEffects = store.getBool('lesson.soundEffects') ?? true;
+      haptics = store.getBool('lesson.haptics') ?? true;
       notifyListeners();
       await _requestPlatformRate();
     } catch (_) {
@@ -42,22 +46,42 @@ class AppSettings extends ChangeNotifier {
     }
   }
 
-  Future<void> update({RenderPreset? quality, bool? automatic, bool? captions}) async {
+  Future<void> update({
+    RenderPreset? quality,
+    bool? automatic,
+    bool? captions,
+    bool? soundEffects,
+    bool? haptics,
+  }) async {
     preset = quality ?? preset;
     adaptive = automatic ?? adaptive;
     showCaptions = captions ?? showCaptions;
+    this.soundEffects = soundEffects ?? this.soundEffects;
+    this.haptics = haptics ?? this.haptics;
     _revision++;
     saveError = null;
     notifyListeners();
     final qualityName = preset.name, auto = adaptive;
     final subtitles = showCaptions;
+    final sounds = this.soundEffects, vibration = this.haptics;
     _saveQueue = _saveQueue.then((_) async {
       try {
         final store = await SharedPreferences.getInstance();
         final saved = await store.setString('render.quality', qualityName);
         final savedAuto = await store.setBool('render.adaptive', auto);
-        final savedCaptions = await store.setBool('lesson.showCaptions', subtitles);
-        if (!saved || !savedAuto || !savedCaptions) throw StateError('save failed');
+        final savedCaptions = await store.setBool(
+          'lesson.showCaptions',
+          subtitles,
+        );
+        final savedSounds = await store.setBool('lesson.soundEffects', sounds);
+        final savedHaptics = await store.setBool('lesson.haptics', vibration);
+        if (!saved ||
+            !savedAuto ||
+            !savedCaptions ||
+            !savedSounds ||
+            !savedHaptics) {
+          throw StateError('save failed');
+        }
       } catch (_) {
         if (!_disposed) {
           saveError = '本次设置已生效，但未能保存到设备。';

@@ -261,7 +261,13 @@ def main(upload):
         require(not UNIT.exists(), 'Trial systemd unit already exists; require an explicit upgrade plan')
         require(':5298 ' not in run(['ss', '-ltnp']), 'Independent trial port is busy')
     require(digest(upload / 'web.tar.gz') == manifest['webArchiveSha256'], 'Web upload mismatch')
+    old = base['trialRelease']
+    same_revision = old['revision'] == release['revision']
+    require(not same_revision or (frontend_only and old['mainSha256'] != release['mainSha256']),
+            'Same-revision publication requires a new frontend with the same backend')
     identifier = release['revision'] + '-' + backend['contentSha256'][:12]
+    if same_revision:
+        identifier += '-' + release['mainSha256'][:12]
     destination = INSTALL / 'releases' / identifier
     trial_process = None
     if frontend_only:
@@ -289,13 +295,16 @@ def main(upload):
         if entry['path'].startswith('lessons/'):
             require(digest(destination / 'registry' / pathlib.Path(entry['path']).name) == entry['sha256'], 'Frontend/backend lesson version differs')
     # Retain immutable V6 assets so an already-open client never loses its files.
-    old = base['trialRelease']
     for field in ['mainFile', 'bootstrapFile', 'indexFile']:
         name = old[field]
         require(pathlib.Path(name).name == name, 'Unsafe previous fingerprint')
         for suffix in ['', '.gz']:
             if (TRIAL / (name + suffix)).exists():
                 retain(TRIAL / (name + suffix), candidate / (name + suffix))
+    if same_revision:
+        for file in TRIAL.iterdir():
+            if re.fullmatch(r'(?:main\.[a-f0-9]{16}\.dart\.js|flutter_bootstrap\.[a-f0-9]{16}\.js|index\.[a-f0-9]{16}\.html)(?:\.gz)?', file.name):
+                retain(file, candidate / file.name)
     neural = json.loads((TRIAL / 'trial-runtime-assets.json').read_text())
     require(re.fullmatch('[a-f0-9]{16}', neural['key']) is not None, 'Unsafe prior VAD key')
     for file in (TRIAL / 'trial-vad' / neural['key']).iterdir():

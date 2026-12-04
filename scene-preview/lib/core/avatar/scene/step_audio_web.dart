@@ -377,6 +377,8 @@ class StepAudioPlayer {
     _effects.cancel();
   }
 
+  Future<void> get effectsDrained => _effects.drained;
+
   Future<void> pause() async {
     if (_playing)
       _offset = (_context.currentTime - _startedAt)

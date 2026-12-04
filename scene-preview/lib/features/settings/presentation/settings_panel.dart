@@ -21,6 +21,7 @@ Future<bool?> showLearningSettings(
   LearnerAccount? account,
   Future<void> Function()? onLeave,
   Future<Map<String, dynamic>> Function()? loadSummary,
+  bool showClassroomFeedback = false,
 }) => Navigator.of(context).push<bool>(
   PageRouteBuilder<bool>(
     opaque: false,
@@ -37,6 +38,7 @@ Future<bool?> showLearningSettings(
       lesson: lesson,
       account: account,
       onLeave: onLeave,
+      showClassroomFeedback: showClassroomFeedback,
     ),
     transitionsBuilder: (_, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
@@ -44,8 +46,34 @@ Future<bool?> showLearningSettings(
 );
 
 class _DisplayPreferences extends StatelessWidget {
-  const _DisplayPreferences({required this.settings});
+  const _DisplayPreferences({
+    required this.settings,
+    required this.showClassroomFeedback,
+  });
   final AppSettings settings;
+  final bool showClassroomFeedback;
+
+  Widget _toggle(
+    String label,
+    String key,
+    bool value,
+    ValueChanged<bool> onChanged,
+  ) => Row(
+    children: [
+      Expanded(
+        child: Text(label, style: const TextStyle(color: _ink, fontSize: 16)),
+      ),
+      Switch.adaptive(
+        key: ValueKey(key),
+        value: value,
+        activeTrackColor: const Color(0xFFA8CFC4),
+        activeThumbColor: const Color(0xFF203C35),
+        inactiveThumbColor: _muted,
+        inactiveTrackColor: Colors.white12,
+        onChanged: onChanged,
+      ),
+    ],
+  );
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: settings,
@@ -120,18 +148,28 @@ class _DisplayPreferences extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Row(children: [
-          const Expanded(child: Text('显示字幕', style: TextStyle(color: _ink, fontSize: 16))),
-          Switch.adaptive(
-            key: const ValueKey('show-narration-captions'),
-            value: settings.showCaptions,
-            activeTrackColor: const Color(0xFFA8CFC4),
-            activeThumbColor: const Color(0xFF203C35),
-            inactiveThumbColor: _muted,
-            inactiveTrackColor: Colors.white12,
-            onChanged: (value) => settings.update(captions: value),
+        _toggle(
+          '显示字幕',
+          'show-narration-captions',
+          settings.showCaptions,
+          (value) => settings.update(captions: value),
+        ),
+        if (showClassroomFeedback) ...[
+          const SizedBox(height: 12),
+          _toggle(
+            '反馈音效',
+            'lesson-sound-effects',
+            settings.soundEffects,
+            (value) => settings.update(soundEffects: value),
           ),
-        ]),
+          const SizedBox(height: 12),
+          _toggle(
+            '震动反馈',
+            'lesson-haptics',
+            settings.haptics,
+            (value) => settings.update(haptics: value),
+          ),
+        ],
         if (settings.saveError != null)
           Text(
             settings.saveError!,
@@ -150,12 +188,14 @@ class MyLearningPage extends StatefulWidget {
     this.account,
     this.onLeave,
     this.loadSummary,
+    this.showClassroomFeedback = false,
   });
   final AppSettings settings;
   final LessonController lesson;
   final LearnerAccount? account;
   final Future<void> Function()? onLeave;
   final Future<Map<String, dynamic>> Function()? loadSummary;
+  final bool showClassroomFeedback;
   @override
   State<MyLearningPage> createState() => _MyLearningPageState();
 }
@@ -500,6 +540,8 @@ class _MyLearningPageState extends State<MyLearningPage> {
                                     ),
                                     children: [
                                       _DisplayPreferences(
+                                        showClassroomFeedback:
+                                            widget.showClassroomFeedback,
                                         settings: widget.settings,
                                       ),
                                     ],

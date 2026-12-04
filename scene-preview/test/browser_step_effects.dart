@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:snow_speaks/core/avatar/scene/step_audio_web.dart';
 import 'package:snow_speaks/core/avatar/scene/step_playback_contract.dart';
 import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
+import 'package:snow_speaks/features/lesson/application/step_haptics.dart';
 import 'package:snow_speaks/features/lesson/application/step_player.dart';
 import 'package:snow_speaks/features/lesson/application/trial_feedback_bank.dart';
 import 'package:web/web.dart' as web;
@@ -58,16 +59,29 @@ Future<void> main() async {
     player.cancelEffects();
     await cancelled;
     await Future<void>.delayed(Duration.zero);
+    final cancelMs = clock.elapsedMilliseconds;
     if (audibility.length != 2 || !audibility.first || audibility.last) {
       throw StateError('Cancelled effect was left audible');
     }
     player.usePlaybackSession();
     player.restoreAudioSession();
+    final haptics = createStepHaptics();
+    web.document.documentElement!.setAttribute('data-effect', 'haptics');
+    for (final effect in StepEffect.values) {
+      await haptics.play(effect);
+    }
+    final vibration = haptics.play(StepEffect.celebrate);
+    haptics.cancel();
+    await vibration;
+    web.document.documentElement!.setAttribute('data-effect', 'unsupported');
+    final unavailable = Stopwatch()..start();
+    await haptics.play(StepEffect.micReady);
     web.document.body!.textContent = jsonEncode({
       'passed': true,
       'effects': rows,
-      'cancelMs': clock.elapsedMilliseconds,
+      'cancelMs': cancelMs,
       'missingBufferSkippedMs': missingMs,
+      'unsupportedHapticsMs': unavailable.elapsedMilliseconds,
       'cancelAudibility': audibility,
     });
   } catch (error) {

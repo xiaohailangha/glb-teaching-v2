@@ -62,6 +62,8 @@ for(const entry of neural.files){
 const folder=options['baseline-dir'],baseline=await readJSON(path.join(folder,'remote-baseline.json'));
 const protection=await readJSON(path.join(folder,'protection-baseline.json'));
 if(options.frontendOnly&&baseline.trialUpgrade?.backendContentSha256!==backend.contentSha256)throw Error('Frontend-only publication must use the exact live backend');
+const sameRevision=baseline.trialRelease.revision===release.revision;
+if(sameRevision&&(!options.frontendOnly||baseline.trialRelease.mainSha256===release.mainSha256))throw Error('A same-revision publication needs a new frontend with the exact live backend');
 const legacy=baseline.protection??baseline;
 const snippet='/etc/nginx/snippets/pillrill-glb-teaching.conf';
 const nginx=baseline.trialUpgrade?baseline.nginx[snippet]:rewriteTrialSnippet(baseline.nginx[snippet]);
@@ -92,7 +94,9 @@ await fs.writeFile(path.join(folder,'nginx.candidate.conf'),nginx);
 await fs.writeFile(path.join(folder,'nginx.closed.conf'),closed);
 const summary={prepared:true,revision:release.revision,mainSha256:release.mainSha256,backendContentSha256:backend.contentSha256,mediaManifestSha256:sha(mediaBytes),webFiles:inventory.length,formalFiles:baseline.formalTree.files,trialPort:5298,applied:false};
 if(!options.apply){console.log(JSON.stringify(summary));process.exit(0);}
-const id=release.revision+'-'+backend.contentSha256.slice(0,12),destination='/root/snow-step-natural-'+id;
+const id=release.revision+'-'+backend.contentSha256.slice(0,12)+
+  (sameRevision?'-'+release.mainSha256.slice(0,12):'');
+const destination='/root/snow-step-natural-'+id;
 await remote(`set -eu\ntest ! -L '${destination}'\ninstall -d -m 700 '${destination}'`,'snow-step-natural-stage-directory');
 // The upload helper grants one short-lived key and removes it in finally;
 // concurrent invocations would race, so this is deliberately one serial batch.

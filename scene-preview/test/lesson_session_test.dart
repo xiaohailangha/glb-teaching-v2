@@ -15,6 +15,7 @@ import 'package:snow_speaks/features/lesson/application/trial_feedback_deck.dart
 import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
 import 'package:snow_speaks/features/lesson/application/speaking_session.dart';
 import 'package:snow_speaks/features/lesson/application/step_player.dart';
+import 'package:snow_speaks/features/lesson/application/step_haptics.dart';
 import 'package:snow_speaks/features/lesson/application/step_address_prefix.dart';
 import 'package:snow_speaks/core/avatar/scene/step_playback_contract.dart';
 import 'package:snow_speaks/features/lesson/application/leo_classroom_address.dart';
@@ -53,6 +54,8 @@ class _Player extends Fake implements StepPlayer {
   int duplexRequests = 0;
   final events = <String>[];
   final effectBarriers = <StepEffect, Completer<void>>{};
+  Completer<void>? _activeEffect;
+  int effectCancellations = 0;
   String route = 'auto';
   bool disposed = false;
   Completer<void>? preparationBarrier;
@@ -68,9 +71,23 @@ class _Player extends Fake implements StepPlayer {
   Future<void> playEffect(StepEffect effect) async {
     events.add('effect:${effect.name}:$route');
     onPlaybackChanged?.call(true);
-    await effectBarriers[effect]?.future;
+    final barrier = _activeEffect = effectBarriers[effect];
+    await barrier?.future;
+    if (identical(_activeEffect, barrier)) _activeEffect = null;
     onPlaybackChanged?.call(false);
     events.add('ended:${effect.name}');
+  }
+
+  @override
+  Future<void> get effectsDrained async {
+    await _activeEffect?.future;
+  }
+
+  @override
+  void cancelEffects() {
+    effectCancellations++;
+    final active = _activeEffect;
+    if (active != null && !active.isCompleted) active.complete();
   }
 
   @override
@@ -306,6 +323,31 @@ Map<String, dynamic> _practice(String id, [String mode = 'repeat']) => {
   },
 };
 
+class _Haptics implements StepHaptics {
+  final effects = <StepEffect>[];
+  final barriers = <StepEffect, Completer<void>>{};
+  Completer<void>? _active;
+  int cancellations = 0;
+
+  @override
+  Future<void> play(StepEffect effect) async {
+    effects.add(effect);
+    final active = _active = barriers[effect];
+    await active?.future;
+    if (identical(_active, active)) _active = null;
+  }
+
+  @override
+  Future<void> get drained async {
+    await _active?.future;
+  }
+
+  @override
+  void cancel() {
+    cancellations++;
+  }
+}
+
 class _Rig {
   _Rig(
     List<Map<String, dynamic>> steps, {
@@ -369,6 +411,7 @@ class _Rig {
       readyAddresses: readyAddresses,
       nickname: nickname,
       leoAddress: leoAddress,
+      haptics: haptics,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
           speaking = _Speaking(answer, inputError)..audioEvents = player.events,
@@ -376,6 +419,7 @@ class _Rig {
   }
   final avatar = LessonController();
   final player = _Player();
+  final haptics = _Haptics();
   late final AuthApi api;
   late final _Speaking speaking;
   late final LessonSession session;
@@ -603,6 +647,44 @@ void main() {
     await _flush();
     expect(rig.speaking.active.value, isTrue);
     expect(rig.speaking.resumeAttempts.length, 1);
+  });
+
+  test('answer capture waits for both cues and disabled feedback leaves Leo available', () async {
+    final rig = _Rig(
+      [_practice('turn')],
+      feedback: {
+        'unclear': [_audio('retry')],
+      },
+    );
+    addTearDown(rig.dispose);
+    final sound = rig.player.effectBarriers[StepEffect.micReady] =
+        Completer<void>();
+    final pulse = rig.haptics.barriers[StepEffect.micReady] = Completer<void>();
+    final starting = rig.session.start();
+    await _flush();
+    expect(rig.haptics.effects, [StepEffect.micReady]);
+    expect(rig.speaking.began, isEmpty);
+    final cancels = rig.haptics.cancellations;
+    rig.session.setFeedbackPreferences(soundEffects: false, haptics: false);
+    expect(sound.isCompleted, true);
+    expect(rig.player.effectCancellations, 1);
+    expect(rig.haptics.cancellations, cancels + 1);
+    await _flush();
+    expect(rig.speaking.active.value, false);
+    pulse.complete();
+    await starting;
+    expect(rig.speaking.active.value, true);
+
+    rig.speaking.answer(const SpeakingResult(passed: false, confirmed: true));
+    await _flush();
+    expect(rig.player.plays.last.id, 'retry');
+    rig.player.plays.last.finish();
+    await _flush();
+    expect(rig.speaking.active.value, true);
+    expect(rig.haptics.effects, [StepEffect.micReady]);
+    expect(rig.player.events.where((value) => value.startsWith('effect:')), [
+      'effect:micReady:play-and-record',
+    ]);
   });
 
   test(

@@ -145,6 +145,7 @@ class StepAudioPlayer {
   ) async {}
   Future<void> playEffect(StepEffect effect) async {}
   void cancelEffects() {}
+  Future<void> get effectsDrained async {}
   void releasePreparedMedia(String hash) {}
   void retainSharedMedia(String hash) {}
   void useDuplexSession() => _player.useDuplexSession();

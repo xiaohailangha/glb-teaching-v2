@@ -23,6 +23,7 @@ class StepWebEffects {
   _EffectRun? _run;
   int _generation = 0;
   bool get playing => _run != null;
+  Future<void> get drained => _run?.finished.future ?? Future<void>.value();
   static const _edge = .005;
   static const _cancelFade = .010;
 

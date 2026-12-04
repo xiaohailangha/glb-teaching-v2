@@ -51,6 +51,8 @@ class StepPlayer {
   void Function(bool playing)? onPlaybackChanged;
   void Function(Map<String, dynamic> clip)? onClipStarted;
   Future<void> playEffect(StepEffect effect) => _audio.playEffect(effect);
+  Future<void> get effectsDrained => _audio.effectsDrained;
+  void cancelEffects() => _audio.cancelEffects();
 
   static Future<void> warmEffects(
     StepAudioPlayer audio,

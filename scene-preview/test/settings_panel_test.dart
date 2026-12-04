@@ -28,6 +28,7 @@ void main() {
           home: MyLearningPage(
             settings: settings,
             lesson: lesson,
+            showClassroomFeedback: true,
             account: const LearnerAccount(
               id: 'test',
               nickname: '测试',
@@ -68,19 +69,38 @@ void main() {
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       expect(settings.adaptive, false);
-      final captionSwitch=find.byKey(const ValueKey('show-narration-captions'));
+      final captionSwitch = find.byKey(
+        const ValueKey('show-narration-captions'),
+      );
       await tester.ensureVisible(captionSwitch);
-      expect(settings.showCaptions,true);
+      expect(settings.showCaptions, true);
       await tester.tap(captionSwitch);
       await tester.pumpAndSettle();
-      expect(settings.showCaptions,false);
-      final reloaded=AppSettings();
+      expect(settings.showCaptions, false);
+      final effectsSwitch = find.byKey(const ValueKey('lesson-sound-effects'));
+      final hapticsSwitch = find.byKey(const ValueKey('lesson-haptics'));
+      expect(settings.soundEffects, true);
+      expect(settings.haptics, true);
+      await tester.ensureVisible(effectsSwitch);
+      await tester.tap(effectsSwitch);
+      await tester.pumpAndSettle();
+      expect(settings.soundEffects, false);
+      expect(settings.haptics, true);
+      await tester.ensureVisible(hapticsSwitch);
+      await tester.tap(hapticsSwitch);
+      await tester.pumpAndSettle();
+      expect(settings.haptics, false);
+      final reloaded = AppSettings();
       await tester.runAsync(() => reloaded.load());
-      expect(reloaded.showCaptions,false);
+      expect(reloaded.showCaptions, false);
+      expect(reloaded.soundEffects, false);
+      expect(reloaded.haptics, false);
       reloaded.dispose();
       final store = await SharedPreferences.getInstance();
       expect(store.getString('render.quality'), 'medium');
       expect(store.getBool('render.adaptive'), false);
+      expect(store.getBool('lesson.soundEffects'), false);
+      expect(store.getBool('lesson.haptics'), false);
       expect(find.textContaining('Flutter Scene'), findsNothing);
       expect(find.text('重新连接麦克风'), findsNothing);
       expect(find.text('学习'), findsNothing);
