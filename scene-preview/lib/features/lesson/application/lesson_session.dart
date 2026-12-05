@@ -361,7 +361,7 @@ class LessonSession extends LessonController {
   }
 
   void warmFeedback() {
-    if (_publicDeck != null) unawaited(_player.warmFeedback());
+    if (_publicDeck != null && !_closed) unawaited(_player.warmFeedback());
   }
 
   StepAddressPrefix? _prefix(Map<String, dynamic>? pack, String tone) {
@@ -496,6 +496,9 @@ class LessonSession extends LessonController {
       _act(MotionMoment.explain);
     }
   }
+
+  Future<void>? _preparePool(String category) =>
+      feedbackBank?.ensureCategory(category);
 
   Map<String, dynamic>? _nextFeedback(
     String category, {
@@ -690,6 +693,12 @@ class LessonSession extends LessonController {
         !_snowChecked.add(id))
       return;
     if ((snowChance?.call() ?? _idleRandom.nextDouble()) >= .24) return;
+    unawaited(_snowMoment(generation, id));
+  }
+
+  Future<void> _snowMoment(int generation, String id) async {
+    if (_preparePool('snowAmbientChat') case final load?) await load;
+    if (!_idleStillCurrent(generation, id) || inSnow?.call() != true) return;
     final clip = _nextFeedback('snowAmbientChat');
     if (clip == null) return;
     _snowMoments++;
@@ -699,13 +708,19 @@ class LessonSession extends LessonController {
     );
   }
 
+  bool _idleStillCurrent(int generation, String id) =>
+      _current(generation) &&
+      phase == LessonPhase.waiting &&
+      _pauseReasons.isEmpty &&
+      currentStep['id'] == id &&
+      !_heardInWindow &&
+      !_micRaised &&
+      speaking.canIdleNudge;
+
   Future<void> _nudge(int generation, String id) async {
-    if (!_current(generation) ||
-        phase != LessonPhase.waiting ||
-        _pauseReasons.isNotEmpty ||
-        _heardInWindow ||
-        !speaking.canIdleNudge)
-      return;
+    if (!_idleStillCurrent(generation, id)) return;
+    if (_preparePool('idleNudge') case final load?) await load;
+    if (!_idleStillCurrent(generation, id)) return;
     final nudge = _nextFeedback('idleNudge');
     if (nudge == null) return;
     _nudgesByStep.update(id, (count) => count + 1, ifAbsent: () => 1);
@@ -750,8 +765,9 @@ class LessonSession extends LessonController {
     });
     unawaited(
       _playSamePromptFeedback(
-        _nextFeedback('leoPoke'),
+        null,
         _generation,
+        category: 'leoPoke',
         purpose: 'leo-poke',
         pokeMotion: _motions.nextPoke(zone),
       ),
@@ -800,6 +816,7 @@ class LessonSession extends LessonController {
     Map<String, dynamic>? clip,
     int generation, {
     required String purpose,
+    String? category,
     TrialMotion? pokeMotion,
   }) async {
     final token = speaking.suspendForModel();
@@ -815,6 +832,11 @@ class LessonSession extends LessonController {
       avatar.trialReact('snow-ambient', motion: TrialMotion.snowMoment);
     }
     try {
+      if (category != null) {
+        if (_preparePool(category) case final load?) await load;
+        if (!_current(generation)) return;
+        clip = _nextFeedback(category);
+      }
       if (clip != null) await _playVoice(clip, purpose: purpose);
       await _player.drainOutput();
     } catch (_) {
@@ -1005,7 +1027,7 @@ class LessonSession extends LessonController {
         await _capturePreparation!;
         if (_closed || generation != _generation) return;
         warmAddresses();
-        final warmHeads = _publicDeck == null ? null : _player.warmFeedback();
+        warmFeedback();
         final preparation = _lessonPreparation ??= _player.prepareLesson(
           openRetryPools.isEmpty
               ? lesson
@@ -1023,10 +1045,6 @@ class LessonSession extends LessonController {
         );
         try {
           await preparation;
-          await warmHeads?.timeout(
-            const Duration(milliseconds: 400),
-            onTimeout: () {},
-          );
         } catch (_) {
           if (identical(_lessonPreparation, preparation)) {
             _lessonPreparation = null;
@@ -1043,6 +1061,8 @@ class LessonSession extends LessonController {
         _opened = true;
         final comeBack = await (_reunion ?? Future.value(false));
         if (!_current(generation)) return;
+        if (comeBack) await _prepareOpeningPool('reunionGreeting');
+        if (!_current(generation)) return;
         final reunionClip = comeBack ? _nextFeedback('reunionGreeting') : null;
         final timedCategory = reunionClip == null
             ? await memory?.takeTimeGreeting(
@@ -1050,6 +1070,7 @@ class LessonSession extends LessonController {
                 preview: previewGreeting,
               )
             : null;
+        if (timedCategory != null) await _prepareOpeningPool(timedCategory);
         if (!_current(generation)) return;
         final specialOpening =
             reunionClip ??
@@ -1118,6 +1139,11 @@ class LessonSession extends LessonController {
     }
   }
 
+  Future<void> _prepareOpeningPool(String category) async {
+    await _preparePool(category)
+        ?.timeout(const Duration(milliseconds: 400), onTimeout: () {});
+  }
+
   void _answer(SpeakingResult result) {
     if (_closed || phase != LessonPhase.waiting) return;
     if (result.lessonId != null && result.lessonId != courseId) return;
@@ -1137,8 +1163,9 @@ class LessonSession extends LessonController {
       );
       unawaited(
         _playSamePromptFeedback(
-          _nextFeedback('${magic.name}EasterEgg'),
+          null,
           _generation,
+          category: '${magic.name}EasterEgg',
           purpose: 'magic-easter-egg',
         ),
       );
@@ -1147,13 +1174,16 @@ class LessonSession extends LessonController {
     if (result.snowEasterEgg || result.comfortEasterEgg) {
       final snow = result.snowEasterEgg;
       if (snow) onSnowEasterEgg?.call();
-      final reply = _nextFeedback(snow ? 'snowEasterEgg' : 'comfortEasterEgg');
-      if (reply != null) {
+      final category = snow ? 'snowEasterEgg' : 'comfortEasterEgg';
+      final load = _preparePool(category);
+      final reply = _nextFeedback(category);
+      if (load != null || reply != null) {
         _cancelIdleNudge();
         unawaited(
           _playSamePromptFeedback(
             reply,
             _generation,
+            category: load == null ? null : category,
             purpose: snow ? 'snow-easter-egg' : 'comfort-easter-egg',
           ),
         );
@@ -1185,32 +1215,24 @@ class LessonSession extends LessonController {
       return;
     }
     final recovered = result.passed && _retryPending.remove(id);
-    Map<String, dynamic>? comeback, streak, confident;
+    var earnsComeback = false, earnsStreak = false, earnsConfident = false;
     if (result.passed) {
       final newlyPassed = passed.add(id);
       final firstPass = !_retriedThisRun.contains(id) && !result.supported;
-      if (newlyPassed &&
+      earnsComeback =
+          newlyPassed &&
           firstPass &&
-          (memory?.clearOnFirstPass(courseId, id) ?? false)) {
-        comeback = _nextFeedback('comebackVictory');
-      }
+          (memory?.clearOnFirstPass(courseId, id) ?? false);
       if (newlyPassed && firstPass) {
-        _onceStreak++;
-        if (_onceStreak % 5 == 0 && comeback == null) {
-          streak = _nextFeedback('streakFivePraise');
-        }
+        earnsStreak = ++_onceStreak % 5 == 0;
       } else if (!firstPass) {
         _onceStreak = 0;
       }
-      if (newlyPassed &&
+      earnsConfident =
+          newlyPassed &&
           firstPass &&
-          comeback == null &&
-          streak == null &&
           result.meanMicLevel >= .42 &&
-          _confidentPraises < 2) {
-        confident = _nextFeedback('confidentPraise');
-        if (confident != null) _confidentPraises++;
-      }
+          _confidentPraises < 2;
       if (result.postcard case final sample?) {
         final open = currentStep['practice']?['mode'] == 'open';
         final score = sample.score - (open && !firstPass ? 8 : 0);
@@ -1243,8 +1265,8 @@ class LessonSession extends LessonController {
     final reply = (lesson['replyClips'] as Map?)?[result.replyKey];
     final generation = ++_generation;
     final effect =
-        comeback != null ||
-            streak != null ||
+        earnsComeback ||
+            earnsStreak ||
             currentStep['practice']?['mode'] == 'open' ||
             _consecutive >= 3
         ? StepEffect.celebrate
@@ -1262,10 +1284,22 @@ class LessonSession extends LessonController {
     phase = LessonPhase.feedback;
     if (result.passed && !_highFived.contains(id)) {
       _highFiveStep = id;
+      if (_soundEffectsEnabled)
+        unawaited(_player.warmEffect(StepEffect.highFive));
       _highFive = Timer(highFiveWindow, _closeHighFive);
     }
     notifyListeners();
     if (_stepIndex == _lastPracticeIndex) unawaited(_requestReview());
+    final leadingPool = earnsComeback
+        ? 'comebackVictory'
+        : earnsStreak
+        ? 'streakFivePraise'
+        : earnsConfident
+        ? 'confidentPraise'
+        : result.passed
+        ? null
+        : 'deferred';
+    final loadingVoice = leadingPool == null ? null : _preparePool(leadingPool);
     unawaited(() async {
       if (result.passed) {
         if (effect == StepEffect.celebrate || recovered) {
@@ -1292,7 +1326,26 @@ class LessonSession extends LessonController {
         }
       }
       if (_closed || generation != _generation) return;
+      if (loadingVoice != null) await loadingVoice;
+      if (!_current(generation)) return;
       final nextIndex = _stepIndex + 1;
+      final comeback = earnsComeback ? _nextFeedback('comebackVictory') : null;
+      Map<String, dynamic>? streak, confident;
+      if (comeback == null && earnsStreak) {
+        if (leadingPool != 'streakFivePraise') {
+          if (_preparePool('streakFivePraise') case final load?) await load;
+        }
+        if (!_current(generation)) return;
+        streak = _nextFeedback('streakFivePraise');
+      }
+      if (comeback == null && streak == null && earnsConfident) {
+        if (leadingPool != 'confidentPraise') {
+          if (_preparePool('confidentPraise') case final load?) await load;
+        }
+        if (!_current(generation)) return;
+        confident = _nextFeedback('confidentPraise');
+        if (confident != null) _confidentPraises++;
+      }
       final encouragement = result.passed
           ? comeback ??
                 streak ??
@@ -1331,6 +1384,14 @@ class LessonSession extends LessonController {
     }());
   }
 
+  bool _hasRetryGuidance(Map practice, bool uncertain, bool soft) {
+    final deck = _publicDeck ?? _feedback;
+    return (soft && deck.reserve('softVoiceEncourage') != null) ||
+        (uncertain && deck.reserve('uncertain') != null) ||
+        deck.reserve('unclear') != null ||
+        _feedback.openHint(practice['feedbackKey'] as String?) != null;
+  }
+
   void _retry(SpeakingResult result) {
     final mark = result.words.firstOrNull;
     final word = mark?['word'] as String? ?? '';
@@ -1367,37 +1428,26 @@ class LessonSession extends LessonController {
         result.words.isEmpty && !result.confirmed && fullTargetHeard;
     final publicDeck = _publicDeck;
     final soft = result.meanMicLevel >= .02 && result.meanMicLevel < .14;
-    final softGuide = soft ? _nextFeedback('softVoiceEncourage') : null;
-    Map<String, dynamic>? unclear() => softGuide ?? _nextFeedback('unclear');
-    final guide = openRetry
-        ? switch (_openFailures) {
-            1 =>
-              publicDeck != null
-                  ? _nextFeedback('openFirstRetry')
-                  : _feedback.openHint(practice['feedbackKey'] as String?),
-            2 => _nextFeedback(
-              'openReference',
-              deck: publicDeck ?? _openRetryDeck,
-            ),
-            _ => _nextFeedback('openDemo', deck: publicDeck ?? _openRetryDeck),
+    final openFailures = _openFailures;
+    final guidePool = openRetry && publicDeck != null
+        ? switch (openFailures) {
+            2 => 'openReference',
+            >= 3 => 'openDemo',
+            _ => null,
           }
-        : uncertain
-        ? _nextFeedback('uncertain') ?? unclear()
-        : clip != null
-        ? _nextFeedback('wordCorrection') ??
-              (_publicDeck == null ? _nextFeedback('wordFocus') : null)
-        : practice['mode'] == 'open' &&
-              result.confirmed &&
-              result.transcript.trim().isNotEmpty
-        ? _feedback.openHint(practice['feedbackKey'] as String?) ?? unclear()
-        : unclear();
+        : null;
+    final guideLoad = guidePool == null ? null : _preparePool(guidePool);
+    final softLoad = soft ? _preparePool('softVoiceEncourage') : null;
     final corrected = practice['mode'] == 'repeat' && result.confirmed;
     if (!openRetry &&
         !corrected &&
         clip == null &&
-        guide == null &&
-        word.isEmpty)
+        word.isEmpty &&
+        guideLoad == null &&
+        softLoad == null &&
+        !_hasRetryGuidance(practice, uncertain, soft)) {
       return;
+    }
     final board = Map<String, dynamic>.from(boardState.board.value);
     final position = mark?['position'] as int? ?? 0;
     final target = currentStep['practice']?['target'] as String? ?? '';
@@ -1433,9 +1483,6 @@ class LessonSession extends LessonController {
                 1)
             .clamp(0, 100);
     final captureToken = speaking.suspendForModel();
-    if (guide?['speech']?['text'] case final String text) {
-      speaking.feedback.value = text;
-    }
     final generation = ++_generation;
     _pendingReaction = (
       step: currentStep['id'] as String,
@@ -1453,6 +1500,41 @@ class LessonSession extends LessonController {
         if (openRetry || corrected) {
           await _playFeedback(StepEffect.softRetry);
           if (!_current(generation)) return;
+        }
+        if (guideLoad != null) await guideLoad;
+        if (softLoad != null) await softLoad;
+        if (!_current(generation)) return;
+        final softGuide = soft ? _nextFeedback('softVoiceEncourage') : null;
+        Map<String, dynamic>? unclear() =>
+            softGuide ?? _nextFeedback('unclear');
+        final guide = openRetry
+            ? switch (openFailures) {
+                1 =>
+                  publicDeck != null
+                      ? _nextFeedback('openFirstRetry')
+                      : _feedback.openHint(practice['feedbackKey'] as String?),
+                2 => _nextFeedback(
+                  'openReference',
+                  deck: publicDeck ?? _openRetryDeck,
+                ),
+                _ => _nextFeedback(
+                  'openDemo',
+                  deck: publicDeck ?? _openRetryDeck,
+                ),
+              }
+            : uncertain
+            ? _nextFeedback('uncertain') ?? unclear()
+            : clip != null
+            ? _nextFeedback('wordCorrection') ??
+                  (_publicDeck == null ? _nextFeedback('wordFocus') : null)
+            : practice['mode'] == 'open' &&
+                  result.confirmed &&
+                  result.transcript.trim().isNotEmpty
+            ? _feedback.openHint(practice['feedbackKey'] as String?) ??
+                  unclear()
+            : unclear();
+        if (guide?['speech']?['text'] case final String text) {
+          speaking.feedback.value = text;
         }
         if (needsDemo && fullExpression == null) {
           throw StateError('完整示范声音未能准备好，请重试本段');
@@ -1587,9 +1669,7 @@ class LessonSession extends LessonController {
       purpose: purpose,
       onStarted: () {
         if (addressMoment == LeoMoment.opening) _act(MotionMoment.opening);
-        if (choice?.commit() == true && publicCategory != null) {
-          unawaited(_player.warmFeedback(category: publicCategory));
-        }
+        choice?.commit();
         final moment =
             legacyMoment ??
             (prefix != null && _player.lastPlaybackNamed
@@ -1620,7 +1700,15 @@ class LessonSession extends LessonController {
         : hour >= 22 || hour <= 4 || (inSnow?.call() ?? false)
         ? 'closingWarmNight'
         : null;
+    if (context != null) {
+      if (_preparePool(context) case final load?) await load;
+    }
+    if (!_current(generation) || !_summarySpeaking) return;
     final situational = context == null ? null : _nextFeedback(context);
+    if (situational == null) {
+      if (_preparePool('closing') case final load?) await load;
+    }
+    if (!_current(generation) || !_summarySpeaking) return;
     final clip =
         situational ?? _addressableFeedback('closing', LeoMoment.closing);
     if (clip == null || _closed || generation != _generation) return;

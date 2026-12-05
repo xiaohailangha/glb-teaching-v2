@@ -2,11 +2,26 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:web/web.dart' as web;
+
+Future<bool> stepAudioHashMatches(Uint8List bytes, String expected) async {
+  try {
+    final buffer = await web.window.crypto.subtle
+        .digest('SHA-256'.toJS, bytes.toJS)
+        .toDart;
+    return Digest(Uint8List.view((buffer as JSArrayBuffer).toDart))
+            .toString() ==
+        expected;
+  } catch (_) {
+    // Insecure development contexts may not expose SubtleCrypto.
+    return sha256.convert(bytes).toString() == expected;
+  }
+}
 
 Future<Uint8List> cachedStepAudio(
   Uri url,
-  bool Function(Uint8List) verified,
+  Future<bool> Function(Uint8List) verified,
   Future<Uint8List> Function() download,
 ) async {
   web.Cache? cache;
@@ -16,12 +31,15 @@ Future<Uint8List> cachedStepAudio(
     final hit = await cache.match(key).toDart;
     if (hit != null) {
       final bytes = Uint8List.view((await hit.arrayBuffer().toDart).toDart);
-      if (verified(bytes)) return bytes;
+      if (await verified(bytes)) return bytes;
     }
   } catch (_) {
     // A private browser session may deny CacheStorage.
   }
   final bytes = await download();
+  if (!await verified(bytes)) {
+    throw const FormatException('Asset integrity check failed');
+  }
   if (cache != null) {
     unawaited(
       cache

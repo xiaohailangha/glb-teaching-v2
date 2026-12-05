@@ -72,6 +72,7 @@ class StepAudioPlayer {
   Future<void>? _releasing;
   String? _selected, _previousSessionType, _managedSessionType;
   web.AudioBuffer? _selectedFeedback;
+  ({String hash, web.AudioBuffer audio})? _lastSlowReplay;
   web.AudioBuffer? get _selectedBuffer =>
       _selectedFeedback ?? _buffers[_selected];
   double _offset = 0, _startedAt = 0, _sourceRate = 1;
@@ -240,7 +241,19 @@ class StepAudioPlayer {
 
   Future<void> prepareSlowReplay(bool Function() current) async {
     final original = _selectedBuffer;
-    if (original == null || _closed || !current()) return;
+    final hash = _selected;
+    if (hash == null ||
+        original == null ||
+        original.duration > 10 ||
+        _closed ||
+        !current())
+      return;
+    if (_lastSlowReplay case final recent? when recent.hash == hash) {
+      _selectedFeedback = recent.audio;
+      _sourceRate = stepSlowReplayRate;
+      return;
+    }
+    _lastSlowReplay = null;
     final stretched = await stretchStepSpeech(
       [
         for (var i = 0; i < original.numberOfChannels; i++)
@@ -258,7 +271,8 @@ class StepAudioPlayer {
     for (var index = 0; index < stretched.length; index++) {
       audio.copyToChannel(stretched[index].toJS, index);
     }
-    // This buffer lives only in the selected slot, outside the feedback LRU.
+    // Retain only the latest stretched lesson clip outside the feedback LRU.
+    _lastSlowReplay = (hash: hash, audio: audio);
     _selectedFeedback = audio;
     _sourceRate = stepSlowReplayRate;
   }
@@ -554,6 +568,7 @@ class StepAudioPlayer {
     _speechTracks.clear();
     _setAudible(false);
     restoreAudioSession();
+    _lastSlowReplay = null;
     _buffers.clear();
     _decoding.clear();
     _selectedFeedback = null;

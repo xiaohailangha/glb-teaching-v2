@@ -39,8 +39,6 @@ class StepPlayer {
   final StepAudioPlayer _audio;
   final http.Client _mediaClient;
   final TrialFeedbackBank? feedbackBank;
-  final _feedbackQueue = <String, Map>{};
-  Future<void>? _warmingFeedback;
   final _cache = <String, Future<Uint8List>>{};
   final _ready = <String>{};
   final _wantedHashes = <String>{};
@@ -50,9 +48,28 @@ class StepPlayer {
   late final StreamSubscription<bool> _audibility;
   void Function(bool playing)? onPlaybackChanged;
   void Function(Map<String, dynamic> clip)? onClipStarted;
-  Future<void> playEffect(StepEffect effect) => _audio.playEffect(effect);
+  int _effectEpoch = 0;
+
+  Future<void> playEffect(StepEffect effect) async {
+    final epoch = _effectEpoch;
+    if (effect == StepEffect.complete || effect == StepEffect.highFive) {
+      await warmEffect(effect)
+          .timeout(const Duration(milliseconds: 600), onTimeout: () {});
+    }
+    if (!_closed && epoch == _effectEpoch) await _audio.playEffect(effect);
+  }
+
+  Future<void> warmEffect(StepEffect effect) async {
+    final bank = feedbackBank;
+    if (bank != null && !_closed) await _prepareEffect(_audio, bank, effect);
+  }
+
   Future<void> get effectsDrained => _audio.effectsDrained;
-  void cancelEffects() => _audio.cancelEffects();
+  void cancelEffects() {
+    _effectEpoch++;
+    _audio.cancelEffects();
+  }
+
   Future<void> drainOutput() => _audio.drainOutput();
 
   static Future<void> warmEffects(
@@ -61,21 +78,31 @@ class StepPlayer {
   ) async {
     // The microphone cue is used first. The other recordings decode in the
     // same context without holding up entry or any classroom playback.
-    for (final effect in [
+    for (final effect in const [
       StepEffect.micReady,
-      ...StepEffect.values.where((effect) => effect != StepEffect.micReady),
+      StepEffect.pass,
+      StepEffect.celebrate,
+      StepEffect.softRetry,
     ]) {
-      final clip = bank.effects[effect];
-      if (clip == null) continue;
-      try {
-        await audio.prepareEffectMedia(
-          effect,
-          clip['sha256'] as String,
-          () => bank.read(clip),
-        );
-      } catch (_) {
-        // Effects are optional when a verified buffer cannot be prepared.
-      }
+      await _prepareEffect(audio, bank, effect);
+    }
+  }
+
+  static Future<void> _prepareEffect(
+    StepAudioPlayer audio,
+    TrialFeedbackBank bank,
+    StepEffect effect,
+  ) async {
+    final clip = bank.effects[effect];
+    if (clip == null) return;
+    try {
+      await audio.prepareEffectMedia(
+        effect,
+        clip['sha256'] as String,
+        () => bank.read(clip),
+      );
+    } catch (_) {
+      // Effects are optional when a verified buffer cannot be prepared.
     }
   }
 
@@ -111,38 +138,16 @@ class StepPlayer {
     }
   }
 
-  Future<void> warmFeedback({String? category}) async {
-    final deck = feedbackBank?.deck;
-    if (deck == null || _closed) return;
-    final categories = category == null
-        ? TrialFeedbackBank.categories
-        : [category];
-    for (final pool in categories) {
-      for (final clip in deck.upcoming(pool, 2)) {
-        final audio = clip['audio'] as Map;
-        _feedbackQueue[audio['sha256'] as String] = audio;
-      }
-    }
-    await (_warmingFeedback ??= _warmFeedback());
-  }
-
-  Future<void> _warmFeedback() async {
-    try {
-      while (!_closed && _feedbackQueue.isNotEmpty) {
-        final hash = _feedbackQueue.keys.first,
-            audio = _feedbackQueue.remove(hash)!;
-        try {
-          await _audio.prepareFeedbackMedia(
-            hash,
-            () => feedbackBank!.read(audio),
-          );
-        } catch (_) {
-          // The selected clip is verified and decoded on demand if needed.
-        }
-      }
-    } finally {
-      _warmingFeedback = null;
-    }
+  Future<void> warmFeedback() async {
+    final bank = feedbackBank;
+    if (bank == null || _closed) return;
+    await bank.warmCore((audio) async {
+      if (_closed) return;
+      await _audio.prepareFeedbackMedia(
+        audio['sha256'] as String,
+        () => bank.read(audio),
+      );
+    });
   }
 
   Future<void> prepareLesson(
@@ -474,7 +479,7 @@ class StepPlayer {
     final playback = _playback;
     _playback = null;
     playback?.finish(StepPlaybackOutcome.cancelled);
-    if (!preserveEffects) _audio.cancelEffects();
+    if (!preserveEffects) cancelEffects();
     unawaited(_audio.pause());
     if (identical(avatar.guidedTrackClock, _mouthClock)) {
       avatar.guidedTrackClock = null;
@@ -498,7 +503,6 @@ class StepPlayer {
     _cache.clear();
     _ready.clear();
     _wantedHashes.clear();
-    _feedbackQueue.clear();
     _phonetics.clear();
     _mediaClient.close();
     await _audio.dispose();

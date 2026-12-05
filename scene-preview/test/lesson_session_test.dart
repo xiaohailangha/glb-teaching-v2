@@ -114,7 +114,9 @@ class _Player extends Fake implements StepPlayer {
   @override
   Future<void> unlock() async {}
   @override
-  Future<void> warmFeedback({String? category}) async {}
+  Future<void> warmFeedback() async {}
+  @override
+  Future<void> warmEffect(StepEffect effect) async {}
   @override
   void useDuplexSession() {
     if (route != 'play-and-record') {

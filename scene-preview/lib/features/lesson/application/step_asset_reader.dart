@@ -47,8 +47,10 @@ class RemoteStepAssetReader extends StepAssetReader {
     }
     return cachedStepAudio(
       root.resolve(descriptor['url'] as String),
-      (bytes) => _matches(bytes, descriptor),
-      () => verified(descriptor),
+      (bytes) async =>
+          bytes.length == descriptor['bytes'] &&
+          await stepAudioHashMatches(bytes, hash as String),
+      () => read(descriptor['url'] as String),
     );
   }
 

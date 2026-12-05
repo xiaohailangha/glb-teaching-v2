@@ -5,7 +5,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v37';
+export const formalPilotRevision = 'step-trial-20261201-v38';
+const magicRevision = 'step-trial-20261201-v37';
 const companionshipRevision = 'step-trial-20261201-v36';
 const memoryRevision = 'step-trial-20261201-v35';
 const unifiedStudioRevision = 'step-trial-20261201-v34';
@@ -18,14 +19,20 @@ const snowReplyRevision = 'step-trial-20261201-v28';
 const weatherRevision = 'step-trial-20261201-v27';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 export const trialEffectNames = Object.freeze(['pass', 'celebrate', 'softRetry', 'complete', 'micReady']);
-const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, formalPilotRevision]);
-const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, formalPilotRevision]);
-const nudgeRevisions = new Set(['step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, formalPilotRevision]);
+const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, magicRevision, formalPilotRevision]);
+const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, magicRevision, formalPilotRevision]);
+const nudgeRevisions = new Set(['step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, magicRevision, formalPilotRevision]);
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const feedbackPath = 'feedback-pools.json';
+const poolPath = /^pools\/[a-z][a-zA-Z0-9]*\.json$/;
+export const compactFeedbackCore = Object.freeze([
+  'opening', 'correct', 'wordCorrection', 'unclear', 'uncertain', 'openFirstRetry',
+]);
+export const compactFeedbackSchema = 'snow-speaks.step-feedback-pools/2';
+export const compactCategorySchema = 'snow-speaks.step-feedback-category/1';
 const poolLimits = {
   correct:[50,60,3,6], wordCorrection:[50,60,5,10], unclear:[50,60,6,12],
   uncertain:[20,30,6,12], openFirstRetry:[50,60,7,12], openReference:[50,60,7,12],
@@ -33,7 +40,7 @@ const poolLimits = {
 };
 
 export function checkTrialAsset(file) {
-  assert(file?.path === 'index.json' || file?.path === feedbackPath || lessonPath.test(file?.path) || mp3Path.test(file?.path),
+  assert(file?.path === 'index.json' || file?.path === feedbackPath || lessonPath.test(file?.path) || poolPath.test(file?.path) || mp3Path.test(file?.path),
     'Unexpected isolated trial asset: ' + file?.path);
   assert(Number.isSafeInteger(file.bytes) && file.bytes > 0 && digest.test(file.sha256),
     'Invalid isolated trial hash or size: ' + file.path);
@@ -81,19 +88,56 @@ export function readTrialMedia(directory) {
     assert(listed && descriptor?.path === feedbackPath && descriptor.sha256 === listed.sha256 &&
       descriptor.bytes === listed.bytes && pools === undefined, 'Invalid shared feedback manifest binding');
     feedback = JSON.parse(readTrialAsset(directory, listed));
-    assert.equal(feedback.schema, 'snow-speaks.step-feedback-pools/1');
+    assert.equal(feedback.schema, index.revision === formalPilotRevision
+      ? compactFeedbackSchema : 'snow-speaks.step-feedback-pools/1');
+    if (feedback.schema === compactFeedbackSchema) {
+      assert(listed.bytes < 700_000, 'The startup feedback index exceeds its budget');
+      assert.deepEqual(Object.keys(feedback.pools).sort(), [...compactFeedbackCore].sort());
+      const lazy = feedback.lazyPools;
+      const expectedShards = new Set();
+      for (const [category, descriptor] of Object.entries(lazy)) {
+        const shardPath = 'pools/' + category + '.json';
+        const entry = byPath.get(shardPath);
+        assert(poolPath.test(shardPath) && !compactFeedbackCore.includes(category) &&
+          descriptor.path === shardPath && entry?.bytes === descriptor.bytes &&
+          entry.sha256 === descriptor.sha256 && entry.bytes <= 100_000,
+          'Invalid optional feedback shard: ' + category);
+        expectedShards.add(shardPath);
+        const shard = JSON.parse(readTrialAsset(directory, entry));
+        assert(shard.schema === compactCategorySchema && shard.category === category &&
+          Array.isArray(shard.clips), 'Mislabeled feedback shard: ' + category);
+        feedback.pools[category] = shard.clips;
+      }
+      assert.deepEqual([...byPath.keys()].filter(file => poolPath.test(file)).sort(),
+        [...expectedShards].sort(), 'Unlisted feedback shard');
+      for (const clips of Object.values(feedback.pools)) {
+        for (const clip of clips) {
+          const cues = clip.visemes;
+          assert(Array.isArray(cues) && cues.length >= 4 && cues.length % 2 === 0,
+            'Invalid compact visemes: ' + clip.id);
+          clip.visemes = [];
+          for (let i = 0; i < cues.length; i += 2) {
+            assert(Number.isSafeInteger(cues[i + 1]) && cues[i + 1] >= 0,
+              'Invalid compact viseme ID: ' + clip.id);
+            clip.visemes.push({time:cues[i], id:cues[i + 1]});
+          }
+        }
+      }
+    } else {
+      assert(![...byPath.keys()].some(file => poolPath.test(file)), 'Unexpected feedback shard');
+    }
     const limits = openingRevisions.has(index.revision)
       ? {...poolLimits,opening:[10,15,4,14]}
       : poolLimits;
     if (nudgeRevisions.has(index.revision)) limits.idleNudge = [50,50,5,10];
-    if ([snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, formalPilotRevision].includes(index.revision)) limits.snowEasterEgg = [10,10,12,24];
-    if ([socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, formalPilotRevision].includes(index.revision)) {
+    if ([snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, magicRevision, formalPilotRevision].includes(index.revision)) limits.snowEasterEgg = [10,10,12,24];
+    if ([socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, memoryRevision, companionshipRevision, magicRevision, formalPilotRevision].includes(index.revision)) {
       limits.leoPoke = [50,50,4,18];
       limits.comfortEasterEgg = [50,50,6,22];
     }
-    const hasMemory = [memoryRevision, companionshipRevision, formalPilotRevision].includes(index.revision);
-    const hasCompanionship = [companionshipRevision, formalPilotRevision].includes(index.revision);
-    const hasMagic = index.revision === formalPilotRevision;
+    const hasMemory = [memoryRevision, companionshipRevision, magicRevision, formalPilotRevision].includes(index.revision);
+    const hasCompanionship = [companionshipRevision, magicRevision, formalPilotRevision].includes(index.revision);
+    const hasMagic = [magicRevision, formalPilotRevision].includes(index.revision);
     const magicCategories = ['wishEasterEgg','cheersEasterEgg','streakFivePraise','morningGreeting',
       'lateNightGreeting','closingPerfect','closingPersevere','closingWarmNight'];
     if (hasMemory) {
