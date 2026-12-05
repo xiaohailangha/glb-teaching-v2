@@ -9,6 +9,7 @@ import '../../../core/avatar/scene/automatic_reader.dart';
 import '../../../core/avatar/scene/trial_reader.dart';
 import '../../../core/avatar/scene/trial_capture_contract.dart';
 import '../../auth/auth_api.dart';
+import 'trial_voice_postcard.dart';
 
 class SpeakingResult {
   const SpeakingResult({
@@ -26,6 +27,7 @@ class SpeakingResult {
     this.lessonId,
     this.stepId,
     this.attemptId,
+    this.postcard,
   });
   final bool passed, confirmed, deferred, supported;
   final String hint;
@@ -35,6 +37,7 @@ class SpeakingResult {
   final bool early;
   final bool snowEasterEgg, comfortEasterEgg;
   final String? lessonId, stepId, attemptId;
+  final TrialVoicePostcard? postcard;
 }
 
 typedef SpeakingReaderFactory = AutomaticReader Function(
@@ -481,6 +484,19 @@ class SpeakingSession {
         return true;
       }
 
+      TrialVoicePostcard? postcard(String text, double score) {
+        if (text.trim().isEmpty) return null;
+        final pcm = utterance?.readLocalPcm?.call();
+        final cropped = pcm == null
+            ? (wav == null
+                  ? null
+                  : TrialVoicePostcard.trimCapture(wav, wav: true))
+            : TrialVoicePostcard.trimCapture(pcm);
+        return cropped == null
+            ? null
+            : TrialVoicePostcard(cropped, text.trim(), score);
+      }
+
       SpeakingResult result;
       if (practice['mode'] == 'open') {
         if (receipt == null && heard.trim().isEmpty) {
@@ -515,6 +531,15 @@ class SpeakingSession {
             hint: response['hint'] as String? ?? '',
             replyKey: replyKey,
             transcript: finalTranscript,
+            postcard: pass
+                ? postcard(
+                    finalTranscript,
+                    TrialVoicePostcard.openScore(
+                      response,
+                      clearAsr: receipt?.asrStatus == 'final',
+                    ),
+                  )
+                : null,
             early: pass && wasEarly,
             lessonId: resultIdentity.lesson,
             stepId: resultIdentity.step,
@@ -564,6 +589,9 @@ class SpeakingSession {
           hint: judgement['hint'] as String? ?? '',
           words: marks,
           transcript: finalTranscript,
+          postcard: pass
+              ? postcard(target, TrialVoicePostcard.repeatScore(response) ?? 80)
+              : null,
           early: pass && wasEarly,
           lessonId: resultIdentity.lesson,
           stepId: resultIdentity.step,

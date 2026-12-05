@@ -5,7 +5,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const formalPilotIds = Object.freeze(['U01-01', 'U02-01', 'U02-02']);
-export const formalPilotRevision = 'step-trial-20261201-v34';
+export const formalPilotRevision = 'step-trial-20261201-v35';
+const unifiedStudioRevision = 'step-trial-20261201-v34';
 const gravityRevision = 'step-trial-20261201-v33';
 const aliveRevision = 'step-trial-20261201-v32';
 const zonedRevision = 'step-trial-20261201-v31';
@@ -15,9 +16,9 @@ const snowReplyRevision = 'step-trial-20261201-v28';
 const weatherRevision = 'step-trial-20261201-v27';
 export const formalPilotReleaseRoot = fileURLToPath(new URL('../../media/trial-releases/' + formalPilotRevision, import.meta.url));
 export const trialEffectNames = Object.freeze(['pass', 'celebrate', 'softRetry', 'complete', 'micReady']);
-const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, formalPilotRevision]);
-const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, formalPilotRevision]);
-const nudgeRevisions = new Set(['step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, formalPilotRevision]);
+const openingRevisions = new Set(['step-trial-20261201-v23', 'step-trial-20261201-v24', 'step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, formalPilotRevision]);
+const effectsRevisions = new Set(['step-trial-20261201-v25', 'step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, formalPilotRevision]);
+const nudgeRevisions = new Set(['step-trial-20261201-v26', weatherRevision, snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, formalPilotRevision]);
 const lessonPath = /^lessons\/([A-Za-z][a-zA-Z0-9-]{0,99})\.json$/;
 const mp3Path = /^media\/[a-f0-9]{64}\.mp3$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -83,10 +84,15 @@ export function readTrialMedia(directory) {
       ? {...poolLimits,opening:[10,15,4,14]}
       : poolLimits;
     if (nudgeRevisions.has(index.revision)) limits.idleNudge = [50,50,5,10];
-    if ([snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, formalPilotRevision].includes(index.revision)) limits.snowEasterEgg = [10,10,12,24];
-    if ([socialRevision, zonedRevision, aliveRevision, gravityRevision, formalPilotRevision].includes(index.revision)) {
+    if ([snowReplyRevision, spatialRevision, socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, formalPilotRevision].includes(index.revision)) limits.snowEasterEgg = [10,10,12,24];
+    if ([socialRevision, zonedRevision, aliveRevision, gravityRevision, unifiedStudioRevision, formalPilotRevision].includes(index.revision)) {
       limits.leoPoke = [50,50,4,18];
       limits.comfortEasterEgg = [50,50,6,22];
+    }
+    const memoryRevision = index.revision === formalPilotRevision;
+    if (memoryRevision) {
+      limits.reunionGreeting = [50,50,5,24];
+      limits.comebackVictory = [50,50,5,24];
     }
     assert.deepEqual(Object.keys(feedback.pools).sort(), Object.keys(limits).sort(), 'Invalid public feedback categories');
     const hashes = new Set(), texts = new Set(), ids = new Set();
@@ -105,6 +111,8 @@ export function readTrialMedia(directory) {
           (category !== 'idleNudge' || audio.duration >= 1.2 && audio.duration <= 1.8) &&
           (category !== 'leoPoke' || audio.duration >= 1.3 && audio.duration <= 2.6) &&
           (category !== 'comfortEasterEgg' || audio.duration >= 1.8 && audio.duration <= 3.2) &&
+          (category !== 'reunionGreeting' || audio.duration >= 1.8 && audio.duration <= 3) &&
+          (category !== 'comebackVictory' || audio.duration >= 1.6 && audio.duration <= 2.8) &&
           audio.url === 'media/'+audio.sha256+'.mp3' && entry?.sha256 === audio.sha256 &&
           entry.bytes === audio.bytes && !hashes.has(audio.sha256), 'Invalid feedback recording: '+clip.id);
         assert.deepEqual(clip.captionTimeline, [[0,text]]);
@@ -124,7 +132,7 @@ export function readTrialMedia(directory) {
         'Lesson repeats shared trial guidance: '+name);
     }
     if (feedback.effects !== undefined || effectsRevisions.has(index.revision)) {
-      checkTrialEffects(feedback.effects, byPath, hashes);
+      checkTrialEffects(feedback.effects, byPath, hashes, {highFive: memoryRevision});
       for (const audio of Object.values(feedback.effects)) {
         readTrialAsset(directory, byPath.get(audio.url));
       }
@@ -153,17 +161,18 @@ export function readTrialMedia(directory) {
   return {manifest, manifestBytes, index, feedback};
 }
 
-export function checkTrialEffects(effects, byPath, voiceHashes = new Set()) {
+export function checkTrialEffects(effects, byPath, voiceHashes = new Set(), {highFive = false} = {}) {
+  const names = highFive ? [...trialEffectNames, 'highFive'] : trialEffectNames;
   assert(effects && !Array.isArray(effects) &&
-    Object.keys(effects).sort().join(',') === [...trialEffectNames].sort().join(','),
-  'Trial effects must list all five recordings');
+    Object.keys(effects).sort().join(',') === [...names].sort().join(','),
+  highFive ? 'Trial effects must include all six recordings' : 'Trial effects must list all five recordings');
   const hashes = new Set(voiceHashes);
-  for (const name of trialEffectNames) {
+  for (const name of names) {
     const audio = effects[name], entry = byPath.get(audio?.url);
     assert(audio && digest.test(audio.sha256) && audio.url === 'media/' + audio.sha256 + '.mp3' &&
       entry?.sha256 === audio.sha256 && entry.bytes === audio.bytes &&
       Number.isSafeInteger(audio.bytes) && audio.bytes > 0 && audio.bytes <= 32768 &&
-      Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration <= 1.5 &&
+      Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration <= (name === 'highFive' ? .55 : 1.5) &&
       !hashes.has(audio.sha256), 'Invalid trial effect recording: ' + name);
     hashes.add(audio.sha256);
   }

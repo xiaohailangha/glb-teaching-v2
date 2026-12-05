@@ -28,6 +28,7 @@ class _NativeStepHaptics implements StepHaptics {
   Future<void> _run(StepEffect effect, int generation) async {
     try {
       switch (effect) {
+        case StepEffect.highFive:
         case StepEffect.pass:
           await HapticFeedback.lightImpact();
         case StepEffect.celebrate:

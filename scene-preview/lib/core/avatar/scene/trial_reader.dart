@@ -682,7 +682,7 @@ class TrialReader extends AutomaticReader {
   Future<void> _finish() async {
     final token = ++_cleanup;
     // The protocol2 path uploads PCM only through WebSocket. Avoid even making
-    // the full PCM/WAV copy that the legacy injected callback requires.
+    // a PCM copy unless a successful answer requests it for local playback.
     final pcm = onTrialUtterance == null ? neuralGate.buffered : null;
     final recordedBytes = neuralGate.bufferedBytes;
     final receiptFuture = _sealedReceipt?.future;
@@ -736,6 +736,8 @@ class TrialReader extends AutomaticReader {
             answerGeneration: answerGeneration,
             target: target,
             timings: lastCaptureTimings.cast<String, int>(),
+            readLocalPcm: () =>
+                !_closed && token == _cleanup ? neuralGate.buffered : null,
           ),
         );
       } else {

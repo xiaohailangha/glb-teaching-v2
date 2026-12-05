@@ -1,5 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:snow_speaks/features/lesson/application/trial_memory.dart';
+import 'package:snow_speaks/features/lesson/application/trial_voice_postcard.dart';
 
 import 'package:crypto/crypto.dart';
 
@@ -383,6 +388,8 @@ class _Rig {
     List<Map<String, dynamic>> extraVocabulary = const [],
     void Function()? onSnowEasterEgg,
     TrialClassroomEffects? classroomEffects,
+    TrialMemory? memory,
+    bool previewReunion = false,
   }) {
     api = AuthApi(
       origin: Uri.parse('https://example.test'),
@@ -438,6 +445,8 @@ class _Rig {
       haptics: haptics,
       onSnowEasterEgg: onSnowEasterEgg,
       classroomEffects: classroomEffects,
+      memory: memory,
+      previewReunion: previewReunion,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
           speaking = _Speaking(answer, inputError)..audioEvents = player.events,
@@ -607,6 +616,131 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 32));
     expect(rig.player.plays, isEmpty);
   });
+
+  test('best passed original is retained, playback and review audio interrupt each other', () async {
+    final rig = _Rig(
+      [_practice('first'), _practice('second'), _practice('third')],
+      extraReplays: {
+        'hello there': {
+          ..._audio('line'),
+          'speech': {'text': 'Hello there!', 'lang': 'en'},
+        },
+      },
+    );
+    addTearDown(rig.dispose);
+    final bytes = Uint8List(4000);
+    final pcm = ByteData.sublistView(bytes);
+    for (var i = 100; i < 3800; i += 2) {
+      pcm.setInt16(i, 4200, Endian.little);
+    }
+    final wav = TrialVoicePostcard.trimCapture(bytes)!;
+    SpeakingResult sample(String text, double score) => SpeakingResult(
+      passed: true,
+      postcard: TrialVoicePostcard(wav, text, score),
+    );
+    await rig.session.start();
+    rig.speaking.answer(sample('First.', 88));
+    rig.session.navigateCourse(1);
+    await _flush();
+    rig.speaking.answer(sample('Second.', 98));
+    rig.session.navigateCourse(1);
+    await _flush();
+    rig.speaking.answer(sample('Third.', 92));
+    rig.session.navigateCourse(1);
+    await _flush();
+    expect(rig.session.bestPostcard?.text, 'Second.');
+    rig.session.togglePostcard();
+    await _flush();
+    expect(rig.session.postcardPlaying, isTrue);
+    expect(rig.player.events.last, 'voice:learner-postcard:playback');
+    expect(rig.player.plays.last.step['localPostcardWav'], isA<Uint8List>());
+    rig.session.previewReview('hello there');
+    await _flush();
+    expect(rig.session.postcardPlaying, isFalse);
+    expect(rig.player.events.last, 'voice:line:playback');
+    rig.session.togglePostcard();
+    await _flush();
+    expect(rig.session.postcardPlaying, isTrue);
+    rig.session.navigateCourse(1);
+    expect(rig.session.postcardPlaying, isFalse);
+  });
+
+  testWidgets(
+    'only one high five is accepted per passed step and the window expires at 2.8 seconds',
+    (tester) async {
+      final rig = _Rig([_practice('one'), _practice('two')]);
+      addTearDown(rig.dispose);
+      final motions = <String>[];
+      rig.avatar.ready = true;
+      rig.avatar.attach((command) {
+        if (command['kind'] is String) motions.add(command['kind'] as String);
+      });
+      await rig.session.start();
+      expect(rig.session.tapLeo(LeoPokeZone.head), isFalse);
+      await tester.pump(const Duration(seconds: 2));
+      rig.player.effectBarriers[StepEffect.pass] = Completer<void>();
+      rig.speaking.answer(const SpeakingResult(passed: true));
+      await tester.pump(const Duration(milliseconds: 2700));
+      expect(rig.session.tapLeo(LeoPokeZone.body), isTrue);
+      expect(rig.session.tapLeo(LeoPokeZone.body), isFalse);
+      expect(motions.where((kind) => kind == 'high-five'), hasLength(1));
+      expect(
+        rig.player.events.where((event) => event.startsWith('effect:highFive')),
+        hasLength(1),
+      );
+      rig.player.effectBarriers[StepEffect.pass]!.complete();
+      rig.session.navigateCourse(1);
+      await tester.pump();
+      rig.player.effectBarriers[StepEffect.pass] = Completer<void>();
+      rig.speaking.answer(const SpeakingResult(passed: true));
+      await tester.pump(const Duration(milliseconds: 2801));
+      expect(rig.session.tapLeo(LeoPokeZone.head), isFalse);
+      rig.player.effectBarriers[StepEffect.pass]!.complete();
+      rig.session.dispose();
+      await tester.pump(const Duration(seconds: 2));
+    },
+  );
+
+  test(
+    'memory opening and clean comeback select the shared public voice decks',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        TrialMemory.strugglesKey: ['trial-pen:one'],
+      });
+      final memory = TrialMemory();
+      final bank = _testBank({
+        'reunionGreeting': [for (var i = 0; i < 50; i++) _audio('reunion-$i')],
+        'comebackVictory': [for (var i = 0; i < 50; i++) _audio('victory-$i')],
+      });
+      addTearDown(bank.reader.dispose);
+      addTearDown(bank.dispose);
+      for (final pool in ['reunionGreeting', 'comebackVictory']) {
+        expect(bank.deck!.upcoming(pool, 50), hasLength(50));
+      }
+      final rig = _Rig(
+        [_practice('one')],
+        feedbackBank: bank,
+        memory: memory,
+        previewReunion: true,
+      );
+      addTearDown(rig.dispose);
+      final started = rig.session.start();
+      await _flush();
+      expect(rig.player.plays.single.id, startsWith('reunion-'));
+      rig.player.plays.single.finish();
+      await started;
+      rig.speaking.answer(const SpeakingResult(passed: true));
+      await _flush();
+      expect(rig.player.plays.last.id, startsWith('victory-'));
+      expect(
+        (await SharedPreferences.getInstance()).getStringList(
+          TrialMemory.strugglesKey,
+        ),
+        isEmpty,
+      );
+      rig.player.plays.last.finish();
+    },
+  );
 
   test('cached review replay and vocabulary queue keep playback route and allow interruptions', () async {
     final rig = _Rig(

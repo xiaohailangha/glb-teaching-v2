@@ -23,6 +23,8 @@ import 'leo_classroom_address.dart';
 import 'trial_feedback_deck.dart';
 import 'trial_feedback_bank.dart';
 import 'trial_classroom_effects.dart';
+import 'trial_memory.dart';
+import 'trial_voice_postcard.dart';
 
 enum LessonPhase {
   preparing,
@@ -70,6 +72,8 @@ class LessonSession extends LessonController {
     StepHaptics? haptics,
     MotionDeck? motionDeck,
     this.classroomEffects,
+    this.memory,
+    this.previewReunion = false,
     this.onSnowEasterEgg,
     this.idleNudgeDelay = const Duration(milliseconds: 7500),
     this.wordPlaybackGap = const Duration(milliseconds: 800),
@@ -160,6 +164,16 @@ class LessonSession extends LessonController {
   ({String step, int generation, String kind})? _pendingReaction;
   final lessonReview = LessonReviewStream();
   final _retryPending = <String>{};
+  final TrialMemory? memory;
+  final bool previewReunion;
+  Future<bool>? _reunion;
+  final _retriedThisRun = <String>{};
+  final _highFived = <String>{};
+  static const highFiveWindow = Duration(milliseconds: 2800);
+  Timer? _highFive;
+  String? _highFiveStep;
+  TrialVoicePostcard? bestPostcard;
+  bool postcardPlaying = false;
   int _openFailures = 0;
   int _consecutive = 0;
   bool _opened = false, _reviewRequested = false;
@@ -353,6 +367,12 @@ class LessonSession extends LessonController {
   }) {
     _consecutive = 0;
     _nudgesByStep.clear();
+    _retriedThisRun.clear();
+    _highFived.clear();
+    bestPostcard = null;
+    _reunion = memory
+        ?.enter(preview: previewReunion)
+        .timeout(const Duration(milliseconds: 350), onTimeout: () => false);
     _addressPreparation = addressPreparation;
     _audioHandoff = _player.unlock().then<void>((_) async {
       await afterRelease;
@@ -629,6 +649,30 @@ class LessonSession extends LessonController {
     await _playSamePromptFeedback(nudge, generation, purpose: 'idle-nudge');
   }
 
+  void _closeHighFive() {
+    _highFive?.cancel();
+    _highFive = null;
+    _highFiveStep = null;
+  }
+
+  /// The same hit area dispatches private feedback or the regular quiet poke.
+  bool tapLeo(LeoPokeZone zone) {
+    final id = _highFiveStep;
+    if (id != null &&
+        !_closed &&
+        phase == LessonPhase.feedback &&
+        _pauseReasons.isEmpty &&
+        _highFived.add(id)) {
+      _closeHighFive();
+      _pendingReaction = null;
+      avatar.trialReact('high-five', motion: TrialMotion.highFive);
+      unawaited(_playFeedback(StepEffect.highFive).catchError((Object _) {}));
+      return true;
+    }
+    if (waiting) pokeLeo(zone);
+    return false;
+  }
+
   void pokeLeo(LeoPokeZone zone) {
     if (_closed ||
         !waiting ||
@@ -775,6 +819,7 @@ class LessonSession extends LessonController {
     String? completedReplyKey,
   }) async {
     final generation = ++_generation;
+    _closeHighFive();
     _resetLeoCloseUp();
     _cancelIdleNudge();
     _stopReviewPlayback();
@@ -891,12 +936,20 @@ class LessonSession extends LessonController {
       if (_closed || generation != _generation) return;
       if (!_opened) {
         _opened = true;
-        final opening = _addressableFeedback('opening', LeoMoment.opening);
+        final comeBack = await (_reunion ?? Future.value(false));
+        if (!_current(generation)) return;
+        final reunionClip = comeBack ? _nextFeedback('reunionGreeting') : null;
+        final opening =
+            reunionClip ?? _addressableFeedback('opening', LeoMoment.opening);
         if (opening != null) {
           phase = LessonPhase.playing;
           notifyListeners();
           try {
-            await _playVoice(opening, addressMoment: LeoMoment.opening);
+            if (reunionClip != null) _act(MotionMoment.opening);
+            await _playVoice(
+              opening,
+              addressMoment: reunionClip == null ? LeoMoment.opening : null,
+            );
           } catch (_) {
             // A welcome recording is optional.
           }
@@ -983,6 +1036,10 @@ class LessonSession extends LessonController {
     _cancelIdleNudge();
     final id = currentStep['id'] as String;
     _consecutive = result.passed ? _consecutive + 1 : 0;
+    if (!result.passed) {
+      _retriedThisRun.add(id);
+      memory?.rememberStruggle(courseId, id);
+    }
     if (!result.passed && result.confirmed) {
       _retryPending.add(id);
     }
@@ -991,8 +1048,26 @@ class LessonSession extends LessonController {
       return;
     }
     final recovered = result.passed && _retryPending.remove(id);
+    Map<String, dynamic>? comeback;
     if (result.passed) {
       final newlyPassed = passed.add(id);
+      final firstPass = !_retriedThisRun.contains(id) && !result.supported;
+      if (newlyPassed &&
+          firstPass &&
+          (memory?.clearOnFirstPass(courseId, id) ?? false)) {
+        comeback = _nextFeedback('comebackVictory');
+      }
+      if (result.postcard case final sample?) {
+        final open = currentStep['practice']?['mode'] == 'open';
+        final score = sample.score - (open && !firstPass ? 8 : 0);
+        if (bestPostcard == null || score > bestPostcard!.score) {
+          bestPostcard = TrialVoicePostcard(
+            sample.wavBytes,
+            sample.text,
+            score,
+          );
+        }
+      }
       final effects = classroomEffects;
       if (effects != null) {
         unawaited(effects.pass(newlyPassed: newlyPassed));
@@ -1012,7 +1087,9 @@ class LessonSession extends LessonController {
     final reply = (lesson['replyClips'] as Map?)?[result.replyKey];
     final generation = ++_generation;
     final effect =
-        currentStep['practice']?['mode'] == 'open' || _consecutive >= 3
+        comeback != null ||
+            currentStep['practice']?['mode'] == 'open' ||
+            _consecutive >= 3
         ? StepEffect.celebrate
         : StepEffect.pass;
     if (result.passed)
@@ -1026,6 +1103,10 @@ class LessonSession extends LessonController {
             : 'correct',
       );
     phase = LessonPhase.feedback;
+    if (result.passed && !_highFived.contains(id)) {
+      _highFiveStep = id;
+      _highFive = Timer(highFiveWindow, _closeHighFive);
+    }
     notifyListeners();
     if (_stepIndex == _lastPracticeIndex) unawaited(_requestReview());
     unawaited(() async {
@@ -1056,13 +1137,15 @@ class LessonSession extends LessonController {
       if (_closed || generation != _generation) return;
       final nextIndex = _stepIndex + 1;
       final encouragement = result.passed
-          ? _addressableFeedback('correct', LeoMoment.encouragement)
+          ? comeback ?? _addressableFeedback('correct', LeoMoment.encouragement)
           : _nextFeedback('deferred');
       if (encouragement != null) {
         try {
           await _playVoice(
             encouragement,
-            addressMoment: result.passed ? LeoMoment.encouragement : null,
+            addressMoment: result.passed && comeback == null
+                ? LeoMoment.encouragement
+                : null,
           );
         } catch (_) {}
       } else if (reply is! Map) {
@@ -1384,6 +1467,7 @@ class LessonSession extends LessonController {
     bool releaseCapture = false,
   }) {
     if (_closed || !_pauseReasons.add(reason)) return;
+    _closeHighFive();
     _resetLeoCloseUp();
     _cancelIdleNudge();
     if (phase == LessonPhase.complete) {
@@ -1538,8 +1622,51 @@ class LessonSession extends LessonController {
       _playPreview(clip, lookAtText: true);
   }
 
+  void togglePostcard() {
+    final sample = bestPostcard;
+    if (_closed ||
+        phase != LessonPhase.complete ||
+        reviewPage != 0 ||
+        sample == null)
+      return;
+    if (postcardPlaying) {
+      _stopReviewPlayback();
+      notifyListeners();
+      return;
+    }
+    _stopReviewPlayback();
+    _interruptClosing();
+    final serial = ++_previewSerial;
+    postcardPlaying = true;
+    notifyListeners();
+    unawaited(() async {
+      try {
+        if (!await (_summaryAudioReady ?? Future.value(false)) ||
+            _closed ||
+            serial != _previewSerial)
+          return;
+        _player.usePlaybackSession();
+        await _player.play({
+          'id': 'learner-postcard',
+          'board': Map<String, dynamic>.from(boardState.board.value),
+          'audio': {'sha256': 'local-review-postcard'},
+          'localPostcardWav': sample.normalizedWav(),
+        });
+      } catch (_) {
+        // Local playback is optional.
+      } finally {
+        if (!_closed && serial == _previewSerial) {
+          postcardPlaying = false;
+          notifyListeners();
+        }
+      }
+    }());
+  }
+
   void _stopReviewPlayback() {
-    if (!vocabularyPlaying && !_reviewPreviewPlaying) return;
+    if (!vocabularyPlaying && !_reviewPreviewPlaying && !postcardPlaying)
+      return;
+    postcardPlaying = false;
     if (_reviewPreviewPlaying) _summarySpeaking = false;
     _previewSerial++;
     vocabularyPlaying = _reviewPreviewPlaying = false;
@@ -1687,6 +1814,8 @@ class LessonSession extends LessonController {
   @override
   void dispose() {
     _pokeThrottle?.cancel();
+    _closeHighFive();
+    bestPostcard = null;
     if (_closed) return;
     _closed = true;
     _cancelIdleNudge();

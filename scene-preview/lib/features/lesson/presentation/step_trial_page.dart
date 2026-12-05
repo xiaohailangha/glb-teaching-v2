@@ -16,6 +16,7 @@ import '../../settings/presentation/settings_panel.dart';
 import '../application/lesson_controller.dart';
 import '../application/lesson_session.dart';
 import '../application/trial_classroom_effects.dart';
+import '../application/trial_memory.dart';
 import '../application/leo_classroom_address.dart';
 import '../application/trial_address_cache.dart';
 import '../application/trial_feedback_deck.dart';
@@ -293,6 +294,8 @@ class _StepTrialPageState extends State<StepTrialPage>
     }
   }
 
+  late final _trialMemory = TrialMemory();
+
   void _select(Map<String, dynamic> lesson) {
     _prefetchAddress();
     final addressCache = _addressCache, addressLesson = _addressLesson;
@@ -306,6 +309,8 @@ class _StepTrialPageState extends State<StepTrialPage>
           feedbackBank: _feedbackBank,
           motionDeck: _motions,
           classroomEffects: _classroomEffects,
+          memory: _trialMemory,
+          previewReunion: TrialMemory.preview(Uri.base),
           onSnowEasterEgg: _weather.activateSnow,
           addressDeck: _addressDeck,
           readyAddresses: addressLesson == null
@@ -648,12 +653,15 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   final _pointers = <int>{};
   bool _pinched = false, _triedPinch = false;
   double? _origin;
+  Offset? _highFivePoint;
+  int _rippleSerial = 0;
 
   @override
   void didUpdateWidget(_LeoCanvasGestures oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session != widget.session) {
       _pointers.clear();
+      _highFivePoint = null;
       _pinched = _triedPinch = false;
       _origin = null;
     }
@@ -678,12 +686,19 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
             behavior: HitTestBehavior.translucent,
             onTapUp: (details) {
               if (!_pinched) {
-                widget.session.pokeLeo(
+                final highFive = widget.session.tapLeo(
                   LeoPokeZone.forCanvasTap(
                     details.localPosition.dy,
                     widget.avatar.height,
                   ),
                 );
+                if (highFive && !MediaQuery.disableAnimationsOf(context)) {
+                  setState(() {
+                    _highFivePoint =
+                        widget.avatar.topLeft + details.localPosition;
+                    _rippleSerial++;
+                  });
+                }
               }
             },
           ),
@@ -713,6 +728,36 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
             },
           ),
         ),
+        if (_highFivePoint case final point?)
+          Positioned(
+            left: point.dx - 36,
+            top: point.dy - 36,
+            width: 72,
+            height: 72,
+            child: IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(_rippleSerial),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 380),
+                curve: Curves.easeOutCubic,
+                onEnd: () => setState(() => _highFivePoint = null),
+                builder: (context, progress, _) => Center(
+                  child: Container(
+                    width: 72 * progress,
+                    height: 72 * progress,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFDCF5EE)
+                            .withValues(alpha: .68 * (1 - progress)),
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     ),
   );
@@ -1198,13 +1243,69 @@ class _LessonReviewState extends State<_LessonReview> {
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: widget.session.lessonReview,
     builder: (context, review, _) {
-      if (review.isEmpty) return const SizedBox.shrink();
-      return Semantics(
-        identifier: 'lesson-review-copy',
-        child: ValueListenableBuilder<bool>(
-          valueListenable: widget.session.lessonReview.linksReady,
-          builder: (context, ready, _) => _englishLinks(review, ready),
-        ),
+      final session = widget.session;
+      final sample = session.bestPostcard;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (review.isNotEmpty)
+            Semantics(
+              identifier: 'lesson-review-copy',
+              child: ValueListenableBuilder<bool>(
+                valueListenable: session.lessonReview.linksReady,
+                builder: (context, ready, _) => _englishLinks(review, ready),
+              ),
+            ),
+          if (sample != null)
+            ListenableBuilder(
+              listenable: session,
+              builder: (context, _) => Padding(
+                padding: EdgeInsets.only(top: review.isEmpty ? 0 : 8),
+                child: Semantics(
+                  identifier: 'trial-voice-postcard',
+                  child: TextButton(
+                    onPressed: session.togglePostcard,
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFD8F2EB),
+                      backgroundColor: Colors.white.withValues(alpha: .07),
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          session.postcardPlaying
+                              ? Icons.stop_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 17,
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
+                          '听听今天最地道的一句',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            sample.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       );
     },
   );

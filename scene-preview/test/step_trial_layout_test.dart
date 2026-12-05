@@ -19,6 +19,8 @@ import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
 import 'support/classroom_fonts.dart';
 
 // Presentation-only doubles: no player, microphone, network or paid services.
+import 'package:snow_speaks/features/lesson/application/trial_voice_postcard.dart';
+
 class _Speaking extends Fake implements SpeakingSession {
   @override
   final transcript = ValueNotifier<String>('');
@@ -47,6 +49,9 @@ class _Speaking extends Fake implements SpeakingSession {
 }
 
 class _Session extends LessonController implements LessonSession {
+  @override
+  TrialVoicePostcard? get bestPostcard => null;
+
   _Session({
     this.words = const ['pen', 'please', 'thank', 'you'],
     this.answerFixture = 'Could I borrow a pen, please?',

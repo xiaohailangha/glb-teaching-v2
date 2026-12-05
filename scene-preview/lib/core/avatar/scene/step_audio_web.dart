@@ -180,6 +180,19 @@ class StepAudioPlayer {
     return null;
   }
 
+  Future<void> setPostcardMedia(Uint8List wav, bool Function() current) async {
+    final buffer = await _context
+        .decodeAudioData(Uint8List.fromList(wav).buffer.toJS)
+        .toDart
+        .timeout(const Duration(seconds: 2));
+    if (_closed || !current()) return;
+    await pause();
+    if (_closed || !current()) return;
+    _selected = null;
+    _selectedFeedback = buffer;
+    _offset = 0;
+  }
+
   Future<void> setAddressMedia(
     Uint8List bytes,
     String hash,

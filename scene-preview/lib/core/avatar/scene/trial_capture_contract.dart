@@ -65,6 +65,7 @@ class TrialUtterance {
     required this.answerGeneration,
     required this.target,
     required Map<String, int> timings,
+    this.readLocalPcm,
   }) : timings = Map.unmodifiable(timings);
   final Future<TrialCaptureReceipt> receipt;
 
@@ -73,6 +74,7 @@ class TrialUtterance {
   final String lessonId, stepId, target;
   final int answerGeneration;
   final Map<String, int> timings;
+  final Uint8List? Function()? readLocalPcm;
 }
 
 abstract interface class TrialNeuralVad {

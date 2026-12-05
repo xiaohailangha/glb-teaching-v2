@@ -360,8 +360,12 @@ class StepPlayer {
     final publicFeedback =
         feedbackBank != null && step['publicFeedback'] == true;
     final addressBytes = step['verifiedAddressBytes'] as Uint8List?;
+    final localWav = step['localPostcardWav'] as Uint8List?;
     if (!_prepared ||
-        (!publicFeedback && addressBytes == null && !_ready.contains(hash))) {
+        (!publicFeedback &&
+            addressBytes == null &&
+            localWav == null &&
+            !_ready.contains(hash))) {
       throw StateError('本课声音尚未准备完成');
     }
     final run = _playback = StepAudioRun(
@@ -373,7 +377,10 @@ class StepPlayer {
     try {
       bool stillCurrent() =>
           !_closed && generation == _generation && !run.settled;
-      if (publicFeedback) {
+      if (localWav != null) {
+        if (!await current(_audio.setPostcardMedia(localWav, stillCurrent)))
+          return false;
+      } else if (publicFeedback) {
         final prefix = step['addressPrefix'] as StepAddressPrefix?;
         if (!await current(
           _audio
@@ -429,12 +436,15 @@ class StepPlayer {
       if (started) {
         run.markStarted();
         lastPlaybackNamed = !identical(presented, step);
-        avatar.guidedMouthCues = MouthCue.fromJson(presented['visemes']);
-        avatar.guidedTrackClock = _mouthClock;
-        avatar.setCurriculumPhase('demonstrate');
-        board.updateAudio(presented, seconds);
-        _clock = Ticker((_) => board.updateAudio(presented, seconds))..start();
-        onClipStarted?.call(step);
+        if (localWav == null) {
+          avatar.guidedMouthCues = MouthCue.fromJson(presented['visemes']);
+          avatar.guidedTrackClock = _mouthClock;
+          avatar.setCurriculumPhase('demonstrate');
+          board.updateAudio(presented, seconds);
+          _clock = Ticker((_) => board.updateAudio(presented, seconds))
+            ..start();
+          onClipStarted?.call(step);
+        }
       }
       final result = await Future.any([playback.done, run.done]);
       run.finish(result.outcome, result.error);

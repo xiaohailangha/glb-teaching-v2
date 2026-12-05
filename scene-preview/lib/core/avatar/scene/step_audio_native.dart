@@ -35,6 +35,10 @@ class StepAudioPlayer {
     return null;
   }
 
+  Future<void> setPostcardMedia(Uint8List wav, bool Function() current) async {
+    if (!_closed && current()) await _player.setInMemoryWav(wav);
+  }
+
   Future<void> setAddressMedia(
     Uint8List bytes,
     String hash,

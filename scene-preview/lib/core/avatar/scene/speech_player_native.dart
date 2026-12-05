@@ -16,6 +16,11 @@ class SpeechPlayer extends AudioPlayer {
     if (generation == _sourceGeneration) await setFilePath(file.path);
   }
 
+  Future<void> setInMemoryWav(Uint8List wav) async {
+    ++_sourceGeneration;
+    await setAudioSource(_MemoryWavSource(wav));
+  }
+
   int _sourceGeneration = 0;
   Future<void> setVerifiedBytes(Uint8List bytes, String hash) async {
     final generation = ++_sourceGeneration;
@@ -68,5 +73,23 @@ class SpeechPlayer extends AudioPlayer {
     void Function(int, int)? onProgress,
   }) async {
     onProgress?.call(paths.length, paths.length);
+  }
+}
+
+class _MemoryWavSource extends StreamAudioSource {
+  _MemoryWavSource(this.bytes);
+  final Uint8List bytes;
+
+  @override
+  Future<StreamAudioResponse> request([int? start, int? end]) async {
+    final from = start ?? 0;
+    final to = end ?? bytes.length;
+    return StreamAudioResponse(
+      sourceLength: bytes.length,
+      contentLength: to - from,
+      offset: from,
+      stream: Stream.value(Uint8List.sublistView(bytes, from, to)),
+      contentType: 'audio/wav',
+    );
   }
 }
