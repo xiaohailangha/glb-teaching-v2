@@ -1,38 +1,38 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-04T17:20:23.551Z",
-  "status": "v33-live-gravity-vector-voice-snow-and-continuous-pinch",
+  "verifiedAt": "2026-12-05T00:03:49.009Z",
+  "status": "v34-live-unified-studio-full-frame-and-absolute-horizon",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v33",
-    "mainSha256": "949370f9275b96996adf574a1709a638f48ed10eccae11568d92f4640fdf2d12",
-    "mainFile": "main.949370f9275b9699.dart.js",
-    "bootstrapFile": "flutter_bootstrap.aa710772b2ee2eab.js",
-    "indexFile": "index.238a5e410ff478e8.html"
+    "revision": "step-trial-20261201-v34",
+    "mainSha256": "d33f89baef5c8ef0dbcf5f370c30d5dd861650fc24fc2b5cd76080811879e88b",
+    "mainFile": "main.d33f89baef5c8ef0.dart.js",
+    "bootstrapFile": "flutter_bootstrap.1a0d34638ec95ea6.js",
+    "indexFile": "index.f0a23c549e540152.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "6a16bcce292d6dd8c19d2b433e09d4bd47f71055",
+    "app": "f80b8b7ab5c689a7714ec3959bc836aa9c7461fe",
     "server": "c32f8b3c2bcccfcb847db3446cae98e79a12ef26"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v32",
-      "mainSha256": "4f2b7cc9772781237e342cbb7de1a41e894755220e99916d403b61e3e688b93a",
-      "mainFile": "main.4f2b7cc977278123.dart.js",
-      "bootstrapFile": "flutter_bootstrap.1fc82f810edd77bf.js",
-      "indexFile": "index.4978811451e9fb05.html"
+      "revision": "step-trial-20261201-v33",
+      "mainSha256": "949370f9275b96996adf574a1709a638f48ed10eccae11568d92f4640fdf2d12",
+      "mainFile": "main.949370f9275b9699.dart.js",
+      "bootstrapFile": "flutter_bootstrap.aa710772b2ee2eab.js",
+      "indexFile": "index.238a5e410ff478e8.html"
     },
     "backendContentSha256": "c1d926c90fc25059f99b94d01f8eabfb5b176dbac5da538d454831032dc80f12",
     "evidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/previous-v32-status.json",
-      "sha256": "87f4d9368b4043670bba8fa5a412c772ba68721c60ed3f59290db01449af57df"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/previous-v33-status.json",
+      "sha256": "92d7b68c3e77cd636a8ab3af68cb19a912411b1b7c08ed4796177ec403daa162"
     },
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v33-c1d926c90fc2"
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v34-c1d926c90fc2"
   },
   "lessons": [
     {
@@ -98,7 +98,7 @@
     "publicFiles": 671,
     "unchangedTeachingMp3": 79,
     "publicFeedbackCount": 582,
-    "combinedManifestSha256": "3c39a46652bc116b1e1f3087ef4a6ee80fbf4129dd6db3d1b6ca8ff3c83b7e01",
+    "combinedManifestSha256": "055c0cacf3197f4a209674f7074ac6214974aa9256f1e2ee31dccced887e7e3e",
     "voice": 403008,
     "feedbackPools": {
       "path": "feedback-pools.json",
@@ -126,8 +126,8 @@
       "comfortEasterEgg": 50
     },
     "teachingProof": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/media-assembly.json",
-      "sha256": "f65e917585061554734ea0cd8174385cb36d0aa94feb9e25dbc20d6c2f9ea32f"
+      "path": "../media/trial-releases/step-trial-20261201-v34/media-assembly.json",
+      "sha256": "1f5ee9ebc4900c0ee8c488c838cfe29c10ed85040d4d59f6d962116c0842f57a"
     },
     "legacyPoolsSynthesized": 0,
     "unchangedFeedbackMp3": 422,
@@ -356,23 +356,17 @@
   "localVerification": {
     "app": 7,
     "tools": 86,
-    "flutter": 387,
+    "flutter": 388,
     "flutterTrial": 3,
     "verification": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/verification.json",
-      "sha256": "f53db3bd053446cc38d9c4f14b9df641f259935789b0f45ad7e7bc215a61fe7a"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/verification.json",
+      "sha256": "ec1847241e0ec5efdf19fe9950e5e60e098e111dd94b23cd4b29dd286e31dd5a"
     },
     "browserClassroom": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/browser-v33-classroom.json",
-      "sha256": "e30ec6affd395874052979fef19294b0649cba7f1ee0f3e928e7f5f130a28fdd"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-v34-classroom.json",
+      "sha256": "c85072bfb73d94129c5679ba86e5a6493cfcbadeeaa6f3f7eec26c46956f4ce6"
     },
-    "browserTimingRetry": {
-      "first": {
-        "path": "../media/trial-releases/step-trial-20261201-v33/evidence/browser-classroom-first.log",
-        "sha256": "d0e3ac5cabb592148ad08b9a8c3de2a8b3df0da0a7893875dbfd2ca6f0d87337"
-      },
-      "passedGapMs": 1255.5999999940395
-    }
+    "vocabularyBrowserGapMs": 1299.5999999940395
   },
   "publicVerification": {
     "formalFilesProtected": 2057,
@@ -406,16 +400,16 @@
     "modelParts": 89,
     "modelContractUnchanged": true,
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/deploy/published.json",
-      "sha256": "0912fae28a9a246f2bebbb7bb287af0878edcea4e03770513716edba3937ed15"
+      "path": "../media/trial-releases/step-trial-20261201-v34/deploy/published.json",
+      "sha256": "04aa7500684b9ee55a3a090f201ee2667689ff45ffcb374d240306c94bac5955"
     },
     "releaseProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/probes/release-post.json",
-      "sha256": "14c0da958001e75a58ecd04232cecca4d1f4f528c882623acc76b59359b9f508"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/probes/release-post.json",
+      "sha256": "3e25539ae5d05c2a2a1a3ad6db7e52c4ee8bd5c2a3053611cb1d9ae8c7823c33"
     },
     "finalProtection": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/formal-final/remote-baseline.json",
-      "sha256": "481d6c3f927fd2330f9e03c371f46fbbb1c376e017d17a31d380141ecf17735d"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/formal-final/remote-baseline.json",
+      "sha256": "8dd35384f2938b874278074bd10666e0dd4bebbccd4b1df820e366d2265739e3"
     },
     "frontendOnly": true,
     "trialBackendRestarts": 0,
@@ -443,7 +437,7 @@
     "formalPilotRealPhoneAcceptance": false,
     "iphoneAcceptancePending": true,
     "realIphoneV22Verified": false,
-    "next": "V33 awaits hardware validation of landscape motion polarity, snow blowing and pinch tracking on iPhone Safari and Android.",
+    "next": "V34 awaits iPhone Safari and Android validation of the full-screen close-up and absolute-horizon tilt.",
     "realIphoneV23Verified": false,
     "realIphoneV24Verified": false,
     "realIphoneV25Verified": false,
@@ -455,7 +449,9 @@
     "realIphoneV31Verified": false,
     "realIphoneV32Verified": false,
     "realIphoneV33Verified": false,
-    "realAndroidV33Verified": false
+    "realAndroidV33Verified": false,
+    "realIphoneV34Verified": false,
+    "realAndroidV34Verified": false
   },
   "audioSession": {
     "completeSequence": [
@@ -651,8 +647,8 @@
       "rain"
     ],
     "browser": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/browser-spatial.json",
-      "sha256": "1c1b6d5e188f949d817ee99e32bef0101591ee8854e360c68df197964bcf9d12"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-spatial.json",
+      "sha256": "463ea96697378f94a3c00a0d99ca2f1e61dfe62a4ee10ccca7f7dd682f760cb7"
     },
     "providersOnline": {
       "path": "../media/trial-releases/step-trial-20261201-v27/evidence/weather-provider-remote.json",
@@ -662,13 +658,11 @@
       "path": "../media/trial-releases/step-trial-20261201-v27/evidence/weather-installed-probe.json",
       "sha256": "92a68131528272ed15deef2e13b250b5f3636f98362c0447cead37aa60157958"
     },
-    "compiledSha256": "dd1b27aa76a1f84dc4cccc829cf3b632f802f1cb36e1d1237767b1fc77cf8522",
+    "compiledSha256": "d7482061eddf73c22f9bf981c8ef2fdbe77b79aa40db60755a9e73dab714e397",
     "rainNeutralProfilePreserved": true,
     "compilationFix": "_RainDrop.vx made writable",
     "tiltX": true,
     "layeredSnowbanks": true,
-    "voiceLevelThreshold": 0.05,
-    "micWhileWaitingOnly": true,
     "passGustParticles": [
       14,
       18
@@ -679,19 +673,10 @@
     ],
     "terrainBaselineSha256": "b737e095d33867d22db418b82a7f578f1a8282cfccb0afc8973d303c36fe7bb4",
     "reference": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/weather-baseline.json",
-      "sha256": "c9e21f55849cde0b8ec8145d0e94ceb7b20bb35726332a00a5778d91955688de"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/weather-baseline.json",
+      "sha256": "b5ccd9b3468405010091ebe10fd272bac609a878e3ee8410081c5bb09894584c"
     },
-    "windExponent": 0.75,
-    "windBasePxPerSecond": 110,
-    "windDepthPxPerSecond": 145,
-    "liftPxPerSecond": 22,
-    "voiceBurstThreshold": 0.42,
-    "voiceBurstIntervalMs": 180,
-    "voiceBurstParticles": [
-      6,
-      8
-    ]
+    "naturalSnowAndRain": true
   },
   "snowVoice": {
     "englishModel": "16k_en_large",
@@ -770,8 +755,6 @@
     "storageKey": "lesson.spatialView",
     "permissionFromClick": true,
     "nativeFallback": "neutral",
-    "baselineSeconds": 4.5,
-    "recenterOnSteadyGrip": true,
     "pausedForOverlayBackgroundAndReducedMotion": true,
     "cameraLimitsDegrees": {
       "horizontal": 10,
@@ -785,14 +768,15 @@
     "weatherLinked": true,
     "changesMouthWeights": false,
     "browser": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/browser-spatial.json",
-      "sha256": "1c1b6d5e188f949d817ee99e32bef0101591ee8854e360c68df197964bcf9d12"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-spatial.json",
+      "sha256": "463ea96697378f94a3c00a0d99ca2f1e61dfe62a4ee10ccca7f7dd682f760cb7"
     },
-    "recenterAfterSeconds": 3.2,
-    "fullScaleTiltDegrees": 12,
+    "fullScaleTiltDegrees": 22,
     "rightTiltTurnsLeoLeft": true,
     "input": "DeviceMotionEvent.accelerationIncludingGravity",
-    "gravityLowPassSeconds": 0.115
+    "gravityLowPassSeconds": 0.12,
+    "centerDeadZoneDegrees": 2,
+    "baseline": "absolute-horizon"
   },
   "pokeLeo": {
     "area": "left-avatar",
@@ -808,8 +792,8 @@
     "halfDuplex": true,
     "samePrompt": true,
     "browser": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/browser-v33-classroom.json",
-      "sha256": "e30ec6affd395874052979fef19294b0649cba7f1ee0f3e928e7f5f130a28fdd"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-v34-classroom.json",
+      "sha256": "c85072bfb73d94129c5679ba86e5a6493cfcbadeeaa6f3f7eec26c46956f4ce6"
     },
     "zones": {
       "head": 5,
@@ -836,8 +820,8 @@
     "halfDuplex": true,
     "samePrompt": true,
     "browser": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/browser-v33-classroom.json",
-      "sha256": "e30ec6affd395874052979fef19294b0649cba7f1ee0f3e928e7f5f130a28fdd"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-v34-classroom.json",
+      "sha256": "c85072bfb73d94129c5679ba86e5a6493cfcbadeeaa6f3f7eec26c46956f4ce6"
     }
   },
   "studioLight": {
@@ -866,10 +850,7 @@
       "evening",
       "night"
     ],
-    "readingShade": [
-      "morning",
-      "day"
-    ],
+    "readingShade": false,
     "minimumWhiteContrast": 4.5,
     "measuredWhiteContrast": {
       "morning": 5.286089837310842,
@@ -878,9 +859,10 @@
       "night": 10.733507367220852
     },
     "browser": {
-      "path": "../media/trial-releases/step-trial-20261201-v31/evidence/browser-spatial.json",
-      "sha256": "837b30aef8c96682c170ad90589c026efd05d637d7b3b1a6121b92cfd8ca125a"
-    }
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-spatial.json",
+      "sha256": "463ea96697378f94a3c00a0d99ca2f1e61dfe62a4ee10ccca7f7dd682f760cb7"
+    },
+    "fullScreenGradient": true
   },
   "boardGlance": {
     "additive": true,
@@ -927,9 +909,18 @@
       "#CFEFE7"
     ],
     "browser": {
-      "path": "../media/trial-releases/step-trial-20261201-v33/evidence/browser-v33-classroom.json",
-      "sha256": "e30ec6affd395874052979fef19294b0649cba7f1ee0f3e928e7f5f130a28fdd"
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-v34-classroom.json",
+      "sha256": "c85072bfb73d94129c5679ba86e5a6493cfcbadeeaa6f3f7eec26c46956f4ce6"
     },
     "syntheticBrowserPassCount": 5
+  },
+  "avatarFraming": {
+    "fullScreenTrialLandscape": true,
+    "preservesTeachingPixelPlacement": true,
+    "horizontalAndVerticalNdcShift": true,
+    "browser": {
+      "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-spatial.json",
+      "sha256": "463ea96697378f94a3c00a0d99ca2f1e61dfe62a4ee10ccca7f7dd682f760cb7"
+    }
   }
 }
