@@ -1,38 +1,38 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-05T00:51:06.272Z",
-  "status": "v35-live-local-voice-postcard-memory-and-high-five",
+  "verifiedAt": "2026-12-05T04:09:40.893Z",
+  "status": "v36-live-volume-coaching-snow-moments-and-voice-capsules",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v35",
-    "mainSha256": "790f8b57b01646af238a727811e807982a4ddced0b28011aa253e293c2d043cf",
-    "mainFile": "main.790f8b57b01646af.dart.js",
-    "bootstrapFile": "flutter_bootstrap.f54a54795dc6caa6.js",
-    "indexFile": "index.b84c449557d47f6f.html"
+    "revision": "step-trial-20261201-v36",
+    "mainSha256": "65d3ef6b0201825e67153a4e7013ecb783995a1cbc9ad2f87830d6a73ab992d4",
+    "mainFile": "main.65d3ef6b0201825e.dart.js",
+    "bootstrapFile": "flutter_bootstrap.b6b1b71206d3f702.js",
+    "indexFile": "index.08354b80c01b7bb3.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "5d47dfaa421ad6cb67013e86eab5f0156699936b",
+    "app": "de45684b5c6546c0a4cdd729d3d64c8adaed4f00",
     "server": "c32f8b3c2bcccfcb847db3446cae98e79a12ef26"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v34",
-      "mainSha256": "d33f89baef5c8ef0dbcf5f370c30d5dd861650fc24fc2b5cd76080811879e88b",
-      "mainFile": "main.d33f89baef5c8ef0.dart.js",
-      "bootstrapFile": "flutter_bootstrap.1a0d34638ec95ea6.js",
-      "indexFile": "index.f0a23c549e540152.html"
+      "revision": "step-trial-20261201-v35",
+      "mainSha256": "790f8b57b01646af238a727811e807982a4ddced0b28011aa253e293c2d043cf",
+      "mainFile": "main.790f8b57b01646af.dart.js",
+      "bootstrapFile": "flutter_bootstrap.f54a54795dc6caa6.js",
+      "indexFile": "index.b84c449557d47f6f.html"
     },
     "backendContentSha256": "c1d926c90fc25059f99b94d01f8eabfb5b176dbac5da538d454831032dc80f12",
     "evidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v35/evidence/previous-v34-status.json",
-      "sha256": "68046634f24f85177684663078692c22d24d72186139d91df22fd1b0ded643d9"
+      "path": "../media/trial-releases/step-trial-20261201-v36/evidence/previous-v35-status.json",
+      "sha256": "9aa11c572bd9268cfd4fbca8ffbb7239d7b8835b851eb6e994d4d5e7a06f0bc8"
     },
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v35-c1d926c90fc2"
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v36-c1d926c90fc2"
   },
   "lessons": [
     {
@@ -98,7 +98,7 @@
     "publicFiles": 671,
     "unchangedTeachingMp3": 79,
     "publicFeedbackCount": 582,
-    "combinedManifestSha256": "4a7e43a5526171953ca1840fd11222a3d2907917f57e440c8ca82afdc09e5ef4",
+    "combinedManifestSha256": "b5b633208a7274e087df4eb31f1fd977325d905f6ad620371fbc7fc7fe23f7d3",
     "voice": 403008,
     "feedbackPools": {
       "path": "feedback-pools.json",
@@ -123,11 +123,16 @@
       "idleNudge": 50,
       "snowEasterEgg": 10,
       "leoPoke": 50,
-      "comfortEasterEgg": 50
+      "comfortEasterEgg": 50,
+      "reunionGreeting": 50,
+      "comebackVictory": 50,
+      "softVoiceEncourage": 50,
+      "confidentPraise": 50,
+      "snowAmbientChat": 50
     },
     "teachingProof": {
-      "path": "../media/trial-releases/step-trial-20261201-v35/media-assembly.json",
-      "sha256": "27513b2d24bca1cf0bc5d3f789f4471d44bfd47493789cdf9ae3ef40978a04c8"
+      "path": "../media/trial-releases/step-trial-20261201-v36/media-assembly.json",
+      "sha256": "ffabc74abec74fc6a8ccffae6690aa732770b05e3c645d42b0a4c69bcab3f1d7"
     },
     "legacyPoolsSynthesized": 0,
     "unchangedFeedbackMp3": 422,
@@ -143,7 +148,7 @@
       "path": "../media/trial-releases/step-trial-20261201-v26/evidence/feedback-audio.json",
       "sha256": "3a190b175aa0a1cb2b4352e0fc60b21b7db31a98b8997bb4ddb30d6014aa9bc7"
     },
-    "unchangedMp3": 666,
+    "unchangedMp3": 767,
     "unchangedIdleNudgeMp3": 50,
     "snowResponses": {
       "path": "../media/trial-releases/step-trial-20261201-v28/evidence/feedback-audio.json",
@@ -153,8 +158,8 @@
       "path": "../media/trial-releases/step-trial-20261201-v30/evidence/feedback-audio.json",
       "sha256": "a0ce2e0b9411ee11f4187e3c30c98ecea7401e76bb3d2fb20201601d9b7d9f6f"
     },
-    "newMp3": 101,
-    "totalPublicFiles": 772
+    "newMp3": 150,
+    "totalPublicFiles": 922
   },
   "asr": {
     "engine": "16k_en_large",
@@ -358,17 +363,18 @@
   "localVerification": {
     "app": 7,
     "tools": 86,
-    "flutter": 394,
+    "flutter": 400,
     "flutterTrial": 3,
+    "indexedDb": 1,
     "verification": {
-      "path": "../media/trial-releases/step-trial-20261201-v35/evidence/verification.json",
-      "sha256": "8d5ad789776c1b972efd957771090d5ee395b3a5a269ce9fdf768d1edd4fa215"
+      "path": "../media/trial-releases/step-trial-20261201-v36/evidence/verification.json",
+      "sha256": "d6d906f93a1fea6c59f6acd74eb077c70dc8e63db32841ccbefa50f81688d394"
     },
     "browserClassroom": {
-      "path": "../media/trial-releases/step-trial-20261201-v35/evidence/browser-v35-classroom.json",
-      "sha256": "fab13bdc8b67fc29d10c5c7e162b8d0a64437c9d854655d7497d55ddc9bb27ae"
+      "path": "../media/trial-releases/step-trial-20261201-v36/evidence/browser-v36-classroom.json",
+      "sha256": "830fbdb0e1897d72a39aa6db322b8f8f60f718fb61e1815e741c52ad61315fff"
     },
-    "vocabularyBrowserGapMs": 1371.0999999940395
+    "vocabularyBrowserGapMs": 801.7999999821186
   },
   "publicVerification": {
     "formalFilesProtected": 2057,
@@ -402,16 +408,16 @@
     "modelParts": 89,
     "modelContractUnchanged": true,
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v35/deploy/published.json",
-      "sha256": "ab927077166bf07601ce93d0bea7ae8f48a53f37f5152b5e632a20019d25b180"
+      "path": "../media/trial-releases/step-trial-20261201-v36/deploy/published.json",
+      "sha256": "9365fdd03af49a2ba37e5f13ffb71aa058bcce8edda8b8c3e93abbe952eaee98"
     },
     "releaseProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v35/evidence/probes/release-post.json",
-      "sha256": "f0184302c9096f4fce5e37d6f22a2c6c2fada3ee2a44fb87efe0805423153e0f"
+      "path": "../media/trial-releases/step-trial-20261201-v36/evidence/probes/release-post.json",
+      "sha256": "2c9efaa0e66e13fdecb776cc1822b26fbd0381097fc9811ce6538803fb003494"
     },
     "finalProtection": {
-      "path": "../media/trial-releases/step-trial-20261201-v35/evidence/formal-final/remote-baseline.json",
-      "sha256": "ec166def7d244de61124347209dd6507e1dee5c2def367c246a232c6e6ecac33"
+      "path": "../media/trial-releases/step-trial-20261201-v36/evidence/formal-final/remote-baseline.json",
+      "sha256": "a5003cfde37f0bb3f4f7d8e390f1fdbb820c0982c1a80b6e78ad13846bf90bbf"
     },
     "frontendOnly": true,
     "trialBackendRestarts": 0,
@@ -439,7 +445,7 @@
     "formalPilotRealPhoneAcceptance": false,
     "iphoneAcceptancePending": true,
     "realIphoneV22Verified": false,
-    "next": "V35 awaits iPhone Safari and Android validation of learner replay and the high-five interaction.",
+    "next": "V36 awaits iPhone Safari and Android validation of volume cues, snow moments, and private voice comparisons.",
     "realIphoneV23Verified": false,
     "realIphoneV24Verified": false,
     "realIphoneV25Verified": false,
@@ -455,7 +461,9 @@
     "realIphoneV34Verified": false,
     "realAndroidV34Verified": false,
     "realIphoneV35Verified": false,
-    "realAndroidV35Verified": false
+    "realAndroidV35Verified": false,
+    "realIphoneV36Verified": false,
+    "realAndroidV36Verified": false
   },
   "audioSession": {
     "completeSequence": [
@@ -981,6 +989,62 @@
     "browser": {
       "path": "../media/trial-releases/step-trial-20261201-v35/evidence/browser-v35-classroom.json",
       "sha256": "fab13bdc8b67fc29d10c5c7e162b8d0a64437c9d854655d7497d55ddc9bb27ae"
+    }
+  },
+  "volumeFeedback": {
+    "validNeuralFramesOnly": true,
+    "changesJudgement": false,
+    "softRange": [
+      0.02,
+      0.14
+    ],
+    "softUpperExclusive": true,
+    "confidentThreshold": 0.42,
+    "confidentFirstPassOnly": true,
+    "confidentLimitPerLesson": 2,
+    "comebackPrecedence": true
+  },
+  "snowAmbientChat": {
+    "mode": "snow",
+    "afterFirstIdleNudge": true,
+    "quietDelayMs": 1100,
+    "chance": 0.24,
+    "limitPerStep": 1,
+    "limitPerLesson": 2,
+    "halfDuplex": true
+  },
+  "voiceCapsule": {
+    "storage": "IndexedDB",
+    "accountScoped": true,
+    "maxRecordings": 50,
+    "maxStoredWavBytes": 158000,
+    "fifo": true,
+    "payloadBelowBytes": 8000000,
+    "compareAfterHours": 24,
+    "preview": "capsule=1",
+    "policy": "latest eligible comparison",
+    "playbackSession": "playback",
+    "gapMs": 350,
+    "browser": {
+      "path": "../media/trial-releases/step-trial-20261201-v36/evidence/browser-v36-classroom.json",
+      "sha256": "830fbdb0e1897d72a39aa6db322b8f8f60f718fb61e1815e741c52ad61315fff"
+    },
+    "storageProof": {
+      "path": "../media/trial-releases/step-trial-20261201-v36/evidence/flutter-indexeddb.log",
+      "sha256": "bc749393f5dd07418992235b513f1c8e929b623795c623647bc15aa43ae48d64"
+    }
+  },
+  "companionshipVoices": {
+    "counts": {
+      "softVoiceEncourage": 50,
+      "confidentPraise": 50,
+      "snowAmbientChat": 50
+    },
+    "voice": 403008,
+    "integratedLufs": -17.8,
+    "proof": {
+      "path": "../media/trial-releases/step-trial-20261201-v36/evidence/feedback-audio.json",
+      "sha256": "eb7bd38826ca6ce0e0843484e2a3a1ba0dc1021bb9639e2d9522826c5b776c01"
     }
   }
 }
