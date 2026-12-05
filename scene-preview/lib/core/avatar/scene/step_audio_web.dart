@@ -1,3 +1,5 @@
+import 'step_slow_pcm.dart';
+
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
@@ -72,7 +74,7 @@ class StepAudioPlayer {
   web.AudioBuffer? _selectedFeedback;
   web.AudioBuffer? get _selectedBuffer =>
       _selectedFeedback ?? _buffers[_selected];
-  double _offset = 0, _startedAt = 0;
+  double _offset = 0, _startedAt = 0, _sourceRate = 1;
   int _generation = 0;
   bool _playing = false, _closed = false, _audible = false;
   Stream<bool> get playbackStateStream => _audibility.stream;
@@ -167,6 +169,7 @@ class StepAudioPlayer {
     _selected = hash;
     _selectedFeedback = buffer;
     _offset = 0;
+    _sourceRate = 1;
     final address = _buffers[addressHash];
     if (address != null) {
       try {
@@ -191,6 +194,7 @@ class StepAudioPlayer {
     _selected = null;
     _selectedFeedback = buffer;
     _offset = 0;
+    _sourceRate = 1;
   }
 
   Future<void> setAddressMedia(
@@ -231,11 +235,39 @@ class StepAudioPlayer {
     _selected = hash;
     _selectedFeedback = null;
     _offset = 0;
+    _sourceRate = 1;
+  }
+
+  Future<void> prepareSlowReplay(bool Function() current) async {
+    final original = _selectedBuffer;
+    if (original == null || _closed || !current()) return;
+    final stretched = await stretchStepSpeech(
+      [
+        for (var i = 0; i < original.numberOfChannels; i++)
+          original.getChannelData(i).toDart,
+      ],
+      original.sampleRate.round(),
+      current: current,
+    );
+    if (stretched.isEmpty || _closed || !current()) return;
+    final audio = _context.createBuffer(
+      stretched.length,
+      stretched.first.length,
+      original.sampleRate,
+    );
+    for (var index = 0; index < stretched.length; index++) {
+      audio.copyToChannel(stretched[index].toJS, index);
+    }
+    // This buffer lives only in the selected slot, outside the feedback LRU.
+    _selectedFeedback = audio;
+    _sourceRate = stepSlowReplayRate;
   }
 
   Duration get position => Duration(
     microseconds:
-        ((_playing ? _context.currentTime - _startedAt : _offset) * 1000000)
+        ((_playing ? _context.currentTime - _startedAt : _offset) *
+                _sourceRate *
+                1000000)
             .round(),
   );
   Stream<ProcessingState> get processingStateStream => _states.stream;
@@ -243,7 +275,9 @@ class StepAudioPlayer {
   Future<void> seek(Duration position) async {
     await pause();
     final length = _selectedBuffer?.duration ?? 0;
-    _offset = (position.inMicroseconds / 1000000).clamp(0, length).toDouble();
+    _offset = (position.inMicroseconds / 1000000 / _sourceRate)
+        .clamp(0, length)
+        .toDouble();
   }
 
   StepAudioRun playBound(String clipId, int clipGeneration) {

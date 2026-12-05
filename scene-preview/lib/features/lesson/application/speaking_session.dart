@@ -24,6 +24,7 @@ class SpeakingResult {
     this.early = false,
     this.snowEasterEgg = false,
     this.comfortEasterEgg = false,
+    this.magicEasterEgg,
     this.lessonId,
     this.stepId,
     this.attemptId,
@@ -37,6 +38,7 @@ class SpeakingResult {
   final String transcript;
   final bool early;
   final bool snowEasterEgg, comfortEasterEgg;
+  final String? magicEasterEgg;
   final String? lessonId, stepId, attemptId;
   final TrialVoicePostcard? postcard;
   final double meanMicLevel;
@@ -445,7 +447,8 @@ class SpeakingSession {
         'stepId': _step,
         'sessionId': receipt?.sessionId ?? sessionId,
         'generation': generation,
-        'attemptId': '$sessionId-$generation-$_attempt',
+        'attemptId':
+            '${enableSnowEasterEgg ? 'magic-' : ''}$sessionId-$generation-$_attempt',
       };
       if (receipt != null)
         identity.addAll({
@@ -468,7 +471,7 @@ class SpeakingSession {
         final egg = response['easterEgg'];
         if (!enableSnowEasterEgg ||
             receipt == null ||
-            (egg != 'snow' && egg != 'comfort'))
+            !const {'snow', 'comfort', 'wish', 'cheers'}.contains(egg))
           return false;
         await _waitWhilePaused(generation);
         if (_currentScore(generation)) {
@@ -478,6 +481,9 @@ class SpeakingSession {
               passed: false,
               snowEasterEgg: egg == 'snow',
               comfortEasterEgg: egg == 'comfort',
+              magicEasterEgg: egg == 'wish' || egg == 'cheers'
+                  ? egg as String
+                  : null,
               lessonId: resultIdentity.lesson,
               stepId: resultIdentity.step,
               attemptId: resultIdentity.attempt,

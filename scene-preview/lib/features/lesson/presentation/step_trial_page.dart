@@ -313,6 +313,7 @@ class _StepTrialPageState extends State<StepTrialPage>
           classroomEffects: _classroomEffects,
           memory: _trialMemory,
           previewReunion: TrialMemory.preview(Uri.base),
+          previewGreeting: TrialMemory.greetingPreview(Uri.base),
           voiceCapsule: TrialVoiceCapsule(widget.account?.id),
           previewCapsule: TrialVoiceCapsule.preview(Uri.base),
           inSnow: () => _weather.value == WeatherAtmosphereMode.snow,
@@ -656,7 +657,27 @@ class _LeoCanvasGestures extends StatefulWidget {
 
 class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   final _pointers = <int>{};
-  bool _pinched = false, _triedPinch = false;
+  bool _pinched = false, _triedPinch = false, _longFired = false;
+  Timer? _hold;
+  Offset? _holdStart;
+
+  void _cancelHold() {
+    _hold?.cancel();
+    _hold = null;
+    _holdStart = null;
+  }
+
+  void _endPointer(PointerEvent event) {
+    _cancelHold();
+    _pointers.remove(event.pointer);
+  }
+
+  @override
+  void dispose() {
+    _cancelHold();
+    super.dispose();
+  }
+
   double? _origin;
   Offset? _highFivePoint;
   int _rippleSerial = 0;
@@ -665,6 +686,7 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   void didUpdateWidget(_LeoCanvasGestures oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session != widget.session) {
+      _cancelHold();
       _pointers.clear();
       _highFivePoint = null;
       _pinched = _triedPinch = false;
@@ -676,12 +698,28 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.translucent,
     onPointerDown: (event) {
-      if (_pointers.isEmpty) _pinched = _triedPinch = false;
+      if (_pointers.isEmpty) {
+        _pinched = _triedPinch = _longFired = false;
+        if (widget.avatar.contains(event.localPosition)) {
+          _holdStart = event.localPosition;
+          _hold = Timer(const Duration(milliseconds: 800), () {
+            _longFired = widget.session.startSlowDemo();
+          });
+        }
+      } else {
+        _cancelHold();
+        _pinched = true;
+      }
       _pointers.add(event.pointer);
-      if (_pointers.length >= 2) _pinched = true;
     },
-    onPointerUp: (event) => _pointers.remove(event.pointer),
-    onPointerCancel: (event) => _pointers.remove(event.pointer),
+    onPointerMove: (event) {
+      if (_holdStart case final start?
+          when (event.localPosition - start).distanceSquared > 324) {
+        _cancelHold();
+      }
+    },
+    onPointerUp: _endPointer,
+    onPointerCancel: _endPointer,
     child: Stack(
       children: [
         Positioned.fromRect(
@@ -690,7 +728,7 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
             excludeFromSemantics: true,
             behavior: HitTestBehavior.translucent,
             onTapUp: (details) {
-              if (!_pinched) {
+              if (!_pinched && !_longFired) {
                 final highFive = widget.session.tapLeo(
                   LeoPokeZone.forCanvasTap(
                     details.localPosition.dy,
@@ -718,7 +756,7 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
             behavior: HitTestBehavior.translucent,
             dragStartBehavior: DragStartBehavior.down,
             onScaleUpdate: (details) {
-              if (details.pointerCount < 2) return;
+              if (details.pointerCount < 2 || _longFired) return;
               _pinched = true;
               if (!_triedPinch) {
                 _triedPinch = true;

@@ -420,6 +420,10 @@ class StepPlayer {
           return false;
       }
       if (_closed || generation != _generation || run.settled) return false;
+      if (step['slowReplay'] == true &&
+          !await current(_audio.prepareSlowReplay(stillCurrent)))
+        return false;
+      if (!stillCurrent()) return false;
       if (!await current(
         _audio
             .seek(Duration(microseconds: (from * 1000000).round()))

@@ -63,6 +63,7 @@ enum _AmbientGesture {
   leanEarListen,
   confidentCheer,
   snowMoment,
+  streakFiveCheer,
 }
 
 typedef _Variation = (Enum, String, double, double);
@@ -136,6 +137,13 @@ class TrialMotion {
     'relieved',
     2.3,
     .68,
+  ));
+
+  static const streakFiveCheer = TrialMotion(MotionMoment.celebrate, 0, (
+    _AmbientGesture.streakFiveCheer,
+    'happy',
+    2.65,
+    .82,
   ));
 
   final MotionMoment moment;
@@ -316,10 +324,21 @@ class TrialMotion {
         .065,
         .08,
       ),
+      _AmbientGesture.streakFiveCheer => (
+        -.14 * (1 - _smooth(t / .26)) +
+            .16 * math.pow(math.sin(math.pi * 2 * _smooth(t / .85)), 2),
+        .038,
+        .06 * math.sin(2 * math.pi * t),
+        .105,
+        .10,
+      ),
       _AmbientGesture.snowMoment => (-.13, -.036, -.095, .025, .11),
     };
     final cheer = gesture == _AmbientGesture.confidentCheer ? blend : 0.0;
+    final streak = gesture == _AmbientGesture.streakFiveCheer ? blend : 0.0;
+    final wave = .21 * math.sin(6 * math.pi * t) * streak;
     final expressive =
+        gesture == _AmbientGesture.streakFiveCheer ||
         gesture == _AmbientGesture.closeUpShy ||
         gesture == _AmbientGesture.snowMoment ||
         gesture == _AmbientGesture.leanEarListen ||
@@ -330,11 +349,15 @@ class TrialMotion {
       headRoll: roll * blend,
       chest: chest * blend,
       gaze: gaze * blend,
-      left: (upper: -1.32, forearm: -.08, wrist: 0),
+      left: (
+        upper: -1.32 + .36 * streak,
+        forearm: -.08 + 1.68 * streak,
+        wrist: wave,
+      ),
       right: (
-        upper: 1.32 - .31 * cheer,
-        forearm: -.08 + 1.27 * cheer,
-        wrist: .20 * cheer,
+        upper: 1.32 - .31 * cheer - .36 * streak,
+        forearm: -.08 + 1.27 * cheer + 1.64 * streak,
+        wrist: .20 * cheer - wave,
       ),
       expression: intensity * blend * (expressive ? 1 : .56),
     );

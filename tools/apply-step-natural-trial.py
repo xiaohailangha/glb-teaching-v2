@@ -486,8 +486,8 @@ WantedBy=multi-user.target
         continuity_report = continuity.stop()
         require(continuity_report['failed'] == 0 and continuity_report['probes'] >= 2, 'Formal public availability interrupted')
         current_trial_process = processes((5298,))
-        if weather_routing:
-            require(current_trial_process != trial_process, 'Weather backend did not switch to the candidate')
+        if upgrade and not frontend_only:
+            require(current_trial_process != trial_process, 'Trial backend did not switch to the candidate')
         if frontend_only:
             require(current_trial_process == trial_process and digest(UNIT) == upgrade['unitSha256'] and
                     (INSTALL / 'current').resolve() == previous_current, 'Trial backend changed during frontend publication')
@@ -504,7 +504,7 @@ WantedBy=multi-user.target
                       modelContractUnchanged=True, modelCorsUnchanged=True, tlsUnchanged=True,
                       intentionalNginxChanges=[] if upgrade and not weather_routing else [str(snippet)], nonTrialNginxBytesUnchanged=True,
                       trialUpgrade=bool(upgrade), previousTrialRestorable=bool(upgrade),
-                      frontendOnly=frontend_only, trialBackendRestarts=0 if frontend_only else 1 if weather_routing else None,
+                      frontendOnly=frontend_only, trialBackendRestarts=0 if frontend_only else 1 if upgrade else 0,
                       trialProcess=current_trial_process, previousTrialProcess=trial_process,
                       nicknameCacheIndependent=True, loginDatabaseReadOnly=True, productionLearningWrites=0,
                       previousClientAssetsRetained=True, registryVersions={pathlib.Path(e['path']).stem: e['sha256'] for e in lessons},

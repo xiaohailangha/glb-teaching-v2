@@ -3,6 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum TrialMagic {
+  wish,
+  cheers;
+
+  static TrialMagic? fromName(String? name) => switch (name) {
+    'wish' => wish,
+    'cheers' => cheers,
+    _ => null,
+  };
+}
+
 typedef TrialFirework = ({int seed, bool cold});
 
 /// One per trial page, shared with the avatar and retained across courses.
@@ -20,6 +31,12 @@ class TrialClassroomEffects {
   final Future<SharedPreferences>? _preferences;
   final gustPulse = ValueNotifier<int>(0);
   final fireworks = ValueNotifier<TrialFirework?>(null);
+  final magic = ValueNotifier<({TrialMagic kind, int serial})?>(null);
+  int _magicSerial = 0;
+
+  void showMagic(TrialMagic kind) =>
+      magic.value = (kind: kind, serial: ++_magicSerial);
+
   Future<void> _writes = Future<void>.value();
   Timer? _cold;
   int _epoch = 0, _fireworkSeed = 0;
@@ -28,6 +45,7 @@ class TrialClassroomEffects {
   void resetPresentation() {
     _epoch++;
     fireworks.value = null;
+    magic.value = null;
     _cold?.cancel();
     _cold = null;
   }
@@ -63,5 +81,6 @@ class TrialClassroomEffects {
     _cold?.cancel();
     gustPulse.dispose();
     fireworks.dispose();
+    magic.dispose();
   }
 }

@@ -7,6 +7,7 @@ class TrialMemory {
     : _ready = preferences ?? SharedPreferences.getInstance();
 
   static const lastVisitKey = 'lesson.lastVisitDate';
+  static const timedGreetingKey = 'lesson.lastTimedGreetingDate';
   static const strugglesKey = 'lesson.pastStruggleSteps';
   static const capacity = 60;
 
@@ -16,6 +17,39 @@ class TrialMemory {
   bool _previewUsed = false;
 
   static bool preview(Uri url) => url.queryParameters['reunion'] == '1';
+
+  static String? greetingPreview(Uri url) =>
+      switch (url.queryParameters['greetingTime']) {
+        'morning' => 'morningGreeting',
+        'night' => 'lateNightGreeting',
+        _ => null,
+      };
+
+  Future<String?> takeTimeGreeting({DateTime? now, String? preview}) async {
+    final local = now ?? DateTime.now();
+    final hour = local.hour;
+    final category =
+        preview ??
+        switch (hour) {
+          >= 6 && <= 8 => 'morningGreeting',
+          23 || <= 2 => 'lateNightGreeting',
+          _ => null,
+        };
+    if (category == null) return null;
+    try {
+      final prefs = _prefs ?? await _ready;
+      final today = DateTime.utc(
+        local.year,
+        local.month,
+        local.day,
+      ).toIso8601String().substring(0, 10);
+      if (prefs.getString(timedGreetingKey) == today) return null;
+      unawaited(_write(() => prefs.setString(timedGreetingKey, today)));
+      return category;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<bool> enter({DateTime? now, bool preview = false}) async {
     try {

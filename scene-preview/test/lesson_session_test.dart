@@ -405,6 +405,7 @@ class _Rig {
     TrialClassroomEffects? classroomEffects,
     TrialMemory? memory,
     bool previewReunion = false,
+    DateTime Function() localNow = DateTime.now,
     TrialVoiceCapsule? voiceCapsule,
     bool previewCapsule = false,
     bool Function()? inSnow,
@@ -466,6 +467,7 @@ class _Rig {
       classroomEffects: classroomEffects,
       memory: memory,
       previewReunion: previewReunion,
+      localNow: localNow,
       voiceCapsule: voiceCapsule,
       previewCapsule: previewCapsule,
       inSnow: inSnow,
@@ -3168,7 +3170,10 @@ void main() {
   testWidgets(
     'two-finger continuous zoom reaches the wider lane, leaves taps and resets on speech',
     (tester) async {
-      final rig = _Rig([_practice('turn')]);
+      final rig = _Rig(
+        [_practice('turn')],
+        extraReplays: {'A pen, please.': _audio('slow-pen')},
+      );
       addTearDown(rig.dispose);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(844, 310);
@@ -3195,6 +3200,22 @@ void main() {
             ),
           ),
         );
+        final held = await tester.startGesture(canvas.center);
+        await tester.pump(const Duration(milliseconds: 799));
+        expect(rig.player.plays, isEmpty);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(rig.player.plays.single.id, 'slow-pen');
+        expect(rig.player.plays.single.step['slowReplay'], true);
+        expect(rig.speaking.active.value, false);
+        expect(snaps, [true]);
+        await held.up();
+        expect(motions, isEmpty);
+        rig.player.plays.single.finish();
+        await tester.pump();
+        expect(rig.speaking.active.value, true);
+        expect(rig.session.passed, isEmpty);
+        expect(snaps, [true, false]);
+        snaps.clear();
         final x = 844 * .53;
         expect(x, greaterThan(canvas.right));
         await tester.tapAt(Offset(x, 40));
@@ -3206,6 +3227,8 @@ void main() {
           await lower.moveBy(const Offset(0, 7));
           await tester.pump(const Duration(milliseconds: 16));
         }
+        await tester.pump(const Duration(milliseconds: 800));
+        expect(rig.player.plays, hasLength(1));
         expect(snaps, isEmpty);
         expect(
           scrubs.where((x) => x > 0 && x < 1).toSet(),
@@ -3289,6 +3312,95 @@ void main() {
         hasLength(50),
       );
       expect(rig.player.plays[49].id, isNot(rig.player.plays[50].id));
+    },
+  );
+  test('magic events reply in place and leave grading unchanged', () async {
+    final effects = TrialClassroomEffects();
+    final rig = _Rig(
+      [_practice('turn')],
+      classroomEffects: effects,
+      feedback: {
+        'wishEasterEgg': [_audio('wish')],
+        'cheersEasterEgg': [_audio('cheers')],
+      },
+    );
+    addTearDown(effects.dispose);
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    for (final kind in TrialMagic.values) {
+      rig.speaking.answer(
+        SpeakingResult(passed: false, magicEasterEgg: kind.name),
+      );
+      expect(effects.magic.value?.kind, kind);
+      expect(rig.speaking.active.value, false);
+      await _flush();
+      expect(rig.player.plays.last.id, kind.name);
+      rig.player.plays.last.finish();
+      await _flush();
+      expect(rig.speaking.active.value, true);
+      expect(rig.session.phase, LessonPhase.waiting);
+      expect(rig.session.passed, isEmpty);
+      expect(rig.session.deferred, isEmpty);
+    }
+  });
+
+  test('only passes five and ten play the five-in-a-row clip', () async {
+    final rig = _Rig(
+      [for (var i = 1; i <= 10; i++) _practice('p$i')],
+      feedback: {
+        'correct': [_audio('nice')],
+        'streakFivePraise': [_audio('five')],
+        'closingPerfect': [_audio('perfect')],
+      },
+    );
+    addTearDown(rig.dispose);
+    await rig.session.start();
+    for (var i = 1; i <= 10; i++) {
+      rig.speaking.answer(SpeakingResult(passed: true, stepId: 'p$i'));
+      await _flush();
+      expect(rig.player.plays.last.id, i % 5 == 0 ? 'five' : 'nice');
+      rig.player.plays.last.finish();
+      await _flush();
+    }
+    await _flush();
+    expect(rig.player.plays.last.id, 'perfect');
+  });
+
+  test(
+    'closing rewards persistence before night, and night before ordinary',
+    () async {
+      for (final (attempts, hour, expected) in [
+        (3, 23, 'persevere'),
+        (1, 23, 'night'),
+        (1, 14, 'ordinary'),
+      ]) {
+        final rig = _Rig(
+          [_practice('turn')],
+          localNow: () => DateTime(2026, 12, 5, hour),
+          feedback: {
+            'correct': [_audio('correct')],
+            'unclear': [_audio('retry')],
+            'closingPersevere': [_audio('persevere')],
+            'closingWarmNight': [_audio('night')],
+            'closing': [_audio('ordinary')],
+          },
+        );
+        addTearDown(rig.dispose);
+        await rig.session.start();
+        for (var retry = 0; retry < attempts; retry++) {
+          rig.speaking.answer(SpeakingResult(passed: false));
+          await _flush();
+          expect(rig.player.plays.last.id, 'retry');
+          rig.player.plays.last.finish();
+          await _flush();
+        }
+        rig.speaking.answer(SpeakingResult(passed: true));
+        await _flush();
+        expect(rig.player.plays.last.id, 'correct');
+        rig.player.plays.last.finish();
+        await _flush();
+        expect(rig.player.plays.last.id, expected);
+      }
     },
   );
 }

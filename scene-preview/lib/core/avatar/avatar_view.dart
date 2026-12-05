@@ -13,6 +13,7 @@ import 'scene/browser_graphics.dart';
 import '../../features/lesson/presentation/lesson_layout.dart';
 import '../../features/lesson/presentation/lesson_fireworks.dart';
 import '../../features/lesson/presentation/weather_atmosphere.dart';
+import '../../features/lesson/presentation/trial_magic_particles.dart';
 
 class AvatarView extends StatefulWidget {
   const AvatarView({
@@ -41,6 +42,9 @@ class _AvatarViewState extends State<AvatarView>
   late final SceneRuntime runtime;
   late final AnimationController welcome;
   late final BrowserGraphicsWatch graphics;
+  late final TrialMagic? _magicPreview = widget.weatherMode != null && kIsWeb
+      ? TrialMagicParticles.preview(Uri.base)
+      : null;
   bool _foreground = true, _graphicsLost = false;
   Timer? _studioChange;
   LinearGradient _studioGradient = neutralTrialStudioGradient;
@@ -207,6 +211,25 @@ class _AvatarViewState extends State<AvatarView>
                                   cold: event.cold,
                                 ),
                         ),
+                ),
+              if (effects != null || _magicPreview != null)
+                Positioned.fill(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([effects?.magic, paused]),
+                    builder: (context, _) {
+                      final event =
+                          effects?.magic.value ??
+                          (_magicPreview == null
+                              ? null
+                              : (kind: _magicPreview!, serial: 0));
+                      if (event == null) return const SizedBox.shrink();
+                      return TrialMagicParticles(
+                        key: ValueKey(event),
+                        kind: event.kind,
+                        paused: (paused?.value ?? false) || !_foreground,
+                      );
+                    },
+                  ),
                 ),
               if (showScene)
                 Positioned.fromRect(

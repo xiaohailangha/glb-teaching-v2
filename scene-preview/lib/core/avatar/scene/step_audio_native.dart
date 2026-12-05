@@ -36,7 +36,10 @@ class StepAudioPlayer {
   }
 
   Future<void> setPostcardMedia(Uint8List wav, bool Function() current) async {
-    if (!_closed && current()) await _player.setInMemoryWav(wav);
+    if (!_closed && current()) {
+      await _player.setSpeed(1);
+      if (!_closed && current()) await _player.setInMemoryWav(wav);
+    }
   }
 
   Future<void> setAddressMedia(
@@ -51,8 +54,15 @@ class StepAudioPlayer {
       _player.processingStateStream;
   Duration get position => _player.position;
   Future<void> unlockFromGesture() => _player.unlockFromGesture();
-  Future<void> setVerifiedMedia(Uint8List bytes, String hash) =>
-      _player.setVerifiedMedia(bytes, hash);
+  Future<void> setVerifiedMedia(Uint8List bytes, String hash) async {
+    await _player.setSpeed(1);
+    await _player.setVerifiedMedia(bytes, hash);
+  }
+
+  Future<void> prepareSlowReplay(bool Function() current) async {
+    if (!_closed && current()) await _player.setSpeed(.75);
+  }
+
   Future<void> seek(Duration position) => _player.seek(position);
   Future<void> play() async {
     final run = playBound('native', _generation + 1);

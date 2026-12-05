@@ -75,6 +75,8 @@ class LessonSession extends LessonController {
     this.classroomEffects,
     this.memory,
     this.previewReunion = false,
+    this.previewGreeting,
+    this.localNow = DateTime.now,
     this.voiceCapsule,
     this.previewCapsule = false,
     this.inSnow,
@@ -172,6 +174,8 @@ class LessonSession extends LessonController {
   final _retryPending = <String>{};
   final TrialMemory? memory;
   final bool previewReunion;
+  final String? previewGreeting;
+  final DateTime Function() localNow;
   Future<bool>? _reunion;
   final _retriedThisRun = <String>{};
   final _highFived = <String>{};
@@ -193,7 +197,7 @@ class LessonSession extends LessonController {
   Timer? _snowMomentTimer;
   int _snowMoments = 0, _confidentPraises = 0;
   int _openFailures = 0;
-  int _consecutive = 0;
+  int _consecutive = 0, _onceStreak = 0, _retryCount = 0;
   bool _opened = false, _reviewRequested = false;
   bool _classroomPrepared = false;
   Future<void>? _audioHandoff, _capturePreparation, _lessonPreparation;
@@ -383,7 +387,7 @@ class LessonSession extends LessonController {
     Future<void>? afterRelease,
     Future<Map<String, dynamic>?>? addressPreparation,
   }) {
-    _consecutive = 0;
+    _consecutive = _onceStreak = _retryCount = 0;
     _nudgesByStep.clear();
     _retriedThisRun.clear();
     _highFived.clear();
@@ -754,6 +758,44 @@ class LessonSession extends LessonController {
     );
   }
 
+  bool startSlowDemo() {
+    if (_closed ||
+        !waiting ||
+        _pauseReasons.isNotEmpty ||
+        _activeClip != null ||
+        _player.playing ||
+        _scrubbingLeo ||
+        _micRaised ||
+        !speaking.canIdleNudge) {
+      return false;
+    }
+    final practice = currentStep['practice'] as Map?;
+    final target = practice?['target'];
+    final demoId = practice?['demoClipId'];
+    final answers = (practice?['modelAnswers'] as List? ?? const [])
+        .whereType<String>();
+    final candidate = practice?['mode'] == 'open'
+        ? ((lesson['replyClips'] as Map?)?[demoId] ??
+              steps.where((step) => step['id'] == demoId).firstOrNull ??
+              (lesson['replays'] as Map?)?[demoId] ??
+              (answers.isEmpty ? null : _replay(answers.first)))
+        : (target is String ? _replay(target) : null);
+    if (candidate is! Map<String, dynamic> || !_player.hasClip(candidate)) {
+      return false;
+    }
+    _cancelIdleNudge();
+    _leoFocusProgress = 1;
+    avatar.setTrialCloseUp(true);
+    unawaited(
+      _playSamePromptFeedback(
+        {...candidate, 'slowReplay': true},
+        _generation,
+        purpose: 'slow-demo',
+      ),
+    );
+    return true;
+  }
+
   Future<void> _playSamePromptFeedback(
     Map<String, dynamic>? clip,
     int generation, {
@@ -780,6 +822,7 @@ class LessonSession extends LessonController {
     }
     await pokeHaptic;
     if (!_current(generation)) return;
+    if (purpose == 'slow-demo') _resetLeoCloseUp();
     try {
       if (!await _cueForAnswer(generation, invite: false)) return;
       phase = LessonPhase.waiting;
@@ -1001,16 +1044,27 @@ class LessonSession extends LessonController {
         final comeBack = await (_reunion ?? Future.value(false));
         if (!_current(generation)) return;
         final reunionClip = comeBack ? _nextFeedback('reunionGreeting') : null;
+        final timedCategory = reunionClip == null
+            ? await memory?.takeTimeGreeting(
+                now: localNow(),
+                preview: previewGreeting,
+              )
+            : null;
+        if (!_current(generation)) return;
+        final specialOpening =
+            reunionClip ??
+            (timedCategory == null ? null : _nextFeedback(timedCategory));
         final opening =
-            reunionClip ?? _addressableFeedback('opening', LeoMoment.opening);
+            specialOpening ??
+            _addressableFeedback('opening', LeoMoment.opening);
         if (opening != null) {
           phase = LessonPhase.playing;
           notifyListeners();
           try {
-            if (reunionClip != null) _act(MotionMoment.opening);
+            if (specialOpening != null) _act(MotionMoment.opening);
             await _playVoice(
               opening,
-              addressMoment: reunionClip == null ? LeoMoment.opening : null,
+              addressMoment: specialOpening == null ? LeoMoment.opening : null,
             );
           } catch (_) {
             // A welcome recording is optional.
@@ -1071,6 +1125,25 @@ class LessonSession extends LessonController {
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
     _resetLeoCloseUp();
+    if (TrialMagic.fromName(result.magicEasterEgg) case final magic?) {
+      _cancelIdleNudge();
+      classroomEffects?.showMagic(magic);
+      avatar.trialReact(
+        magic.name,
+        motion: switch (magic) {
+          TrialMagic.wish => TrialMotion.snowMoment,
+          TrialMagic.cheers => TrialMotion.highFive,
+        },
+      );
+      unawaited(
+        _playSamePromptFeedback(
+          _nextFeedback('${magic.name}EasterEgg'),
+          _generation,
+          purpose: 'magic-easter-egg',
+        ),
+      );
+      return;
+    }
     if (result.snowEasterEgg || result.comfortEasterEgg) {
       final snow = result.snowEasterEgg;
       if (snow) onSnowEasterEgg?.call();
@@ -1099,6 +1172,8 @@ class LessonSession extends LessonController {
     final id = currentStep['id'] as String;
     _consecutive = result.passed ? _consecutive + 1 : 0;
     if (!result.passed) {
+      _onceStreak = 0;
+      _retryCount++;
       _retriedThisRun.add(id);
       memory?.rememberStruggle(courseId, id);
     }
@@ -1110,7 +1185,7 @@ class LessonSession extends LessonController {
       return;
     }
     final recovered = result.passed && _retryPending.remove(id);
-    Map<String, dynamic>? comeback, confident;
+    Map<String, dynamic>? comeback, streak, confident;
     if (result.passed) {
       final newlyPassed = passed.add(id);
       final firstPass = !_retriedThisRun.contains(id) && !result.supported;
@@ -1119,9 +1194,18 @@ class LessonSession extends LessonController {
           (memory?.clearOnFirstPass(courseId, id) ?? false)) {
         comeback = _nextFeedback('comebackVictory');
       }
+      if (newlyPassed && firstPass) {
+        _onceStreak++;
+        if (_onceStreak % 5 == 0 && comeback == null) {
+          streak = _nextFeedback('streakFivePraise');
+        }
+      } else if (!firstPass) {
+        _onceStreak = 0;
+      }
       if (newlyPassed &&
           firstPass &&
           comeback == null &&
+          streak == null &&
           result.meanMicLevel >= .42 &&
           _confidentPraises < 2) {
         confident = _nextFeedback('confidentPraise');
@@ -1160,6 +1244,7 @@ class LessonSession extends LessonController {
     final generation = ++_generation;
     final effect =
         comeback != null ||
+            streak != null ||
             currentStep['practice']?['mode'] == 'open' ||
             _consecutive >= 3
         ? StepEffect.celebrate
@@ -1210,19 +1295,29 @@ class LessonSession extends LessonController {
       final nextIndex = _stepIndex + 1;
       final encouragement = result.passed
           ? comeback ??
+                streak ??
                 confident ??
                 _addressableFeedback('correct', LeoMoment.encouragement)
           : _nextFeedback('deferred');
       if (encouragement != null) {
         try {
-          if (confident != null && !_highFived.contains(id)) {
+          if (streak != null && !_highFived.contains(id)) {
+            _pendingReaction = null;
+            avatar.trialReact(
+              'streak-five',
+              motion: TrialMotion.streakFiveCheer,
+            );
+          } else if (confident != null && !_highFived.contains(id)) {
             _pendingReaction = null;
             avatar.trialReact('confident', motion: TrialMotion.confidentCheer);
           }
           await _playVoice(
             encouragement,
             addressMoment:
-                result.passed && comeback == null && confident == null
+                result.passed &&
+                    comeback == null &&
+                    streak == null &&
+                    confident == null
                 ? LeoMoment.encouragement
                 : null,
           );
@@ -1510,10 +1605,30 @@ class LessonSession extends LessonController {
   }
 
   Future<void> _closing(int generation) async {
-    final clip = _addressableFeedback('closing', LeoMoment.closing);
+    final prompts = steps
+        .where((step) => step['practice'] is Map)
+        .map((step) => step['id'] as String);
+    final hour = localNow().hour;
+    final context =
+        prompts.isNotEmpty && _retryCount == 0 && prompts.every(passed.contains)
+        ? 'closingPerfect'
+        : _retryCount >= 3 &&
+              prompts.every(
+                (id) => passed.contains(id) || deferred.contains(id),
+              )
+        ? 'closingPersevere'
+        : hour >= 22 || hour <= 4 || (inSnow?.call() ?? false)
+        ? 'closingWarmNight'
+        : null;
+    final situational = context == null ? null : _nextFeedback(context);
+    final clip =
+        situational ?? _addressableFeedback('closing', LeoMoment.closing);
     if (clip == null || _closed || generation != _generation) return;
     try {
-      await _playVoice(clip, addressMoment: LeoMoment.closing);
+      await _playVoice(
+        clip,
+        addressMoment: situational == null ? LeoMoment.closing : null,
+      );
     } catch (_) {}
   }
 
@@ -1656,7 +1771,7 @@ class LessonSession extends LessonController {
         currentStep['practice'] != null &&
         !passed.contains(currentStep['id'])) {
       skipped.add(currentStep['id'] as String);
-      _consecutive = 0;
+      _consecutive = _onceStreak = 0;
     }
     unawaited(_go(_stepIndex + direction.sign));
   }
