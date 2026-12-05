@@ -1,38 +1,38 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-05T08:04:04.163Z",
-  "status": "v39-live-physical-fireworks-mic-wave-and-centered-spatial-view",
+  "verifiedAt": "2026-12-05T11:13:05.879Z",
+  "status": "v40-live-weak-network-recovery-and-analyzer-cleanup",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v39",
-    "mainSha256": "49e77d9aaf77ee38b883b820fe9c26d65dce5ea69edf9133aa179193a31b5fd2",
-    "mainFile": "main.49e77d9aaf77ee38.dart.js",
-    "bootstrapFile": "flutter_bootstrap.60536a1cd373ecac.js",
-    "indexFile": "index.600eea49adbc89c1.html"
+    "revision": "step-trial-20261201-v40",
+    "mainSha256": "9b038b30c09a8edf627189a11ba4ed3b7569fbc4f3b21a694fb72e2629a89131",
+    "mainFile": "main.9b038b30c09a8edf.dart.js",
+    "bootstrapFile": "flutter_bootstrap.0c5ea278a20bbdc2.js",
+    "indexFile": "index.6f616b95e8902287.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "db1431788879a81c3eceeeb41f82d209eeb1752c",
+    "app": "4e51a3e4f4cec4ca00270150f6096b13f4987808",
     "server": "44772c8ab8fb19b181cff963b978c700051833e7"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v38",
-      "mainSha256": "bed07b601be27b88727eda973a1dd988587d334e6fc8b134c113744ea3cbcc6e",
-      "mainFile": "main.bed07b601be27b88.dart.js",
-      "bootstrapFile": "flutter_bootstrap.df01842dd15e18d0.js",
-      "indexFile": "index.a1fe6e75481bcd52.html"
+      "revision": "step-trial-20261201-v39",
+      "mainSha256": "49e77d9aaf77ee38b883b820fe9c26d65dce5ea69edf9133aa179193a31b5fd2",
+      "mainFile": "main.49e77d9aaf77ee38.dart.js",
+      "bootstrapFile": "flutter_bootstrap.60536a1cd373ecac.js",
+      "indexFile": "index.600eea49adbc89c1.html"
     },
     "backendContentSha256": "8e4b785e814d9bd13d878cc9c5b3e2fb808575f00ac41a4b19430d10ec1a9e08",
     "evidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v39/evidence/previous-v38-status.json",
-      "sha256": "2617e05ec2817143fef20e9fcb5792783ca6fb7f406833d4a773b1e22d9c1be3"
+      "path": "../media/trial-releases/step-trial-20261201-v40/evidence/previous-v39-status.json",
+      "sha256": "d03466ccc745346d2a782f64d552fadf7653e2ed19258e52dedfbcc4573037f7"
     },
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v39-8e4b785e814d"
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v40-8e4b785e814d"
   },
   "lessons": [
     {
@@ -98,7 +98,7 @@
     "publicFiles": 1343,
     "unchangedTeachingMp3": 79,
     "publicFeedbackCount": 1232,
-    "combinedManifestSha256": "0f2f0e8b5b80ec879a65dd68fe5b6775734007a1f9f845d912914b3d2d98aa15",
+    "combinedManifestSha256": "2d1fe8fad182606da7c927af1ad481959d8b0c3ac968b359dabab33cfd410b25",
     "voice": 403008,
     "feedbackPools": {
       "path": "feedback-pools.json",
@@ -139,8 +139,8 @@
       "closingWarmNight": 50
     },
     "teachingProof": {
-      "path": "../media/trial-releases/step-trial-20261201-v39/media-assembly.json",
-      "sha256": "251c212a40d54e65c5c71a830aca6ef21484d36335b91a44eaf0a03a9a21298d"
+      "path": "../media/trial-releases/step-trial-20261201-v40/media-assembly.json",
+      "sha256": "bf450ca9340f249f1d35f7c1724b8fefa4d5a74f50341ec1a72cf90cc25a7999"
     },
     "legacyPoolsSynthesized": 0,
     "unchangedFeedbackMp3": 422,
@@ -374,20 +374,20 @@
   "localVerification": {
     "app": 7,
     "tools": 86,
-    "flutter": 411,
+    "flutter": 415,
     "flutterTrial": 3,
+    "analyze": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 204
+    },
     "verification": {
-      "path": "../media/trial-releases/step-trial-20261201-v39/evidence/verification.json",
-      "sha256": "18082b332cf6f33a5dd925d4c45abd6ee877c6487723dd7599718c55a4cc1e7f"
+      "path": "../media/trial-releases/step-trial-20261201-v40/evidence/verification.json",
+      "sha256": "8f7488f4d072c5ab96990944dd290029966575d29554a3a74fc9f38539f50fca"
     },
-    "browserClassroom": {
-      "path": "../media/trial-releases/step-trial-20261201-v39/evidence/browser-v39-classroom.json",
-      "sha256": "717a07bf9642d8800729cedff7226fb7ac1c640e6f3e5ac36a423979a1c29c46"
-    },
-    "indexedDb": 1,
-    "indexedDbEvidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v39/evidence/flutter-indexeddb.log",
-      "sha256": "bc749393f5dd07418992235b513f1c8e929b623795c623647bc15aa43ae48d64"
+    "browserRecovery": {
+      "path": "../media/trial-releases/step-trial-20261201-v40/evidence/browser-v40-recovery.json",
+      "sha256": "7cdb1b32351501e6d1d8762489293307d716dfabf040e72a558ca5d9483f5bb5"
     }
   },
   "publicVerification": {
@@ -412,7 +412,7 @@
     "formalAdminRestarts": 0,
     "continuity": {
       "intervalMs": 500,
-      "probes": 22,
+      "probes": 24,
       "routes": [
         "/scene/",
         "/api/auth/status"
@@ -422,16 +422,16 @@
     "modelParts": 89,
     "modelContractUnchanged": true,
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v39/deploy/published.json",
-      "sha256": "c710ef8ce6734a159d0a32c8cd7c2f3091ee676995cad7640b120bacdc32de84"
+      "path": "../media/trial-releases/step-trial-20261201-v40/deploy/published.json",
+      "sha256": "c32db998b09ce9a5cf5858c417bb8a71c38dc5091ff739047c2a47ac7d222458"
     },
     "releaseProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v39/evidence/probes/release-post.json",
-      "sha256": "3168b820f3aab9af02bf0907b779471afc6d910c1e817ef5788893464a0ac832"
+      "path": "../media/trial-releases/step-trial-20261201-v40/evidence/probes/release-post.json",
+      "sha256": "39b34cee843d80055a6b12cc40f4c01f1ceac74adb7e62af7ef5c754bc6698c5"
     },
     "finalProtection": {
-      "path": "../media/trial-releases/step-trial-20261201-v39/evidence/formal-final/remote-baseline.json",
-      "sha256": "fa945c14b11150a8dc77b2c54c25aaaf28d7b072d56402bed830d6b48880b7ce"
+      "path": "../media/trial-releases/step-trial-20261201-v40/evidence/formal-final/remote-baseline.json",
+      "sha256": "327ac3de2f4d9a86cb6045f25571e041fa56e93c23d827345441c9dc35854872"
     },
     "frontendOnly": true,
     "trialBackendRestarts": 0,
@@ -459,7 +459,7 @@
     "formalPilotRealPhoneAcceptance": false,
     "iphoneAcceptancePending": true,
     "realIphoneV22Verified": false,
-    "next": "V39 browser and Flutter acceptance verified. Physical Safari permission prompt, eye contact and wave readability await retest.",
+    "next": "V40 browser and Flutter network recovery verified. Physical iPhone regression is pending.",
     "realIphoneV23Verified": false,
     "realIphoneV24Verified": false,
     "realIphoneV25Verified": false,
@@ -483,7 +483,9 @@
     "realIphoneV38Verified": false,
     "realAndroidV38Verified": false,
     "realIphoneV39Verified": false,
-    "realAndroidV39Verified": false
+    "realAndroidV39Verified": false,
+    "realIphoneV40Verified": false,
+    "realAndroidV40Verified": false
   },
   "audioSession": {
     "completeSequence": [
@@ -1139,5 +1141,12 @@
     "passHighFiveRemoved": true,
     "priorAudioAssetsRetained": true,
     "waitingPokeAndSlowReplayPreserved": true
+  },
+  "resilience": {
+    "independentCourseLoads": true,
+    "retryFailedCoursesOnly": true,
+    "feedbackManifestRetriesOnSelection": true,
+    "optionalPromptBudgetMs": 1200,
+    "lateOptionalAudioSkipped": true
   }
 }
