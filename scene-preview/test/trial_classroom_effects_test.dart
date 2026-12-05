@@ -171,7 +171,7 @@ void main() {
   );
 
   testWidgets(
-    'cold fireworks use silver colors for 4.5 seconds and hide with reduced motion',
+    'physical cold fireworks rise, burst, trail and hide with reduced motion',
     (tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: LessonFireworks(seed: 32, cold: true)),
@@ -189,16 +189,39 @@ void main() {
             ),
           )
           .painter;
+      Future<void> frames(int count) async {
+        for (var i = 0; i < count; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      await frames(13);
+      expect(painter.rockets as List, hasLength(1));
+      final dynamic rocket = (painter.rockets as List).single;
+      final initialY = rocket.y;
+      await frames(10);
+      expect(rocket.y, lessThan(initialY));
+      expect(rocket.trail as List, isNotEmpty);
+      await frames(25);
+      final sparks = painter.sparks as List;
+      expect(sparks, hasLength(78));
       expect(
-        (painter.shells as List).every(
-          (shell) => LessonFireworks.coldColors.contains(shell.tint),
+        sparks.every(
+          (spark) =>
+              LessonFireworks.coldColors.contains(spark.primary) &&
+              spark.gravity > 0 &&
+              spark.drag > 0 &&
+              (spark.trail as List).length > 2,
         ),
         isTrue,
       );
-      await tester.pump(const Duration(milliseconds: 4400));
-      expect(painter.motion.value, lessThan(1));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(painter.motion.value, 1);
+      expect(
+        sparks.map((spark) => spark.depth).toSet().length,
+        greaterThan(60),
+      );
+      await frames(273);
+      expect(painter.sparks as List, isEmpty);
+      expect(painter.rockets as List, isEmpty);
       await tester.pumpWidget(
         const MaterialApp(
           home: MediaQuery(

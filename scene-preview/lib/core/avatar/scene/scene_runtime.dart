@@ -38,6 +38,7 @@ import 'trial_spatial_view.dart';
 import 'trial_vad_warmup.dart';
 
 class SceneRuntime extends ChangeNotifier {
+  final bool centeredTrial;
   final _trialReaction = TrialReaction();
   NarrationTiming? _narrationTiming;
   int _captionCharacters = -1;
@@ -57,6 +58,7 @@ class SceneRuntime extends ChangeNotifier {
   SceneRuntime(
     this.controller, {
     this.presentStage,
+    this.centeredTrial = const bool.fromEnvironment('SNOW_STEP_TRIAL'),
     this.feedbackDelay = const Duration(milliseconds: 1900),
   }) {
     if (const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
@@ -513,7 +515,7 @@ class SceneRuntime extends ChangeNotifier {
       final rig = jsonDecode(
         await rootBundle.loadString('assets/avatar/models/storm-rig.json'),
       ) as Map<String, dynamic>;
-      secondary = SecondaryMotion(model!, rig);
+      secondary = SecondaryMotion(model!, rig, centeredTrial: centeredTrial);
       model!.addComponent(RestoreSecondaryMotion(secondary!));
       final teaching = model!.findAnimationByName('Teaching_Apple_10s'),
           emotions = model!.findAnimationByName('Emotion_Reel');
@@ -1354,9 +1356,8 @@ class SceneRuntime extends ChangeNotifier {
         final p = loadingAudio ? 0.0 : progress;
         // Select one coherent authored gesture per thought; do not scrub or
         // loop the whole ten-second reel on each spoken word.
-        teachingClip!
-          ..weight = 1
-          ..seek(lessonPoseTime(phase, age));
+        teachingClip!.weight = centeredTrial ? 0 : 1;
+        if (!centeredTrial) teachingClip!.seek(lessonPoseTime(phase, age));
         emotionClip!.weight = 0;
         applyCourseFace(
           w,
@@ -1481,6 +1482,7 @@ class SceneRuntime extends ChangeNotifier {
         (portrait ? .20 : 0) * welcomeMix,
         tilt,
         trialViewport,
+        centeredTrial: centeredTrial,
       );
     }
     return _StageCamera(
@@ -1492,6 +1494,7 @@ class SceneRuntime extends ChangeNotifier {
       0,
       tilt,
       trialViewport,
+      centeredTrial: centeredTrial,
     );
   }
 
@@ -1614,12 +1617,14 @@ class TrialCameraFocus {
 }
 
 vm.Vector3 trialOrbit(double distance, double height, TrialTilt tilt) {
-  if (tilt.x == 0) return vm.Vector3(.025, height, -distance);
-  final radius = math.sqrt(distance * distance + .025 * .025);
-  final yaw =
-      math.atan2(.025, distance) +
-      tilt.x.clamp(-1.0, 1.0) * 10.0 * math.pi / 180;
-  return vm.Vector3(radius * math.sin(yaw), height, -radius * math.cos(yaw));
+  // A right tilt moves the observer left. Leo's authored yaw uses the same
+  // horizontal side after conversion to the model's left-handed basis.
+  final yaw = -tilt.x.clamp(-1.0, 1.0) * 10.0 * math.pi / 180;
+  return vm.Vector3(
+    distance * math.sin(yaw),
+    height,
+    -distance * math.cos(yaw),
+  );
 }
 
 class _StageCamera extends PerspectiveCamera {
@@ -1629,12 +1634,15 @@ class _StageCamera extends PerspectiveCamera {
     double x,
     double y,
     TrialTilt tilt,
-    TrialCameraViewport? viewport,
-  ) : projection = _StageProjection(x, y, viewport),
-      super(
-        position: trialOrbit(distance, height, tilt),
-        target: vm.Vector3(0, height - .02, 0),
-      );
+    TrialCameraViewport? viewport, {
+    required bool centeredTrial,
+  }) : projection = _StageProjection(x, y, viewport),
+       super(
+         position: centeredTrial
+             ? trialOrbit(distance, height, tilt)
+             : vm.Vector3(.025, height, -distance),
+         target: vm.Vector3(0, height - .02, 0),
+       );
 
   @override
   final PerspectiveProjection projection;

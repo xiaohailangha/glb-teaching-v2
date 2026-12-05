@@ -88,7 +88,17 @@ class TrialSpatialView extends ValueNotifier<TrialTilt> {
   VoidCallback? onUnavailable;
 
   bool get supported => _sensor.supported;
-  Future<bool> requestPermission() => _sensor.requestPermission();
+  Future<bool>? _permission;
+  bool _permissionPending = false;
+
+  Future<bool> requestPermission({bool once = false}) {
+    final previous = _permission;
+    if (previous != null && (once || _permissionPending)) return previous;
+    _permissionPending = true;
+    return _permission = _sensor.requestPermission().whenComplete(() {
+      _permissionPending = false;
+    });
+  }
 
   void configure({required bool enabled, required bool paused}) {
     if (_disposed) return;

@@ -72,6 +72,8 @@ class _StepTrialPageState extends State<StepTrialPage>
   late final _spatial = widget.spatialView ?? TrialSpatialView();
   late final _settings = AppSettings(
     requestSpatialPermission: _spatial.requestPermission,
+    requestInitialSpatialPermission: () =>
+        _spatial.requestPermission(once: true),
   );
   bool _reduceSpatialMotion = false;
   final _motions = MotionDeck();
@@ -124,9 +126,11 @@ class _StepTrialPageState extends State<StepTrialPage>
     _spatial.onUnavailable = _spatialUnavailable;
     _settings.addListener(_applySettings);
     _weather.start();
-    unawaited(_settings.load());
+    unawaited(_settingsReady);
     unawaited(_loadCatalog());
   }
+
+  late final _settingsReady = _settings.load();
 
   Future<void> _loadCatalog() async {
     if (mounted)
@@ -182,6 +186,7 @@ class _StepTrialPageState extends State<StepTrialPage>
           loaded[lesson['id'] as String] = lesson;
         }),
       );
+      await _settingsReady;
       if (!mounted) return;
       final retryPools = Map<String, dynamic>.from(
         index['openRetryFeedback'] as Map? ?? {},
@@ -299,6 +304,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   late final _trialMemory = TrialMemory();
 
   void _select(Map<String, dynamic> lesson) {
+    unawaited(_settings.requestSpatialOnEntry());
     _prefetchAddress();
     final addressCache = _addressCache, addressLesson = _addressLesson;
     final old = _session;
@@ -480,17 +486,14 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   void _syncSpatial() {
     _spatial.configure(
-      enabled: _settings.spatialView,
+      enabled: _settings.spatialActive,
       paused:
           _overlay || _snowBackground || _snowPortrait || _reduceSpatialMotion,
     );
   }
 
   void _spatialUnavailable() {
-    if (!mounted || !_settings.spatialView) return;
-    unawaited(_settings.disableUnavailableSpatialView());
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(_settings.spatialViewNotice!)));
+    if (mounted) _settings.spatialSensorUnavailable();
   }
 
   void _resume() {
@@ -679,8 +682,6 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   }
 
   double? _origin;
-  Offset? _highFivePoint;
-  int _rippleSerial = 0;
 
   @override
   void didUpdateWidget(_LeoCanvasGestures oldWidget) {
@@ -688,7 +689,6 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
     if (oldWidget.session != widget.session) {
       _cancelHold();
       _pointers.clear();
-      _highFivePoint = null;
       _pinched = _triedPinch = false;
       _origin = null;
     }
@@ -728,21 +728,13 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
             excludeFromSemantics: true,
             behavior: HitTestBehavior.translucent,
             onTapUp: (details) {
-              if (!_pinched && !_longFired) {
-                final highFive = widget.session.tapLeo(
-                  LeoPokeZone.forCanvasTap(
-                    details.localPosition.dy,
-                    widget.avatar.height,
-                  ),
-                );
-                if (highFive && !MediaQuery.disableAnimationsOf(context)) {
-                  setState(() {
-                    _highFivePoint =
-                        widget.avatar.topLeft + details.localPosition;
-                    _rippleSerial++;
-                  });
-                }
-              }
+              if (_pinched || _longFired || !widget.session.waiting) return;
+              widget.session.pokeLeo(
+                LeoPokeZone.forCanvasTap(
+                  details.localPosition.dy,
+                  widget.avatar.height,
+                ),
+              );
             },
           ),
         ),
@@ -771,36 +763,6 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
             },
           ),
         ),
-        if (_highFivePoint case final point?)
-          Positioned(
-            left: point.dx - 36,
-            top: point.dy - 36,
-            width: 72,
-            height: 72,
-            child: IgnorePointer(
-              child: TweenAnimationBuilder<double>(
-                key: ValueKey(_rippleSerial),
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 380),
-                curve: Curves.easeOutCubic,
-                onEnd: () => setState(() => _highFivePoint = null),
-                builder: (context, progress, _) => Center(
-                  child: Container(
-                    width: 72 * progress,
-                    height: 72 * progress,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFFDCF5EE)
-                            .withValues(alpha: .68 * (1 - progress)),
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
       ],
     ),
   );
@@ -1179,45 +1141,72 @@ class TrialLessonProgress extends StatelessWidget {
         track,
         Positioned.fill(
           child: IgnorePointer(
-            child: LayoutBuilder(
-              builder: (context, bounds) => Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: RepaintBoundary(
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: micLevel,
-                    builder: (context, level, _) =>
-                        TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: level.clamp(0.0, 1.0)),
-                          duration: const Duration(milliseconds: 110),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, amount, _) => SizedBox(
-                            width: math.min(
-                              bounds.maxWidth,
-                              math.max(3.0, bounds.maxWidth * progress),
-                            ),
-                            height: 2,
-                            child: DecoratedBox(
-                              key: const ValueKey(
-                                'trial-listening-progress-fill',
-                              ),
-                              decoration: BoxDecoration(
-                                color: Color.lerp(
-                                  _mint,
-                                  Colors.white,
-                                  .35 * amount,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: _mint.withValues(
-                                      alpha: .12 + .33 * amount,
-                                    ),
-                                    blurRadius: 3 + 3 * amount,
+            child: RepaintBoundary(
+              child: LayoutBuilder(
+                builder: (context, bounds) => ValueListenableBuilder<double>(
+                  valueListenable: micLevel,
+                  builder: (context, level, _) => TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: level.clamp(0.0, 1.0)),
+                    duration: const Duration(milliseconds: 90),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, amount, _) {
+                      if (amount <= .0001) return const SizedBox.shrink();
+                      const glow = Color(0xFFE6FFF8);
+                      final thickness = 2 + 1.5 * amount;
+                      final waveWidth =
+                          bounds.maxWidth * (.08 + .92 * math.pow(amount, .7));
+                      return OverflowBox(
+                        alignment: Alignment.centerLeft,
+                        minHeight: 0,
+                        maxHeight: 3.5,
+                        child: SizedBox(
+                          key: const ValueKey('trial-listening-track'),
+                          height: thickness,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned.fill(
+                                child: ExcludeSemantics(
+                                  child: LinearProgressIndicator(
+                                    value: progress,
+                                    minHeight: thickness,
+                                    color: _mint,
+                                    backgroundColor: Colors.transparent,
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
+                              Positioned(
+                                left: 0,
+                                top: 0,
+                                bottom: 0,
+                                width: waveWidth,
+                                child: DecoratedBox(
+                                  key: const ValueKey(
+                                    'trial-listening-progress-fill',
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(3),
+                                    ),
+                                    gradient: LinearGradient(
+                                      colors: [glow, glow.withValues(alpha: 0)],
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: glow.withValues(
+                                          alpha: .35 + .50 * amount,
+                                        ),
+                                        blurRadius: 8 + 4 * amount,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      );
+                    },
                   ),
                 ),
               ),

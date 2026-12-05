@@ -110,11 +110,15 @@ class HairRecord extends BonePose {
 
 ({double headYaw, double bodyYaw, double gaze}) trialSpatialMotion(double x) {
   final follow = x.clamp(-1.0, 1.0);
-  return (headYaw: -follow * .22, bodyYaw: -follow * .10, gaze: -follow * .38);
+  return (headYaw: -follow * .24, bodyYaw: -follow * .14, gaze: -follow * .38);
 }
 
 class SecondaryMotion {
-  SecondaryMotion(this.model, Map<String, dynamic> rig) {
+  SecondaryMotion(
+    this.model,
+    Map<String, dynamic> rig, {
+    this.centeredTrial = false,
+  }) : yaw = centeredTrial ? 0 : .30 {
     final nodes = descendants(model),
         byName = {for (final n in nodes) n.name: n};
     head = byName[rig['head']];
@@ -197,6 +201,7 @@ class SecondaryMotion {
     ];
   }
   final Node model;
+  final bool centeredTrial;
   Node? head, chest;
   late final List<Node> chestJoints;
   late List<Node> eyes;
@@ -219,7 +224,7 @@ class SecondaryMotion {
   final saved = <Node, BonePose>{};
   vm.Quaternion? lastHeadWorld;
   double time = 0,
-      yaw = .30,
+      yaw,
       headYaw = 0,
       roll = 0,
       pitch = 0,
@@ -321,6 +326,7 @@ class SecondaryMotion {
       stageElapsed,
       engaged: engaged,
       speaking: speaking,
+      centeredTrial: centeredTrial,
     );
     final spin = storyTime == null
         ? 0.0
@@ -335,7 +341,7 @@ class SecondaryMotion {
     var bodyTarget = storyTime != null
         ? track('turn', math.max(0, t - .10)) * .35
         : (intent.body + follow.bodyYaw).clamp(-.38, .38);
-    if (emoting) bodyTarget = .04;
+    if (emoting) bodyTarget = centeredTrial ? 0 : .04;
     bodyTarget += spin;
     yaw +=
         math.atan2(math.sin(bodyTarget - yaw), math.cos(bodyTarget - yaw)) *
@@ -520,7 +526,7 @@ class SecondaryMotion {
       );
       w['GazeRight'] = math.max(0, gaze);
       w['GazeLeft'] = math.max(0, -gaze);
-      w['GazeDown'] = .025 + .025 * interest;
+      w['GazeDown'] = centeredTrial ? 0 : .025 + .025 * interest;
       w['GazeUp'] = 0;
       double pulse(double a, double b, double c, double d) => curve([
         [0, 0],

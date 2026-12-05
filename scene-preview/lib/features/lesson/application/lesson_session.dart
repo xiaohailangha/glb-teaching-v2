@@ -178,10 +178,6 @@ class LessonSession extends LessonController {
   final DateTime Function() localNow;
   Future<bool>? _reunion;
   final _retriedThisRun = <String>{};
-  final _highFived = <String>{};
-  static const highFiveWindow = Duration(milliseconds: 2800);
-  Timer? _highFive;
-  String? _highFiveStep;
   TrialVoicePostcard? bestPostcard;
   bool postcardPlaying = false, capsulePlaying = false;
   final TrialVoiceCapsule? voiceCapsule;
@@ -390,7 +386,6 @@ class LessonSession extends LessonController {
     _consecutive = _onceStreak = _retryCount = 0;
     _nudgesByStep.clear();
     _retriedThisRun.clear();
-    _highFived.clear();
     bestPostcard = null;
     voiceComparison = null;
     _capsuleEpoch++;
@@ -727,30 +722,6 @@ class LessonSession extends LessonController {
     await _playSamePromptFeedback(nudge, generation, purpose: 'idle-nudge');
   }
 
-  void _closeHighFive() {
-    _highFive?.cancel();
-    _highFive = null;
-    _highFiveStep = null;
-  }
-
-  /// The same hit area dispatches private feedback or the regular quiet poke.
-  bool tapLeo(LeoPokeZone zone) {
-    final id = _highFiveStep;
-    if (id != null &&
-        !_closed &&
-        phase == LessonPhase.feedback &&
-        _pauseReasons.isEmpty &&
-        _highFived.add(id)) {
-      _closeHighFive();
-      _pendingReaction = null;
-      avatar.trialReact('high-five', motion: TrialMotion.highFive);
-      unawaited(_playFeedback(StepEffect.highFive).catchError((Object _) {}));
-      return true;
-    }
-    if (waiting) pokeLeo(zone);
-    return false;
-  }
-
   void pokeLeo(LeoPokeZone zone) {
     if (_closed ||
         !waiting ||
@@ -946,7 +917,6 @@ class LessonSession extends LessonController {
     String? completedReplyKey,
   }) async {
     final generation = ++_generation;
-    _closeHighFive();
     _resetLeoCloseUp();
     _cancelIdleNudge();
     _stopReviewPlayback();
@@ -1158,7 +1128,7 @@ class LessonSession extends LessonController {
         magic.name,
         motion: switch (magic) {
           TrialMagic.wish => TrialMotion.snowMoment,
-          TrialMagic.cheers => TrialMotion.highFive,
+          TrialMagic.cheers => TrialMotion.confidentCheer,
         },
       );
       unawaited(
@@ -1282,12 +1252,6 @@ class LessonSession extends LessonController {
             : 'correct',
       );
     phase = LessonPhase.feedback;
-    if (result.passed && !_highFived.contains(id)) {
-      _highFiveStep = id;
-      if (_soundEffectsEnabled)
-        unawaited(_player.warmEffect(StepEffect.highFive));
-      _highFive = Timer(highFiveWindow, _closeHighFive);
-    }
     notifyListeners();
     if (_stepIndex == _lastPracticeIndex) unawaited(_requestReview());
     final leadingPool = earnsComeback
@@ -1354,13 +1318,13 @@ class LessonSession extends LessonController {
           : _nextFeedback('deferred');
       if (encouragement != null) {
         try {
-          if (streak != null && !_highFived.contains(id)) {
+          if (streak != null) {
             _pendingReaction = null;
             avatar.trialReact(
               'streak-five',
               motion: TrialMotion.streakFiveCheer,
             );
-          } else if (confident != null && !_highFived.contains(id)) {
+          } else if (confident != null) {
             _pendingReaction = null;
             avatar.trialReact('confident', motion: TrialMotion.confidentCheer);
           }
@@ -1762,7 +1726,6 @@ class LessonSession extends LessonController {
     bool releaseCapture = false,
   }) {
     if (_closed || !_pauseReasons.add(reason)) return;
-    _closeHighFive();
     _resetLeoCloseUp();
     _cancelIdleNudge();
     if (phase == LessonPhase.complete) {
@@ -2162,7 +2125,6 @@ class LessonSession extends LessonController {
   @override
   void dispose() {
     _pokeThrottle?.cancel();
-    _closeHighFive();
     bestPostcard = null;
     voiceComparison = null;
     _capsuleEpoch++;

@@ -298,7 +298,7 @@ void main() {
   );
 
   testWidgets(
-    'microphone intensity lights the existing 2px progress fill only while waiting',
+    'voice illuminates the full progress rail from zero while keeping its 2px layout',
     (tester) async {
       final volume = ValueNotifier<double>(0);
       addTearDown(volume.dispose);
@@ -331,17 +331,28 @@ void main() {
               .single;
       await render();
       expect(tester.getSize(bar), const Size(200, 2));
-      expect(tester.getSize(fill), const Size(3, 2));
-      expect(glow().blurRadius, 3);
-      expect(glow().color.a, closeTo(.12, 1e-5));
+      expect(fill, findsNothing);
+      volume.value = .25;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(tester.getSize(fill).width, closeTo(85.72, .2));
+      expect(tester.getSize(fill).height, closeTo(2.375, .01));
+      expect(glow().blurRadius, 9);
+      expect(glow().color.a, closeTo(.475, 1e-5));
       volume.value = 1;
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 130));
-      expect(glow().blurRadius, 6);
-      expect(glow().color.a, closeTo(.45, 1e-5));
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(tester.getSize(fill), const Size(200, 3.5));
+      expect(glow().blurRadius, 12);
+      expect(glow().color.a, closeTo(.85, 1e-5));
+      expect(tester.getSize(bar.first), const Size(200, 2));
       await render(progress: .4);
-      expect(tester.getSize(fill), const Size(80, 2));
-      expect(tester.getSize(bar), const Size(200, 2));
+      expect(tester.getSize(fill), const Size(200, 3.5));
+      volume.value = 0;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(fill, findsNothing);
+      volume.value = 1;
       await render(progress: .4, reduced: true);
       expect(fill, findsNothing);
       expect(

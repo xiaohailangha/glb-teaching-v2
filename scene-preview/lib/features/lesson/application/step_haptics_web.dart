@@ -33,7 +33,6 @@ class _WebStepHaptics implements StepHaptics {
       StepEffect.celebrate => [18, 55, 25],
       StepEffect.complete => [20, 60, 35],
       StepEffect.micReady => [10],
-      StepEffect.highFive => [17],
       StepEffect.softRetry => <int>[],
     };
     if (pattern.isEmpty) return;

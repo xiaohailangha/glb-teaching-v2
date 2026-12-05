@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_scene/scene.dart' show Node;
+import 'package:snow_speaks/core/avatar/scene/intent_motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vector_math/vector_math.dart' as vm;
@@ -19,10 +21,13 @@ class _Sensor implements TrialOrientationSensor {
   @override
   final bool supported = true;
   void Function(TrialGravitySample)? receiver;
-  int starts = 0, stops = 0;
+  int starts = 0, stops = 0, permissionRequests = 0;
 
   @override
-  Future<bool> requestPermission() async => true;
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return true;
+  }
 
   @override
   void Function() listen(void Function(TrialGravitySample) onSample) {
@@ -183,15 +188,21 @@ void main() {
     () {
       for (final distance in [2.0, 4.5]) {
         final center = trialOrbit(distance, 1.2, (x: 0.0, y: 9.0));
+        expect(center.x, 0);
         final origin = math.atan2(center.x, -center.z);
         for (final side in [-1.0, 1.0]) {
           final point = trialOrbit(distance, 1.2, (x: 3 * side, y: -9.0));
           final yaw = math.atan2(point.x, -point.z) - origin;
-          expect(yaw * 180 / math.pi, closeTo(10 * side, 1e-5));
+          expect(yaw * 180 / math.pi, closeTo(-10 * side, 1e-5));
           expect(point.y, center.y);
+          final facing = rotateAttachedVector(
+            authoredRotation(0, trialSpatialMotion(side).bodyYaw, 0),
+            vm.Vector3(0, 0, -1),
+          );
+          expect(facing.x.sign, point.x.sign);
           expect(trialSpatialMotion(side * 3), (
-            headYaw: -side * .22,
-            bodyYaw: -side * .10,
+            headYaw: -side * .24,
+            bodyYaw: -side * .14,
             gaze: -side * .38,
           ));
         }
@@ -400,40 +411,99 @@ void main() {
     },
   );
 
-  test('spatial preference defaults off and denial persists off without a launch-time request', () async {
+  test('trial bind posture and attention face forward while formal defaults are preserved', () {
+    final rig = {'head': 'head', 'eyes': <String>[], 'hair': <Map>[]};
+    final trial = SecondaryMotion(Node(), rig, centeredTrial: true);
+    final legacy = SecondaryMotion(Node(), rig);
+    expect(trial.yaw, 0);
+    expect(legacy.yaw, .30);
+    for (final phase in [
+      'idle',
+      'listen',
+      'choice',
+      'recall',
+      'invite',
+      'demonstrate',
+    ]) {
+      for (final t in [0.0, .45, 5.45, 16.4]) {
+        final pose = teachingIntent(phase, t, centeredTrial: true);
+        expect([
+          pose.body,
+          pose.head,
+          pose.roll,
+          pose.pitch,
+          pose.gaze,
+        ], everyElement(0));
+      }
+    }
+    final weights = <String, double>{};
+    trial.update(1 / 60, weights, phase: 'listen');
+    expect(weights['GazeDown'], 0);
+    expect(weights['GazeLeft'], 0);
+    expect(weights['GazeRight'], 0);
+    trial.update(1 / 60, weights, phase: 'listen', boardAttention: 1);
+    expect(weights['GazeRight'], greaterThan(0));
+    for (var i = 0; i < 120; i++) {
+      trial.update(1 / 60, weights, phase: 'listen');
+    }
+    expect(weights['GazeRight'], closeTo(0, 1e-6));
+  });
+
+  test('default-on first entry asks synchronously once, denial stays centered and preserves preference', () async {
     SharedPreferences.setMockInitialValues({});
+    final denied = Completer<bool>();
     var calls = 0;
-    final first = AppSettings(
-      requestSpatialPermission: () async {
+    final settings = AppSettings(
+      requestSpatialPermission: () {
         calls++;
-        return true;
+        return denied.future;
       },
     );
-    addTearDown(first.dispose);
-    await first.load();
-    expect(first.spatialView, isFalse);
+    addTearDown(settings.dispose);
+    await settings.load();
+    expect(settings.spatialView, isTrue);
+    expect(settings.spatialActive, isFalse);
     expect(calls, 0);
-    final requested = first.setSpatialView(true);
+    final entry = settings.requestSpatialOnEntry();
     expect(calls, 1);
-    await requested;
-    expect(first.spatialView, isTrue);
+    await settings.requestSpatialOnEntry();
+    denied.complete(false);
+    await entry;
+    await settings.requestSpatialOnEntry();
+    expect(calls, 1);
+    expect(settings.spatialActive, isFalse);
+    expect(settings.spatialView, isTrue);
+    expect(settings.spatialViewNotice, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('lesson.spatialView'), isNull);
+    await settings.setSpatialView(false);
+    expect(prefs.getBool('lesson.spatialView'), isFalse);
+  });
+
+  test('explicit opt-out skips entry and permission is shared across trial page instances', () async {
+    SharedPreferences.setMockInitialValues({'lesson.spatialView': false});
+    final sensor = _Sensor();
+    final view = TrialSpatialView(sensor: sensor);
+    addTearDown(view.dispose);
+    final settings = AppSettings(
+      requestSpatialPermission: view.requestPermission,
+      requestInitialSpatialPermission: () => view.requestPermission(once: true),
+    );
+    addTearDown(settings.dispose);
+    await settings.load();
+    await settings.requestSpatialOnEntry();
+    expect(sensor.permissionRequests, 0);
+    await settings.setSpatialView(true);
+    expect(settings.spatialActive, isTrue);
     final reopened = AppSettings(
-      requestSpatialPermission: () async {
-        calls++;
-        return false;
-      },
+      requestSpatialPermission: view.requestPermission,
+      requestInitialSpatialPermission: () => view.requestPermission(once: true),
     );
     addTearDown(reopened.dispose);
     await reopened.load();
-    expect(reopened.spatialView, isTrue);
-    expect(calls, 1);
-    await reopened.setSpatialView(true);
-    expect(reopened.spatialView, isFalse);
-    expect(reopened.spatialViewNotice, isNotNull);
-    expect(
-      (await SharedPreferences.getInstance()).getBool('lesson.spatialView'),
-      isFalse,
-    );
+    await reopened.requestSpatialOnEntry();
+    expect(reopened.spatialActive, isTrue);
+    expect(sensor.permissionRequests, 1);
   });
 
   testWidgets(

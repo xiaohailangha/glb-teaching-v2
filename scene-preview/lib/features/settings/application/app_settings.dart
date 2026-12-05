@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,40 +9,64 @@ import '../../../core/avatar/scene/render_budget.dart';
 enum RenderPreset { high, medium, low }
 
 class AppSettings extends ChangeNotifier {
-  AppSettings({this.requestSpatialPermission});
+  AppSettings({
+    this.requestSpatialPermission,
+    this.requestInitialSpatialPermission,
+  });
 
   final Future<bool> Function()? requestSpatialPermission;
-  bool spatialView = false;
-  bool _requestingSpatial = false;
+  final Future<bool> Function()? requestInitialSpatialPermission;
+  bool spatialView = true;
+  bool _spatialAllowed = false, _askedOnEntry = false;
+  int _spatialEpoch = 0;
+  bool get spatialActive => spatialView && _spatialAllowed;
   String? spatialViewNotice;
+
+  Future<void> requestSpatialOnEntry() async {
+    final request = requestInitialSpatialPermission ?? requestSpatialPermission;
+    if (!spatialView || _askedOnEntry || request == null || _disposed) return;
+    _askedOnEntry = true;
+    final epoch = ++_spatialEpoch;
+    final allowed = await _askSpatial(request);
+    if (_disposed || epoch != _spatialEpoch) return;
+    _spatialAllowed = allowed;
+    notifyListeners();
+  }
 
   Future<void> setSpatialView(bool enabled) async {
     final request = requestSpatialPermission;
-    if (request == null || _requestingSpatial || _disposed) return;
+    if (request == null || _disposed) return;
+    final epoch = ++_spatialEpoch;
     if (!enabled) {
+      // An explicit off switch invalidates any result still in flight.
       await update(spatial: false);
       return;
     }
-    _requestingSpatial = true;
-    var allowed = false;
+    _askedOnEntry = true;
+    final allowed = await _askSpatial(request);
+    if (_disposed || epoch != _spatialEpoch) return;
+    _spatialAllowed = allowed;
+    await update(
+      spatial: true,
+      spatialNotice: allowed ? null : '暂无法使用 3D 空间视角，请检查设备或权限。',
+    );
+  }
+
+  Future<bool> _askSpatial(Future<bool> Function() request) async {
     try {
-      // Called directly from the switch. Preserve Safari's user activation.
-      allowed = await request();
+      // The browser API runs on the original gesture stack.
+      return await request();
     } catch (_) {
-      // A denied or unavailable sensor leaves the 3D view centered.
-    } finally {
-      _requestingSpatial = false;
-    }
-    if (_disposed) return;
-    if (allowed) {
-      await update(spatial: true);
-    } else {
-      await disableUnavailableSpatialView();
+      return false;
     }
   }
 
-  Future<void> disableUnavailableSpatialView() =>
-      update(spatial: false, spatialNotice: '暂无法使用 3D 空间视角，请检查设备或权限。');
+  void spatialSensorUnavailable() {
+    if (!_spatialAllowed || _disposed) return;
+    _spatialAllowed = false;
+    notifyListeners();
+  }
+
   RenderPreset preset = isMobileBrowser
       ? RenderPreset.medium
       : RenderPreset.high;
@@ -66,7 +92,7 @@ class AppSettings extends ChangeNotifier {
       final store = await SharedPreferences.getInstance();
       if (_disposed || revision != _revision) return;
       if (requestSpatialPermission != null) {
-        spatialView = store.getBool('lesson.spatialView') ?? false;
+        spatialView = store.getBool('lesson.spatialView') ?? true;
       }
       final saved = store.getString('render.quality');
       preset =
@@ -77,7 +103,7 @@ class AppSettings extends ChangeNotifier {
       soundEffects = store.getBool('lesson.soundEffects') ?? true;
       haptics = store.getBool('lesson.haptics') ?? true;
       notifyListeners();
-      await _requestPlatformRate();
+      unawaited(_requestPlatformRate().catchError((Object _) {}));
     } catch (_) {
       // A read failure leaves usable defaults, including in widget tests.
     }
@@ -107,7 +133,6 @@ class AppSettings extends ChangeNotifier {
     final qualityName = preset.name, auto = adaptive;
     final subtitles = showCaptions;
     final sounds = this.soundEffects, vibration = this.haptics;
-    final spatialEnabled = spatialView;
     _saveQueue = _saveQueue.then((_) async {
       try {
         final store = await SharedPreferences.getInstance();
@@ -120,8 +145,9 @@ class AppSettings extends ChangeNotifier {
         final savedSounds = await store.setBool('lesson.soundEffects', sounds);
         final savedHaptics = await store.setBool('lesson.haptics', vibration);
         final savedSpatial =
+            spatial == null ||
             requestSpatialPermission == null ||
-            await store.setBool('lesson.spatialView', spatialEnabled);
+            await store.setBool('lesson.spatialView', spatial);
         if (!saved ||
             !savedAuto ||
             !savedCaptions ||

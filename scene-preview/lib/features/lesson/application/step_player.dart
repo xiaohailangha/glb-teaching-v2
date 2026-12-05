@@ -52,14 +52,14 @@ class StepPlayer {
 
   Future<void> playEffect(StepEffect effect) async {
     final epoch = _effectEpoch;
-    if (effect == StepEffect.complete || effect == StepEffect.highFive) {
-      await warmEffect(effect)
+    if (effect == StepEffect.complete) {
+      await _warmEffect(effect)
           .timeout(const Duration(milliseconds: 600), onTimeout: () {});
     }
     if (!_closed && epoch == _effectEpoch) await _audio.playEffect(effect);
   }
 
-  Future<void> warmEffect(StepEffect effect) async {
+  Future<void> _warmEffect(StepEffect effect) async {
     final bank = feedbackBank;
     if (bank != null && !_closed) await _prepareEffect(_audio, bank, effect);
   }

@@ -37,6 +37,30 @@ IntentPose teachingIntent(
   double elapsed, {
   bool engaged = true,
   bool speaking = false,
+  bool centeredTrial = false,
+}) {
+  final pose = _teachingIntent(
+    phase,
+    elapsed,
+    engaged: engaged,
+    speaking: speaking,
+  );
+  if (!centeredTrial) return pose;
+  // The trial director supplies explicit nods and board glances separately.
+  return IntentPose(
+    body: 0,
+    left: pose.left,
+    right: pose.right,
+    interest: pose.interest,
+    smile: pose.smile,
+  );
+}
+
+IntentPose _teachingIntent(
+  String phase,
+  double elapsed, {
+  required bool engaged,
+  required bool speaking,
 }) {
   // Quiet attention has occasional target changes, never a rocking root loop.
   final glance = gestureBeat(

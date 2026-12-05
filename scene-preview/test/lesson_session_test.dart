@@ -116,8 +116,6 @@ class _Player extends Fake implements StepPlayer {
   @override
   Future<void> warmFeedback() async {}
   @override
-  Future<void> warmEffect(StepEffect effect) async {}
-  @override
   void useDuplexSession() {
     if (route != 'play-and-record') {
       duplexRequests++;
@@ -693,7 +691,7 @@ void main() {
   });
 
   testWidgets(
-    'only one high five is accepted per passed step and the window expires at 2.8 seconds',
+    'Leo tap only pokes during waiting and is ignored during passed feedback',
     (tester) async {
       final rig = _Rig([_practice('one'), _practice('two')]);
       addTearDown(rig.dispose);
@@ -703,28 +701,21 @@ void main() {
         if (command['kind'] is String) motions.add(command['kind'] as String);
       });
       await rig.session.start();
-      expect(rig.session.tapLeo(LeoPokeZone.head), isFalse);
+      rig.session.pokeLeo(LeoPokeZone.head);
+      expect(motions.where((kind) => kind == 'poke'), hasLength(1));
       await tester.pump(const Duration(seconds: 2));
-      rig.player.effectBarriers[StepEffect.pass] = Completer<void>();
+      final pass = rig.player.effectBarriers[StepEffect.pass] =
+          Completer<void>();
       rig.speaking.answer(const SpeakingResult(passed: true));
-      await tester.pump(const Duration(milliseconds: 2700));
-      expect(rig.session.tapLeo(LeoPokeZone.body), isTrue);
-      expect(rig.session.tapLeo(LeoPokeZone.body), isFalse);
-      expect(motions.where((kind) => kind == 'high-five'), hasLength(1));
-      expect(
-        rig.player.events.where((event) => event.startsWith('effect:highFive')),
-        hasLength(1),
-      );
-      rig.player.effectBarriers[StepEffect.pass]!.complete();
-      rig.session.navigateCourse(1);
-      await tester.pump();
-      rig.player.effectBarriers[StepEffect.pass] = Completer<void>();
-      rig.speaking.answer(const SpeakingResult(passed: true));
-      await tester.pump(const Duration(milliseconds: 2801));
-      expect(rig.session.tapLeo(LeoPokeZone.head), isFalse);
-      rig.player.effectBarriers[StepEffect.pass]!.complete();
+      expect(rig.session.phase, LessonPhase.feedback);
+      final events = rig.player.events.length;
+      rig.session.pokeLeo(LeoPokeZone.body);
+      expect(rig.session.startSlowDemo(), isFalse);
+      expect(rig.player.events, hasLength(events));
+      expect(motions.where((kind) => kind == 'poke'), hasLength(1));
+      pass.complete();
+      await tester.pump(const Duration(seconds: 2));
       rig.session.dispose();
-      await tester.pump(const Duration(seconds: 2));
     },
   );
 

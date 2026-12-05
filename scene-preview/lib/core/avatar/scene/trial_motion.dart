@@ -51,7 +51,6 @@ enum _PokeGesture {
   bodyShrugDodge,
   bodyPushWave,
   bodyLookDown,
-  highFive,
 }
 
 enum _AmbientGesture {
@@ -111,13 +110,6 @@ class TrialMotion {
     'shy',
     1.52,
     .60,
-  ));
-
-  static const highFive = TrialMotion(MotionMoment.celebrate, 0, (
-    _PokeGesture.highFive,
-    'happy',
-    1.55,
-    1,
   ));
 
   static const leanEarListen = TrialMotion(MotionMoment.listen, 0, (
@@ -424,14 +416,6 @@ class TrialMotion {
         rightBend = 1.75 * rightPush * hold;
         leftWristMotion = (-.26 + .24 * wave) * hold;
         rightWristMotion = -.16 * wave * hold;
-      case _PokeGesture.highFive:
-        final contact = _smooth(t / .18) * _smooth((1.20 - t) / .38);
-        pitch = -.06 * fast + .075 * flinch;
-        roll = -.115 * hold;
-        chest = .055 * hold;
-        rightLift = .37 * contact;
-        rightBend = 1.68 * contact;
-        rightWristMotion = (.16 + .22 * flinch) * contact;
       case _PokeGesture.bodyLookDown:
         final lookUp = _smooth((t - .58) / .12);
         pitch = (.20 - .26 * lookUp) * hold;
