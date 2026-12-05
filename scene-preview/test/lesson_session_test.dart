@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snow_speaks/features/lesson/application/trial_memory.dart';
 import 'package:snow_speaks/features/lesson/application/trial_voice_postcard.dart';
+import 'package:snow_speaks/features/lesson/application/trial_voice_capsule.dart';
 
 import 'package:crypto/crypto.dart';
 
@@ -50,6 +51,8 @@ class _Player extends Fake implements StepPlayer {
   final cached = <Map<String, dynamic>>[];
   final failingIds = <String>{};
   bool autoStart = true, prefixReady = true;
+  @override
+  bool get playing => plays.isNotEmpty && !plays.last.completed.isCompleted;
   final warmedTones = <String>{};
   @override
   bool lastPlaybackNamed = false;
@@ -369,6 +372,18 @@ class _Haptics implements StepHaptics {
   }
 }
 
+class _CapsuleStore implements TrialVoiceCapsuleStore {
+  final entries = <String, TrialVoiceCapsuleEntry>{};
+  @override
+  Future<TrialVoiceCapsuleEntry?> rememberFirst(
+    TrialVoiceCapsuleEntry entry,
+  ) async {
+    final before = entries[entry.key];
+    if (before == null) entries[entry.key] = entry;
+    return before;
+  }
+}
+
 class _Rig {
   _Rig(
     List<Map<String, dynamic>> steps, {
@@ -390,6 +405,10 @@ class _Rig {
     TrialClassroomEffects? classroomEffects,
     TrialMemory? memory,
     bool previewReunion = false,
+    TrialVoiceCapsule? voiceCapsule,
+    bool previewCapsule = false,
+    bool Function()? inSnow,
+    double Function()? snowChance,
   }) {
     api = AuthApi(
       origin: Uri.parse('https://example.test'),
@@ -447,6 +466,10 @@ class _Rig {
       classroomEffects: classroomEffects,
       memory: memory,
       previewReunion: previewReunion,
+      voiceCapsule: voiceCapsule,
+      previewCapsule: previewCapsule,
+      inSnow: inSnow,
+      snowChance: snowChance,
       playerFactory: (_) => player,
       speakingFactory: (answer, inputError) =>
           speaking = _Speaking(answer, inputError)..audioEvents = player.events,
@@ -739,6 +762,206 @@ void main() {
         isEmpty,
       );
       rig.player.plays.last.finish();
+    },
+  );
+
+  testWidgets(
+    'soft voice only replaces unclear inside its thresholds and still resumes the turn',
+    (tester) async {
+      for (final (volume, expected) in [
+        (0.0, false),
+        (.019, false),
+        (.02, true),
+        (.139, true),
+        (.14, false),
+      ]) {
+        final bank = _testBank({
+          'softVoiceEncourage': [
+            for (var i = 0; i < 50; i++) _audio('soft-$i'),
+          ],
+          'unclear': [_audio('unclear')],
+        });
+        final rig = _Rig([_practice('first')], feedbackBank: bank);
+        final commands = <Map<String, Object?>>[];
+        rig.avatar.ready = true;
+        rig.avatar.attach(commands.add);
+        await rig.session.start();
+        rig.speaking.answer(
+          SpeakingResult(passed: false, meanMicLevel: volume),
+        );
+        await tester.pump();
+        expect(rig.player.plays.last.id.startsWith('soft-'), expected);
+        expect(
+          commands.any((row) => row['motion'] == TrialMotion.leanEarListen),
+          expected,
+        );
+        expect(rig.speaking.active.value, isFalse);
+        rig.player.plays.last.finish();
+        await tester.pump();
+        expect(rig.session.waiting, isTrue);
+        expect(rig.session.currentStep['id'], 'first');
+        rig.dispose();
+        bank.dispose();
+        bank.reader.dispose();
+        await tester.pump();
+      }
+    },
+  );
+
+  testWidgets(
+    'confident praise requires .42 and first pass and plays at most twice',
+    (tester) async {
+      final bank = _testBank({
+        'confidentPraise': [
+          for (var i = 0; i < 50; i++) _audio('confident-$i'),
+        ],
+        'correct': [_audio('correct')],
+      });
+      final rig = _Rig(
+        List.generate(4, (i) => _practice('turn-$i')),
+        feedbackBank: bank,
+      );
+      addTearDown(rig.dispose);
+      addTearDown(bank.dispose);
+      addTearDown(bank.reader.dispose);
+      await rig.session.start();
+      final praised = <String>[];
+      for (final volume in [.419, .42, .6, .8]) {
+        rig.speaking.answer(SpeakingResult(passed: true, meanMicLevel: volume));
+        await tester.pump();
+        final clip = rig.player.plays.last;
+        praised.add(clip.id);
+        clip.finish();
+        await tester.pump();
+      }
+      expect(praised.first, 'correct');
+      expect(praised[1], startsWith('confident-'));
+      expect(praised[2], startsWith('confident-'));
+      expect(praised[1], isNot(praised[2]));
+      expect(praised.last, 'correct');
+      rig.session.dispose();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'snow chat is quiet-only, half duplex, once per question and twice per lesson',
+    (tester) async {
+      final bank = _testBank({
+        'snowAmbientChat': [
+          for (var i = 0; i < 50; i++) _audio('snow-chat-$i'),
+        ],
+        'idleNudge': [_audio('idle')],
+      });
+      var snow = false;
+      final rig = _Rig(
+        List.generate(4, (i) => _practice('turn-$i')),
+        feedbackBank: bank,
+        idleNudgeDelay: const Duration(seconds: 2),
+        inSnow: () => snow,
+        snowChance: () => 0,
+      );
+      addTearDown(rig.dispose);
+      addTearDown(bank.dispose);
+      addTearDown(bank.reader.dispose);
+      final motions = <Map<String, Object?>>[];
+      rig.avatar.ready = true;
+      rig.avatar.attach(motions.add);
+      await rig.session.start();
+      for (var i = 0; i < 4; i++) {
+        snow = i > 0;
+        await tester.pump(const Duration(seconds: 2));
+        expect(rig.player.plays.last.id, 'idle');
+        rig.player.plays.last.finish();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1101));
+        final clip = rig.player.plays.last;
+        final shouldChat = i == 1 || i == 2;
+        expect(clip.id.startsWith('snow-chat-'), shouldChat);
+        if (shouldChat) {
+          expect(rig.speaking.active.value, isFalse);
+          clip.finish();
+          await tester.pump();
+          expect(rig.session.waiting, isTrue);
+          expect(rig.session.currentStep['id'], 'turn-$i');
+          await tester.pump(const Duration(milliseconds: 1150));
+          expect(rig.player.plays.last, same(clip));
+        }
+        if (i < 3) {
+          rig.session.navigateCourse(1);
+          await tester.pump();
+        }
+      }
+      expect(
+        motions.where((row) => row['motion'] == TrialMotion.snowMoment),
+        hasLength(2),
+      );
+      expect(rig.session.passed, isEmpty);
+      rig.session.dispose();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'capsule plays before and after with an interruptible 350 ms gap',
+    (tester) async {
+      final capsule = TrialVoiceCapsule('test', store: _CapsuleStore());
+      final pcm = Uint8List(4096), data = ByteData.sublistView(pcm);
+      for (var i = 0; i < pcm.length; i += 2) {
+        data.setInt16(i, 4000, Endian.little);
+      }
+      final wav = TrialVoicePostcard.trimCapture(pcm)!;
+      await capsule.consider(
+        'trial-pen',
+        'turn',
+        TrialVoicePostcard(wav, 'Hello there!', 80),
+        preview: false,
+      );
+      final rig = _Rig(
+        [_practice('turn')],
+        voiceCapsule: capsule,
+        previewCapsule: true,
+        extraReplays: {
+          'hello there': {
+            ..._audio('line'),
+            'speech': {'text': 'Hello there!', 'lang': 'en'},
+          },
+        },
+      );
+      addTearDown(rig.dispose);
+      await rig.session.start();
+      rig.speaking.answer(
+        SpeakingResult(
+          passed: true,
+          postcard: TrialVoicePostcard(wav, 'Hello there!', 94),
+        ),
+      );
+      rig.session.navigateCourse(1);
+      await tester.pump();
+      expect(rig.session.voiceComparison?.beforePostcard.score, 80);
+      rig.session.toggleVoiceCapsule();
+      await tester.pump();
+      expect(rig.player.events.last, 'voice:learner-capsule-0:playback');
+      rig.player.plays.last.finish();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 349));
+      expect(rig.player.events.last, 'voice:learner-capsule-0:playback');
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(rig.player.events.last, 'voice:learner-capsule-1:playback');
+      rig.session.previewReview('hello there');
+      await tester.pump();
+      expect(rig.session.capsulePlaying, isFalse);
+      expect(rig.player.events.last, 'voice:line:playback');
+      rig.session.toggleVoiceCapsule();
+      await tester.pump();
+      rig.player.plays.last.finish();
+      await tester.pump();
+      rig.session.togglePostcard();
+      await tester.pump(const Duration(milliseconds: 360));
+      expect(rig.session.capsulePlaying, isFalse);
+      expect(rig.player.events.last, 'voice:learner-postcard:playback');
+      rig.session.dispose();
+      await tester.pump();
     },
   );
 

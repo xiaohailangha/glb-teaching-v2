@@ -17,6 +17,8 @@ import '../application/lesson_controller.dart';
 import '../application/lesson_session.dart';
 import '../application/trial_classroom_effects.dart';
 import '../application/trial_memory.dart';
+import '../application/trial_voice_capsule.dart';
+import 'weather_atmosphere.dart';
 import '../application/leo_classroom_address.dart';
 import '../application/trial_address_cache.dart';
 import '../application/trial_feedback_deck.dart';
@@ -311,6 +313,9 @@ class _StepTrialPageState extends State<StepTrialPage>
           classroomEffects: _classroomEffects,
           memory: _trialMemory,
           previewReunion: TrialMemory.preview(Uri.base),
+          voiceCapsule: TrialVoiceCapsule(widget.account?.id),
+          previewCapsule: TrialVoiceCapsule.preview(Uri.base),
+          inSnow: () => _weather.value == WeatherAtmosphereMode.snow,
           onSnowEasterEgg: _weather.activateSnow,
           addressDeck: _addressDeck,
           readyAddresses: addressLesson == null
@@ -1239,12 +1244,55 @@ class _LessonReviewState extends State<_LessonReview> {
     return Text.rich(TextSpan(children: children), style: style);
   }
 
+  Widget _voiceButton({
+    required String identifier,
+    required String label,
+    required String text,
+    required bool active,
+    required VoidCallback toggle,
+    required double top,
+  }) => Padding(
+    padding: EdgeInsets.only(top: top),
+    child: Semantics(
+      identifier: identifier,
+      child: TextButton(
+        onPressed: toggle,
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFFD8F2EB),
+          backgroundColor: Colors.white.withValues(alpha: .07),
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              active ? Icons.stop_rounded : Icons.play_arrow_rounded,
+              size: 17,
+            ),
+            const SizedBox(width: 4),
+            Text(label, style: const TextStyle(fontSize: 12)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: widget.session.lessonReview,
     builder: (context, review, _) {
       final session = widget.session;
-      final sample = session.bestPostcard;
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1257,54 +1305,37 @@ class _LessonReviewState extends State<_LessonReview> {
                 builder: (context, ready, _) => _englishLinks(review, ready),
               ),
             ),
-          if (sample != null)
-            ListenableBuilder(
-              listenable: session,
-              builder: (context, _) => Padding(
-                padding: EdgeInsets.only(top: review.isEmpty ? 0 : 8),
-                child: Semantics(
-                  identifier: 'trial-voice-postcard',
-                  child: TextButton(
-                    onPressed: session.togglePostcard,
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFD8F2EB),
-                      backgroundColor: Colors.white.withValues(alpha: .07),
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 9),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ListenableBuilder(
+            listenable: session,
+            builder: (context, _) {
+              final sample = session.bestPostcard,
+                  pair = session.voiceComparison;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (sample != null)
+                    _voiceButton(
+                      identifier: 'trial-voice-postcard',
+                      label: '听听今天最地道的一句',
+                      text: sample.text,
+                      active: session.postcardPlaying,
+                      toggle: session.togglePostcard,
+                      top: review.isEmpty ? 0 : 8,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          session.postcardPlaying
-                              ? Icons.stop_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 17,
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          '听听今天最地道的一句',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            sample.text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ),
-                      ],
+                  if (pair != null)
+                    _voiceButton(
+                      identifier: 'trial-voice-capsule',
+                      label: '听听你的进步：当初 vs 今天',
+                      text: pair.text,
+                      active: session.capsulePlaying,
+                      toggle: session.toggleVoiceCapsule,
+                      top: sample == null && review.isEmpty ? 0 : 6,
                     ),
-                  ),
-                ),
-              ),
-            ),
+                ],
+              );
+            },
+          ),
         ],
       );
     },

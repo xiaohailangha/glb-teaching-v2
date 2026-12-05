@@ -66,6 +66,7 @@ class TrialUtterance {
     required this.target,
     required Map<String, int> timings,
     this.readLocalPcm,
+    this.meanMicLevel = 0,
   }) : timings = Map.unmodifiable(timings);
   final Future<TrialCaptureReceipt> receipt;
 
@@ -75,6 +76,7 @@ class TrialUtterance {
   final int answerGeneration;
   final Map<String, int> timings;
   final Uint8List? Function()? readLocalPcm;
+  final double meanMicLevel;
 }
 
 abstract interface class TrialNeuralVad {

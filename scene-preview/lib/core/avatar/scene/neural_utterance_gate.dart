@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:collection';
+import 'dart:math' as math;
 
 /// Continuous processed-PCM history survives soft mutes, never target changes.
 class NeuralPcmHistory {
@@ -58,6 +59,9 @@ class NeuralUtteranceGate {
   int _bufferedBytes = 0;
   int get bufferedBytes => _bufferedBytes;
   int voicedSamples = 0, quietSamples = 0, totalSamples = 0;
+  double _voicedLevelSamples = 0;
+  double get meanMicLevel =>
+      voicedSamples == 0 ? 0 : _voicedLevelSamples / voicedSamples;
   double get quietMilliseconds => quietSamples / 16;
   double get voicedMilliseconds => voicedSamples / 16;
   double get totalMilliseconds => totalSamples / 16;
@@ -68,6 +72,7 @@ class NeuralUtteranceGate {
     _bufferedBytes = 0;
     speaking = cloudEnded = false;
     voicedSamples = quietSamples = totalSamples = 0;
+    _voicedLevelSamples = 0;
   }
 
   void seedHistory(Uint8List pcm) {
@@ -108,6 +113,21 @@ class NeuralUtteranceGate {
     totalSamples += samples;
     if (voice) {
       if (quietSamples >= 16 * 96) cloudEnded = false;
+      // A measurement for tutor feedback only. VAD and endpoints still use
+      // the existing probability threshold and sample counters.
+      if (samples > 0) {
+        final data = ByteData.sublistView(pcm);
+        var energy = 0.0;
+        for (var i = 0; i < samples * 2; i += 2) {
+          final value = data.getInt16(i, Endian.little) / 32768;
+          energy += value * value;
+        }
+        final level = ((math.sqrt(energy / samples) - .003) * 7).clamp(
+          0.0,
+          1.0,
+        );
+        _voicedLevelSamples += level * samples;
+      }
       voicedSamples += samples;
       quietSamples = 0;
     } else {

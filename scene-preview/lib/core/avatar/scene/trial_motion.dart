@@ -54,7 +54,16 @@ enum _PokeGesture {
   highFive,
 }
 
-enum _AmbientGesture { lookUp, lookAround, tiltBlink, exhale, closeUpShy }
+enum _AmbientGesture {
+  lookUp,
+  lookAround,
+  tiltBlink,
+  exhale,
+  closeUpShy,
+  leanEarListen,
+  confidentCheer,
+  snowMoment,
+}
 
 typedef _Variation = (Enum, String, double, double);
 typedef ArmPose = ({double upper, double forearm, double wrist});
@@ -108,6 +117,25 @@ class TrialMotion {
     'happy',
     1.55,
     1,
+  ));
+
+  static const leanEarListen = TrialMotion(MotionMoment.listen, 0, (
+    _AmbientGesture.leanEarListen,
+    'curious',
+    2.3,
+    .72,
+  ));
+  static const confidentCheer = TrialMotion(MotionMoment.celebrate, 0, (
+    _AmbientGesture.confidentCheer,
+    'happy',
+    2.25,
+    .82,
+  ));
+  static const snowMoment = TrialMotion(MotionMoment.refocus, 0, (
+    _AmbientGesture.snowMoment,
+    'relieved',
+    2.3,
+    .68,
   ));
 
   final MotionMoment moment;
@@ -279,7 +307,23 @@ class TrialMotion {
         0.0,
       ),
       _AmbientGesture.closeUpShy => (-.025, -.045, .068, .012, -.075),
+      _AmbientGesture.leanEarListen => (.02, .045, .20, -.10, -.10),
+      _AmbientGesture.confidentCheer => (
+        -.10 * (1 - _smooth(t / .24)) +
+            .15 * math.sin(math.pi * _smooth(t / .70)),
+        .035,
+        -.065,
+        .065,
+        .08,
+      ),
+      _AmbientGesture.snowMoment => (-.13, -.036, -.095, .025, .11),
     };
+    final cheer = gesture == _AmbientGesture.confidentCheer ? blend : 0.0;
+    final expressive =
+        gesture == _AmbientGesture.closeUpShy ||
+        gesture == _AmbientGesture.snowMoment ||
+        gesture == _AmbientGesture.leanEarListen ||
+        gesture == _AmbientGesture.confidentCheer;
     return (
       headPitch: pitch * blend,
       headYaw: yaw * blend,
@@ -287,9 +331,12 @@ class TrialMotion {
       chest: chest * blend,
       gaze: gaze * blend,
       left: (upper: -1.32, forearm: -.08, wrist: 0),
-      right: (upper: 1.32, forearm: -.08, wrist: 0),
-      expression:
-          intensity * blend * (gesture == _AmbientGesture.closeUpShy ? 1 : .56),
+      right: (
+        upper: 1.32 - .31 * cheer,
+        forearm: -.08 + 1.27 * cheer,
+        wrist: .20 * cheer,
+      ),
+      expression: intensity * blend * (expressive ? 1 : .56),
     );
   }
 

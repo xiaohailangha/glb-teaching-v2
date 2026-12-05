@@ -25,6 +25,7 @@ import 'trial_feedback_bank.dart';
 import 'trial_classroom_effects.dart';
 import 'trial_memory.dart';
 import 'trial_voice_postcard.dart';
+import 'trial_voice_capsule.dart';
 
 enum LessonPhase {
   preparing,
@@ -74,6 +75,11 @@ class LessonSession extends LessonController {
     this.classroomEffects,
     this.memory,
     this.previewReunion = false,
+    this.voiceCapsule,
+    this.previewCapsule = false,
+    this.inSnow,
+    this.snowChance,
+    this.snowMomentDelay = const Duration(milliseconds: 1100),
     this.onSnowEasterEgg,
     this.idleNudgeDelay = const Duration(milliseconds: 7500),
     this.wordPlaybackGap = const Duration(milliseconds: 800),
@@ -173,7 +179,19 @@ class LessonSession extends LessonController {
   Timer? _highFive;
   String? _highFiveStep;
   TrialVoicePostcard? bestPostcard;
-  bool postcardPlaying = false;
+  bool postcardPlaying = false, capsulePlaying = false;
+  final TrialVoiceCapsule? voiceCapsule;
+  final bool previewCapsule;
+  TrialVoiceComparison? voiceComparison;
+  int _capsuleEpoch = 0, _capsuleSequence = 0, _displayedComparison = 0;
+  Timer? _capsuleGapTimer;
+  Completer<void>? _capsuleGap;
+  final bool Function()? inSnow;
+  final double Function()? snowChance;
+  final Duration snowMomentDelay;
+  final _snowChecked = <String>{};
+  Timer? _snowMomentTimer;
+  int _snowMoments = 0, _confidentPraises = 0;
   int _openFailures = 0;
   int _consecutive = 0;
   bool _opened = false, _reviewRequested = false;
@@ -370,6 +388,11 @@ class LessonSession extends LessonController {
     _retriedThisRun.clear();
     _highFived.clear();
     bestPostcard = null;
+    voiceComparison = null;
+    _capsuleEpoch++;
+    _capsuleSequence = _displayedComparison = 0;
+    _confidentPraises = _snowMoments = 0;
+    _snowChecked.clear();
     _reunion = memory
         ?.enter(preview: previewReunion)
         .timeout(const Duration(milliseconds: 350), onTimeout: () => false);
@@ -612,6 +635,8 @@ class LessonSession extends LessonController {
     _stopIdleAlive();
     _idleNudge?.cancel();
     _idleNudge = null;
+    _snowMomentTimer?.cancel();
+    _snowMomentTimer = null;
   }
 
   void _scheduleIdleNudge() {
@@ -634,6 +659,40 @@ class LessonSession extends LessonController {
       return;
     }
     _idleNudge = Timer(idleNudgeDelay, () => unawaited(_nudge(generation, id)));
+    if ((_nudgesByStep[id] ?? 0) == 1 &&
+        _snowMoments < 2 &&
+        !_snowChecked.contains(id) &&
+        inSnow?.call() == true) {
+      _snowMomentTimer = Timer(
+        snowMomentDelay,
+        () => _trySnowMoment(generation, id),
+      );
+    }
+  }
+
+  void _trySnowMoment(int generation, String id) {
+    _snowMomentTimer = null;
+    if (!_current(generation) ||
+        !waiting ||
+        _pauseReasons.isNotEmpty ||
+        _heardInWindow ||
+        _micRaised ||
+        _activeClip != null ||
+        _player.playing ||
+        !speaking.canIdleNudge ||
+        inSnow?.call() != true ||
+        id != currentStep['id'] ||
+        _snowMoments >= 2 ||
+        !_snowChecked.add(id))
+      return;
+    if ((snowChance?.call() ?? _idleRandom.nextDouble()) >= .24) return;
+    final clip = _nextFeedback('snowAmbientChat');
+    if (clip == null) return;
+    _snowMoments++;
+    _cancelIdleNudge();
+    unawaited(
+      _playSamePromptFeedback(clip, generation, purpose: 'snow-ambient'),
+    );
   }
 
   Future<void> _nudge(int generation, String id) async {
@@ -710,6 +769,9 @@ class LessonSession extends LessonController {
         : null;
     notifyListeners();
     if (purpose == 'idle-nudge') _act(MotionMoment.refocus);
+    if (purpose == 'snow-ambient') {
+      avatar.trialReact('snow-ambient', motion: TrialMotion.snowMoment);
+    }
     try {
       if (clip != null) await _playVoice(clip, purpose: purpose);
       await _player.drainOutput();
@@ -1048,7 +1110,7 @@ class LessonSession extends LessonController {
       return;
     }
     final recovered = result.passed && _retryPending.remove(id);
-    Map<String, dynamic>? comeback;
+    Map<String, dynamic>? comeback, confident;
     if (result.passed) {
       final newlyPassed = passed.add(id);
       final firstPass = !_retriedThisRun.contains(id) && !result.supported;
@@ -1057,16 +1119,26 @@ class LessonSession extends LessonController {
           (memory?.clearOnFirstPass(courseId, id) ?? false)) {
         comeback = _nextFeedback('comebackVictory');
       }
+      if (newlyPassed &&
+          firstPass &&
+          comeback == null &&
+          result.meanMicLevel >= .42 &&
+          _confidentPraises < 2) {
+        confident = _nextFeedback('confidentPraise');
+        if (confident != null) _confidentPraises++;
+      }
       if (result.postcard case final sample?) {
         final open = currentStep['practice']?['mode'] == 'open';
         final score = sample.score - (open && !firstPass ? 8 : 0);
+        final recorded = TrialVoicePostcard(
+          sample.wavBytes,
+          sample.text,
+          score,
+        );
         if (bestPostcard == null || score > bestPostcard!.score) {
-          bestPostcard = TrialVoicePostcard(
-            sample.wavBytes,
-            sample.text,
-            score,
-          );
+          bestPostcard = recorded;
         }
+        unawaited(_considerCapsule(id, recorded));
       }
       final effects = classroomEffects;
       if (effects != null) {
@@ -1137,13 +1209,20 @@ class LessonSession extends LessonController {
       if (_closed || generation != _generation) return;
       final nextIndex = _stepIndex + 1;
       final encouragement = result.passed
-          ? comeback ?? _addressableFeedback('correct', LeoMoment.encouragement)
+          ? comeback ??
+                confident ??
+                _addressableFeedback('correct', LeoMoment.encouragement)
           : _nextFeedback('deferred');
       if (encouragement != null) {
         try {
+          if (confident != null && !_highFived.contains(id)) {
+            _pendingReaction = null;
+            avatar.trialReact('confident', motion: TrialMotion.confidentCheer);
+          }
           await _playVoice(
             encouragement,
-            addressMoment: result.passed && comeback == null
+            addressMoment:
+                result.passed && comeback == null && confident == null
                 ? LeoMoment.encouragement
                 : null,
           );
@@ -1192,6 +1271,9 @@ class LessonSession extends LessonController {
     final uncertain =
         result.words.isEmpty && !result.confirmed && fullTargetHeard;
     final publicDeck = _publicDeck;
+    final soft = result.meanMicLevel >= .02 && result.meanMicLevel < .14;
+    final softGuide = soft ? _nextFeedback('softVoiceEncourage') : null;
+    Map<String, dynamic>? unclear() => softGuide ?? _nextFeedback('unclear');
     final guide = openRetry
         ? switch (_openFailures) {
             1 =>
@@ -1205,16 +1287,15 @@ class LessonSession extends LessonController {
             _ => _nextFeedback('openDemo', deck: publicDeck ?? _openRetryDeck),
           }
         : uncertain
-        ? _nextFeedback('uncertain') ?? _nextFeedback('unclear')
+        ? _nextFeedback('uncertain') ?? unclear()
         : clip != null
         ? _nextFeedback('wordCorrection') ??
               (_publicDeck == null ? _nextFeedback('wordFocus') : null)
         : practice['mode'] == 'open' &&
               result.confirmed &&
               result.transcript.trim().isNotEmpty
-        ? _feedback.openHint(practice['feedbackKey'] as String?) ??
-              _nextFeedback('unclear')
-        : _nextFeedback('unclear');
+        ? _feedback.openHint(practice['feedbackKey'] as String?) ?? unclear()
+        : unclear();
     final corrected = practice['mode'] == 'repeat' && result.confirmed;
     if (!openRetry &&
         !corrected &&
@@ -1267,6 +1348,10 @@ class LessonSession extends LessonController {
       kind: 'retry',
     );
     phase = LessonPhase.feedback;
+    if (soft) {
+      _pendingReaction = null;
+      avatar.trialReact('soft-voice', motion: TrialMotion.leanEarListen);
+    }
     notifyListeners();
     unawaited(() async {
       try {
@@ -1276,6 +1361,13 @@ class LessonSession extends LessonController {
         }
         if (needsDemo && fullExpression == null) {
           throw StateError('完整示范声音未能准备好，请重试本段');
+        }
+        if (softGuide != null && !identical(guide, softGuide)) {
+          try {
+            if (!await _playVoice(softGuide, purpose: 'soft-voice')) return;
+          } catch (_) {
+            if (!_current(generation)) return;
+          }
         }
         if (guide != null) {
           try {
@@ -1622,41 +1714,87 @@ class LessonSession extends LessonController {
       _playPreview(clip, lookAtText: true);
   }
 
-  void togglePostcard() {
-    final sample = bestPostcard;
-    if (_closed ||
-        phase != LessonPhase.complete ||
-        reviewPage != 0 ||
-        sample == null)
+  Future<void> _considerCapsule(String step, TrialVoicePostcard sample) async {
+    final capsule = voiceCapsule;
+    if (capsule == null) return;
+    final sequence = ++_capsuleSequence, epoch = _capsuleEpoch;
+    final pair = await capsule.consider(
+      courseId,
+      step,
+      sample,
+      preview: previewCapsule,
+    );
+    if (pair == null ||
+        _closed ||
+        epoch != _capsuleEpoch ||
+        sequence <= _displayedComparison)
       return;
-    if (postcardPlaying) {
-      _stopReviewPlayback();
+    _displayedComparison = sequence;
+    voiceComparison = pair;
+    notifyListeners();
+  }
+
+  void togglePostcard() {
+    if (bestPostcard case final sample?)
+      _playPrivateReview([sample], capsule: false);
+  }
+
+  void toggleVoiceCapsule() {
+    if (voiceComparison case final pair?) {
+      _playPrivateReview([
+        pair.beforePostcard,
+        pair.afterPostcard,
+      ], capsule: true);
+    }
+  }
+
+  void _playPrivateReview(
+    List<TrialVoicePostcard> samples, {
+    required bool capsule,
+  }) {
+    if (_closed || phase != LessonPhase.complete || reviewPage != 0) return;
+    final toggledOff = capsule ? capsulePlaying : postcardPlaying;
+    _stopReviewPlayback();
+    if (toggledOff) {
       notifyListeners();
       return;
     }
-    _stopReviewPlayback();
     _interruptClosing();
     final serial = ++_previewSerial;
-    postcardPlaying = true;
+    postcardPlaying = !capsule;
+    capsulePlaying = capsule;
+    bool current() => !_closed && serial == _previewSerial;
     notifyListeners();
     unawaited(() async {
       try {
-        if (!await (_summaryAudioReady ?? Future.value(false)) ||
-            _closed ||
-            serial != _previewSerial)
+        if (!await (_summaryAudioReady ?? Future.value(false)) || !current())
           return;
         _player.usePlaybackSession();
-        await _player.play({
-          'id': 'learner-postcard',
-          'board': Map<String, dynamic>.from(boardState.board.value),
-          'audio': {'sha256': 'local-review-postcard'},
-          'localPostcardWav': sample.normalizedWav(),
-        });
+        for (final (index, sample) in samples.indexed) {
+          if (index > 0) {
+            final gap = _capsuleGap = Completer<void>();
+            _capsuleGapTimer = Timer(
+              const Duration(milliseconds: 350),
+              gap.complete,
+            );
+            await gap.future;
+            if (!current()) return;
+            _capsuleGap = null;
+            _capsuleGapTimer = null;
+          }
+          final played = await _player.play({
+            'id': capsule ? 'learner-capsule-$index' : 'learner-postcard',
+            'board': Map<String, dynamic>.from(boardState.board.value),
+            'audio': {'sha256': 'local-review-postcard'},
+            'localPostcardWav': sample.normalizedWav(),
+          });
+          if (!current() || !played) return;
+        }
       } catch (_) {
         // Local playback is optional.
       } finally {
-        if (!_closed && serial == _previewSerial) {
-          postcardPlaying = false;
+        if (current()) {
+          postcardPlaying = capsulePlaying = false;
           notifyListeners();
         }
       }
@@ -1664,9 +1802,16 @@ class LessonSession extends LessonController {
   }
 
   void _stopReviewPlayback() {
-    if (!vocabularyPlaying && !_reviewPreviewPlaying && !postcardPlaying)
+    if (!vocabularyPlaying &&
+        !_reviewPreviewPlaying &&
+        !postcardPlaying &&
+        !capsulePlaying)
       return;
-    postcardPlaying = false;
+    postcardPlaying = capsulePlaying = false;
+    _capsuleGapTimer?.cancel();
+    _capsuleGapTimer = null;
+    if (_capsuleGap case final gap? when !gap.isCompleted) gap.complete();
+    _capsuleGap = null;
     if (_reviewPreviewPlaying) _summarySpeaking = false;
     _previewSerial++;
     vocabularyPlaying = _reviewPreviewPlaying = false;
@@ -1816,6 +1961,8 @@ class LessonSession extends LessonController {
     _pokeThrottle?.cancel();
     _closeHighFive();
     bestPostcard = null;
+    voiceComparison = null;
+    _capsuleEpoch++;
     if (_closed) return;
     _closed = true;
     _cancelIdleNudge();

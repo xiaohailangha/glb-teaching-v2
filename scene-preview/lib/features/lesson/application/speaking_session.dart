@@ -28,6 +28,7 @@ class SpeakingResult {
     this.stepId,
     this.attemptId,
     this.postcard,
+    this.meanMicLevel = 0,
   });
   final bool passed, confirmed, deferred, supported;
   final String hint;
@@ -38,6 +39,7 @@ class SpeakingResult {
   final bool snowEasterEgg, comfortEasterEgg;
   final String? lessonId, stepId, attemptId;
   final TrialVoicePostcard? postcard;
+  final double meanMicLevel;
 }
 
 typedef SpeakingReaderFactory = AutomaticReader Function(
@@ -410,6 +412,7 @@ class SpeakingSession {
             utterance.answerGeneration != _generation))
       return;
     final generation = _generation, practice = _practice!;
+    final meanMicLevel = utterance?.meanMicLevel ?? 0.0;
     // Credit barge-in at real VAD onset, even if the teacher finishes before
     // the learner's utterance ends or cloud assessment returns.
     final wasEarly = _utteranceEarly ?? _early;
@@ -530,6 +533,7 @@ class SpeakingSession {
             supported: _supported,
             hint: response['hint'] as String? ?? '',
             replyKey: replyKey,
+            meanMicLevel: meanMicLevel,
             transcript: finalTranscript,
             postcard: pass
                 ? postcard(
@@ -588,6 +592,7 @@ class SpeakingSession {
               judgement['confirmed'] == true,
           hint: judgement['hint'] as String? ?? '',
           words: marks,
+          meanMicLevel: meanMicLevel,
           transcript: finalTranscript,
           postcard: pass
               ? postcard(target, TrialVoicePostcard.repeatScore(response) ?? 80)

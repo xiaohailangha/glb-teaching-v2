@@ -685,6 +685,7 @@ class TrialReader extends AutomaticReader {
     // a PCM copy unless a successful answer requests it for local playback.
     final pcm = onTrialUtterance == null ? neuralGate.buffered : null;
     final recordedBytes = neuralGate.bufferedBytes;
+    final meanMicLevel = neuralGate.meanMicLevel;
     final receiptFuture = _sealedReceipt?.future;
     final turnLesson = _turnLesson, turnStep = _turnStep, target = text;
     final answerGeneration = _turnAnswerGeneration;
@@ -735,6 +736,7 @@ class TrialReader extends AutomaticReader {
             stepId: turnStep,
             answerGeneration: answerGeneration,
             target: target,
+            meanMicLevel: meanMicLevel,
             timings: lastCaptureTimings.cast<String, int>(),
             readLocalPcm: () =>
                 !_closed && token == _cleanup ? neuralGate.buffered : null,
