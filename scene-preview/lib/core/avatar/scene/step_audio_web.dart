@@ -162,8 +162,13 @@ class StepAudioPlayer {
     Future<Uint8List> Function() load,
     bool Function() current, {
     String? addressHash,
+    bool predecoded = false,
   }) async {
-    final buffer = await _feedbackBuffer(hash, load);
+    final existing = predecoded ? _feedbackMedia.get(hash) : null;
+    if (predecoded && existing == null) {
+      throw StateError('可选反馈缓冲已释放');
+    }
+    final buffer = existing ?? await _feedbackBuffer(hash, load);
     if (_closed || !current()) return null;
     await pause();
     if (_closed || !current()) return null;

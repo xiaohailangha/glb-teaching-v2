@@ -221,7 +221,7 @@ class _AvatarViewState extends State<AvatarView>
                           effects?.magic.value ??
                           (_magicPreview == null
                               ? null
-                              : (kind: _magicPreview!, serial: 0));
+                              : (kind: _magicPreview, serial: 0));
                       if (event == null) return const SizedBox.shrink();
                       return TrialMagicParticles(
                         key: ValueKey(event),

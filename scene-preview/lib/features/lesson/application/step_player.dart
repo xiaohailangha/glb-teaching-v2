@@ -138,6 +138,17 @@ class StepPlayer {
     }
   }
 
+  Future<Uint8List> prepareOptionalFeedback(Map<String, dynamic> clip) async {
+    final audio = clip['audio'] as Map;
+    final bytes = await feedbackBank!.read(audio);
+    if (_closed) throw StateError('课程声音已释放');
+    await _audio.prepareFeedbackMedia(
+      audio['sha256'] as String,
+      () async => bytes,
+    );
+    return bytes;
+  }
+
   Future<void> warmFeedback() async {
     final bank = feedbackBank;
     if (bank == null || _closed) return;
@@ -365,6 +376,7 @@ class StepPlayer {
     final publicFeedback =
         feedbackBank != null && step['publicFeedback'] == true;
     final addressBytes = step['verifiedAddressBytes'] as Uint8List?;
+    final feedbackBytes = step['verifiedFeedbackBytes'] as Uint8List?;
     final localWav = step['localPostcardWav'] as Uint8List?;
     if (!_prepared ||
         (!publicFeedback &&
@@ -391,9 +403,12 @@ class StepPlayer {
           _audio
               .setFeedbackMedia(
                 hash,
-                () => feedbackBank!.read(audio),
+                feedbackBytes == null
+                    ? () => feedbackBank!.read(audio)
+                    : () async => feedbackBytes,
                 stillCurrent,
                 addressHash: prefix?.hash,
+                predecoded: feedbackBytes != null,
               )
               .timeout(const Duration(seconds: 4))
               .then((mix) {

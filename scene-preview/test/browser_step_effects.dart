@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:snow_speaks/core/avatar/scene/step_audio_web.dart';
+import 'package:snow_speaks/core/avatar/scene/step_audio.dart';
 import 'package:snow_speaks/core/avatar/scene/step_playback_contract.dart';
 import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
 import 'package:snow_speaks/features/lesson/application/step_haptics.dart';

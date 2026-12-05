@@ -29,6 +29,7 @@ class StepAudioPlayer {
     Future<Uint8List> Function() load,
     bool Function() current, {
     String? addressHash,
+    bool predecoded = false,
   }) async {
     final bytes = await load();
     if (!_closed && current()) await setVerifiedMedia(bytes, hash);

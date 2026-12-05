@@ -49,6 +49,8 @@ class _Play {
 class _Player extends Fake implements StepPlayer {
   final plays = <_Play>[];
   final cached = <Map<String, dynamic>>[];
+  final optionalPrepared = <String>[];
+  Future<Uint8List>? optionalMedia;
   final failingIds = <String>{};
   bool autoStart = true, prefixReady = true;
   @override
@@ -115,6 +117,12 @@ class _Player extends Fake implements StepPlayer {
   Future<void> unlock() async {}
   @override
   Future<void> warmFeedback() async {}
+  @override
+  Future<Uint8List> prepareOptionalFeedback(Map<String, dynamic> clip) async {
+    optionalPrepared.add(clip['id'] as String);
+    return await optionalMedia ?? Uint8List(0);
+  }
+
   @override
   void useDuplexSession() {
     if (route != 'play-and-record') {
@@ -592,6 +600,117 @@ TrialFeedbackBank _testBank(Map<String, dynamic> pools) => TrialFeedbackBank(
 )..deck = TrialFeedbackDeck(pools);
 
 void main() {
+  for (final shardArrives in [false, true]) {
+    testWidgets(
+      shardArrives
+          ? 'slow optional MP3 has the remainder of the 1200 ms budget'
+          : 'slow optional shard expires at 1200 ms without consuming the clip',
+      (tester) async {
+        final shard = Completer<http.Response>();
+        final media = Completer<Uint8List>();
+        final files = <String, List<int>>{};
+        Map<String, Object> store(String path, Object value) {
+          final bytes = files[path] = utf8.encode(jsonEncode(value));
+          return {
+            'path': path,
+            'bytes': bytes.length,
+            'sha256': sha256.convert(bytes).toString(),
+          };
+        }
+
+        final descriptor = store('feedback-pools.json', {
+          'schema': 'snow-speaks.step-feedback-pools/2',
+          'pools': {
+            for (final category in TrialFeedbackBank.coreCategories)
+              category: [],
+          },
+          'lazyPools': {
+            for (final category in TrialFeedbackBank.categories)
+              if (!TrialFeedbackBank.coreCategories.contains(category))
+                category: store('pools/$category.json', {
+                  'schema': 'snow-speaks.step-feedback-category/1',
+                  'category': category,
+                  'clips': [
+                    if (category == 'leoPoke')
+                      {
+                        ..._audio('poke-one'),
+                        'audio': {'sha256': 'poke-one'},
+                        'visemes': [0, 0, .125, 7],
+                      },
+                  ],
+                }),
+          },
+        });
+        final client = MockClient((request) async {
+          final path = request.url.path.substring('/assets/'.length);
+          if (path == 'pools/leoPoke.json') return shard.future;
+          return http.Response.bytes(files[path]!, 200);
+        });
+        final bank = TrialFeedbackBank(
+          RemoteStepAssetReader(
+            Uri.parse('https://example.test/assets/'),
+            client: client,
+          ),
+        );
+        addTearDown(bank.dispose);
+        addTearDown(client.close);
+        await bank.load(descriptor);
+
+        final rig = _Rig([_practice('turn')], feedbackBank: bank);
+        addTearDown(rig.dispose);
+        rig.player.optionalMedia = media.future;
+        await rig.session.start();
+        expect(rig.session.waiting, isTrue);
+        final effectsBefore = rig.player.events
+            .where((event) => event.startsWith('effect:micReady'))
+            .length;
+        rig.session.pokeLeo(LeoPokeZone.head);
+        expect(rig.speaking.active.value, isFalse);
+        expect(rig.haptics.effects.last, StepEffect.pass);
+        await tester.pump(const Duration(milliseconds: 700));
+        if (shardArrives) {
+          shard.complete(
+            http.Response.bytes(files['pools/leoPoke.json']!, 200),
+          );
+          await tester.pump();
+          expect(rig.player.optionalPrepared, ['poke-one']);
+        }
+        await tester.pump(const Duration(milliseconds: 499));
+        expect(rig.speaking.active.value, isFalse);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(rig.session.waiting, isTrue);
+        expect(rig.speaking.active.value, isTrue);
+        expect(rig.player.plays, isEmpty);
+        expect(
+          rig.player.events.where(
+            (event) => event.startsWith('effect:micReady'),
+          ),
+          hasLength(effectsBefore),
+        );
+
+        if (!shardArrives) {
+          shard.complete(
+            http.Response.bytes(files['pools/leoPoke.json']!, 200),
+          );
+        }
+        media.complete(Uint8List(1));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          rig.player.plays,
+          isEmpty,
+          reason: 'late optional audio must never play',
+        );
+        rig.session.pokeLeo(LeoPokeZone.body);
+        await tester.pump();
+        expect(rig.player.plays.single.id, 'poke-one');
+        rig.player.plays.single.finish();
+        await tester.pump();
+        expect(rig.speaking.active.value, isTrue);
+        rig.closeSession();
+      },
+    );
+  }
+
   test('idle nudges suspend capture, wait out audio and stop after two on the same prompt', () async {
     final rig = _Rig(
       [_practice('turn')],

@@ -76,14 +76,18 @@ class SpeechPlayer extends AudioPlayer {
   }
 }
 
+// just_audio uses this stream to play the learner WAV directly from memory.
+// ignore: experimental_member_use
 class _MemoryWavSource extends StreamAudioSource {
   _MemoryWavSource(this.bytes);
   final Uint8List bytes;
 
   @override
+  // ignore: experimental_member_use
   Future<StreamAudioResponse> request([int? start, int? end]) async {
     final from = start ?? 0;
     final to = end ?? bytes.length;
+    // ignore: experimental_member_use
     return StreamAudioResponse(
       sourceLength: bytes.length,
       contentLength: to - from,

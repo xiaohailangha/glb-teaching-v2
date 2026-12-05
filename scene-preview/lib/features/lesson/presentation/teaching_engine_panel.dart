@@ -544,7 +544,7 @@ class TeachingEnginePanel extends StatelessWidget {
                         tag('已暂停', t)
                       else if (card?['hasSpeechTarget'] == true &&
                           !summary &&
-                          card?['answerLane'] != true)
+                          card['answerLane'] != true)
                         SizedBox(width: 42, child: _Listening(controller: c)),
                     ],
                   ),
@@ -575,7 +575,7 @@ class TeachingEnginePanel extends StatelessWidget {
                         : Alignment.topLeft,
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(
-                        'board-entrance-${card!['id']}-${card['repair'] != null}',
+                        'board-entrance-${card['id']}-${card['repair'] != null}',
                       ),
                       tween: Tween(begin: 0, end: 1),
                       duration:

@@ -3,8 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_scene/src/widgets/scene_tick_clock.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
-import 'package:snow_speaks/features/lesson/domain/course_catalog.dart';
-import 'package:snow_speaks/features/lesson/presentation/learning_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/ipa_text.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_navigation.dart';

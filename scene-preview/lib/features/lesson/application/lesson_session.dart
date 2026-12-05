@@ -692,14 +692,22 @@ class LessonSession extends LessonController {
   }
 
   Future<void> _snowMoment(int generation, String id) async {
-    if (_preparePool('snowAmbientChat') case final load?) await load;
-    if (!_idleStillCurrent(generation, id) || inSnow?.call() != true) return;
-    final clip = _nextFeedback('snowAmbientChat');
-    if (clip == null) return;
+    final voice = await _preparePromptVoice(
+      generation,
+      category: 'snowAmbientChat',
+    );
+    if (voice == null) return;
+    if (!_idleStillCurrent(generation, id) || inSnow?.call() != true) {
+      _discardPromptClip(voice.clip);
+      return;
+    }
     _snowMoments++;
     _cancelIdleNudge();
-    unawaited(
-      _playSamePromptFeedback(clip, generation, purpose: 'snow-ambient'),
+    await _playSamePromptFeedback(
+      voice.clip,
+      generation,
+      purpose: 'snow-ambient',
+      feedbackBytes: voice.bytes,
     );
   }
 
@@ -714,12 +722,22 @@ class LessonSession extends LessonController {
 
   Future<void> _nudge(int generation, String id) async {
     if (!_idleStillCurrent(generation, id)) return;
-    if (_preparePool('idleNudge') case final load?) await load;
-    if (!_idleStillCurrent(generation, id)) return;
-    final nudge = _nextFeedback('idleNudge');
-    if (nudge == null) return;
+    final voice = await _preparePromptVoice(generation, category: 'idleNudge');
+    if (!_idleStillCurrent(generation, id)) {
+      _discardPromptClip(voice?.clip);
+      return;
+    }
+    if (voice == null) {
+      _scheduleIdleNudge();
+      return;
+    }
     _nudgesByStep.update(id, (count) => count + 1, ifAbsent: () => 1);
-    await _playSamePromptFeedback(nudge, generation, purpose: 'idle-nudge');
+    await _playSamePromptFeedback(
+      voice.clip,
+      generation,
+      purpose: 'idle-nudge',
+      feedbackBytes: voice.bytes,
+    );
   }
 
   void pokeLeo(LeoPokeZone zone) {
@@ -783,16 +801,50 @@ class LessonSession extends LessonController {
     return true;
   }
 
+  void _discardPromptClip(Map<String, dynamic>? clip) {
+    _voiceChoices.remove(clip);
+    _publicChoices.remove(clip);
+  }
+
+  Future<({Map<String, dynamic> clip, Uint8List? bytes})?> _preparePromptVoice(
+    int generation, {
+    required String category,
+    Map<String, dynamic>? knownClip,
+  }) async {
+    Map<String, dynamic>? reserved = knownClip;
+    var expired = false;
+    try {
+      return await (() async {
+        if (knownClip == null) {
+          if (_preparePool(category) case final load?) await load;
+        }
+        if (expired || !_current(generation)) return null;
+        final clip = reserved = knownClip ?? _nextFeedback(category);
+        if (clip == null) return null;
+        final bytes = _publicChoices.containsKey(clip)
+            ? await _player.prepareOptionalFeedback(clip)
+            : null;
+        if (expired || !_current(generation)) return null;
+        return (clip: clip, bytes: bytes);
+      })().timeout(const Duration(milliseconds: 1200));
+    } catch (_) {
+      expired = true;
+      _discardPromptClip(reserved);
+      return null;
+    }
+  }
+
   Future<void> _playSamePromptFeedback(
     Map<String, dynamic>? clip,
     int generation, {
     required String purpose,
     String? category,
+    Uint8List? feedbackBytes,
     TrialMotion? pokeMotion,
   }) async {
     final token = speaking.suspendForModel();
     phase = LessonPhase.feedback;
-    // Fire on the tap's stack, after muting capture but before media loading.
+    // A poke reacts on the tap's stack, before any optional media request.
     if (pokeMotion != null) avatar.trialReact('poke', motion: pokeMotion);
     final pokeHaptic = pokeMotion != null && _hapticsEnabled
         ? _haptics.play(StepEffect.pass).catchError((Object _) {})
@@ -802,22 +854,41 @@ class LessonSession extends LessonController {
     if (purpose == 'snow-ambient') {
       avatar.trialReact('snow-ambient', motion: TrialMotion.snowMoment);
     }
+    var attemptedPlayback = false;
     try {
       if (category != null) {
-        if (_preparePool(category) case final load?) await load;
+        final voice = await _preparePromptVoice(
+          generation,
+          category: category,
+          knownClip: clip,
+        );
         if (!_current(generation)) return;
-        clip = _nextFeedback(category);
+        clip = voice?.clip;
+        feedbackBytes = voice?.bytes;
       }
-      if (clip != null) await _playVoice(clip, purpose: purpose);
-      await _player.drainOutput();
+      if (clip != null) {
+        attemptedPlayback = true;
+        await _playVoice(clip, purpose: purpose, feedbackBytes: feedbackBytes);
+      } else if (purpose == 'snow-easter-egg') {
+        _smileAtSnow();
+      } else if (purpose == 'comfort-easter-egg') {
+        _act(MotionMoment.support);
+      }
     } catch (_) {
-      // A missing optional prompt cannot close the next answer window.
+      // Optional feedback must never close the answer window.
     }
+    if (attemptedPlayback && _current(generation)) await _player.drainOutput();
     await pokeHaptic;
     if (!_current(generation)) return;
     if (purpose == 'slow-demo') _resetLeoCloseUp();
     try {
-      if (!await _cueForAnswer(generation, invite: false)) return;
+      if (!await _cueForAnswer(
+        generation,
+        invite: false,
+        cue: attemptedPlayback || category == null,
+      )) {
+        return;
+      }
       phase = LessonPhase.waiting;
       await speaking.resumeAfterModel(token);
       if (!_current(generation)) return;
@@ -854,13 +925,18 @@ class LessonSession extends LessonController {
     ]);
   }
 
-  Future<bool> _cueForAnswer(int generation, {bool invite = true}) async {
+  Future<bool> _cueForAnswer(
+    int generation, {
+    bool invite = true,
+    bool cue = true,
+  }) async {
     while (_current(generation)) {
       if (_pauseReasons.isNotEmpty) await _pauseRelease?.future;
       if (!_current(generation)) return false;
       if (_pauseReasons.isNotEmpty) continue;
       final pauseEpoch = _pauseEpoch;
       _heardInWindow = false;
+      if (!cue) return true;
       _player.useDuplexSession();
       if (invite) _act(MotionMoment.invite);
       // The reader stays muted until the last cue sample and output tail end.
@@ -1146,14 +1222,14 @@ class LessonSession extends LessonController {
       if (snow) onSnowEasterEgg?.call();
       final category = snow ? 'snowEasterEgg' : 'comfortEasterEgg';
       final load = _preparePool(category);
-      final reply = _nextFeedback(category);
-      if (load != null || reply != null) {
+      final clip = _nextFeedback(category);
+      if (load != null || clip != null) {
         _cancelIdleNudge();
         unawaited(
           _playSamePromptFeedback(
-            reply,
+            clip,
             _generation,
-            category: load == null ? null : category,
+            category: category,
             purpose: snow ? 'snow-easter-egg' : 'comfort-easter-egg',
           ),
         );
@@ -1609,6 +1685,7 @@ class LessonSession extends LessonController {
     Map<String, dynamic> clip, {
     LeoMoment? addressMoment,
     String purpose = 'feedback',
+    Uint8List? feedbackBytes,
   }) {
     final choice = _voiceChoices.remove(clip);
     final legacyMoment = _namedMoments.remove(clip);
@@ -1627,6 +1704,7 @@ class LessonSession extends LessonController {
         ...clip,
         if (audioBytes != null) 'verifiedAddressBytes': audioBytes,
         if (publicCategory != null) 'publicFeedback': true,
+        if (feedbackBytes != null) 'verifiedFeedbackBytes': feedbackBytes,
         if (prefix != null) 'addressPrefix': prefix,
         'board': Map<String, dynamic>.from(boardState.board.value),
       },

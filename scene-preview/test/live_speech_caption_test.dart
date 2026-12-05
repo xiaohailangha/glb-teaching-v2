@@ -3,7 +3,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snow_speaks/features/lesson/presentation/live_speech_caption.dart';
 import 'package:snow_speaks/features/lesson/presentation/trial_presentation.dart';
-import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 
 import 'support/classroom_fonts.dart';
 

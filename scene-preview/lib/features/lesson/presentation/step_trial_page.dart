@@ -91,7 +91,10 @@ class _StepTrialPageState extends State<StepTrialPage>
       RemoteStepAssetReader(_root, client: widget.auth.client);
   late final _feedbackBank = TrialFeedbackBank(_assetReader);
   StepAudioPlayer? _effectPreloader;
-  List<Map<String, dynamic>> _catalog = [];
+  List<Map<String, dynamic>>? _catalog;
+  Map? _feedbackDescriptor;
+  Future<void>? _feedbackRequest;
+  final _catalogView = ValueNotifier((loading: false, error: '', loaded: 0));
   Map<String, dynamic> _openRetryPools = const {};
   TrialFeedbackDeck? _openRetryDeck;
   final _lessons = <String, Map<String, dynamic>>{};
@@ -103,13 +106,12 @@ class _StepTrialPageState extends State<StepTrialPage>
   bool _addressesComplete = false;
   var _leoAddress = LeoClassroomAddress(trialMode: true);
   LessonSession? _session;
-  bool _loading = true, _overlay = false;
+  bool _overlay = false;
   bool _snowPortrait = false, _snowBackground = false;
   late final _snowPaused = widget.snowfallPaused ?? ValueNotifier<bool>(false);
   late final _classroomEffects =
       widget.classroomEffects ?? TrialClassroomEffects();
   late final _weather = widget.weather ?? TrialWeather(widget.auth);
-  String _loadError = '';
   String? _renderSettings;
 
   @override
@@ -132,80 +134,119 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   late final _settingsReady = _settings.load();
 
-  Future<void> _loadCatalog() async {
-    if (mounted)
-      setState(() {
-        _loading = true;
-        _loadError = '';
-      });
-    try {
-      final index =
-          jsonDecode(utf8.decode(await _assetReader.read('index.json'))) as Map;
-      final feedback = index['feedbackPools'];
-      if (feedback is Map) {
-        unawaited(
-          _feedbackBank
-              .load(feedback)
-              .then((_) {
-                if (!mounted) return;
-                if (_feedbackBank.effects.isNotEmpty) {
-                  final preloader = _effectPreloader ??= StepAudioPlayer();
-                  unawaited(StepPlayer.warmEffects(preloader, _feedbackBank));
-                }
-                _session?.warmFeedback();
-              })
-              .catchError((Object _) {}),
-        );
-      }
-      if (index['schema'] != 'snow-speaks.step-catalog/1' ||
-          index['lessons'] is! List)
-        throw const FormatException();
-      final entries = (index['lessons'] as List)
-          .map((value) => Map<String, dynamic>.from(value as Map))
-          .toList();
-      if (entries.isEmpty || entries.length > 3) {
-        throw const FormatException();
-      }
-      final loaded = <String, Map<String, dynamic>>{};
-      await Future.wait(
-        entries.map((entry) async {
-          final source = entry['url'] as String,
-              hash = entry['sha256'] as String;
-          final url = _root.resolve(source);
-          if (url.origin != _root.origin ||
-              !url.path.startsWith(_root.path) ||
-              !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) {
-            throw const FormatException();
-          }
-          final lesson = entry['bytes'] is int
-              ? LessonSession.decode(await _assetReader.verified(entry), hash)
-              : await LessonSession.load(widget.auth, url, hash: hash);
-          if (lesson['id'] != entry['id'] || loaded.containsKey(lesson['id'])) {
-            throw const FormatException();
-          }
-          loaded[lesson['id'] as String] = lesson;
-        }),
+  void _showCatalog({required bool loading, String error = ''}) {
+    if (!mounted) return;
+    setState(() {
+      _catalogView.value = (
+        loading: loading,
+        error: error,
+        loaded: _lessons.length,
       );
+    });
+  }
+
+  Future<void> _loadCatalog() async {
+    if (!mounted || _catalogView.value.loading) return;
+    _showCatalog(loading: true);
+    var error = '';
+    try {
+      if (_catalog == null) {
+        final index = jsonDecode(
+          utf8.decode(await _assetReader.read('index.json')),
+        ) as Map;
+        if (!mounted) return;
+        if (index['schema'] != 'snow-speaks.step-catalog/1' ||
+            index['lessons'] is! List) {
+          throw const FormatException();
+        }
+        final entries = (index['lessons'] as List)
+            .map((entry) => Map<String, dynamic>.from(entry as Map))
+            .toList();
+        final ids = entries
+            .map((entry) => entry['id'])
+            .whereType<String>()
+            .toSet();
+        if (entries.isEmpty ||
+            entries.length > 3 ||
+            entries.length != ids.length) {
+          throw const FormatException();
+        }
+        _openRetryPools = Map<String, dynamic>.from(
+          index['openRetryFeedback'] as Map? ?? {},
+        );
+        _openRetryDeck = TrialFeedbackDeck(_openRetryPools);
+        _catalog = entries;
+        final descriptor = index['feedbackPools'];
+        if (descriptor is Map) _feedbackDescriptor = descriptor;
+      }
+      _ensureFeedback();
       await _settingsReady;
       if (!mounted) return;
-      final retryPools = Map<String, dynamic>.from(
-        index['openRetryFeedback'] as Map? ?? {},
+      final entries = _catalog!;
+      await Future.wait(
+        entries
+            .where((entry) => !_lessons.containsKey(entry['id']))
+            .map(_loadCourse),
       );
-      setState(() {
-        _catalog = entries;
-        _lessons.addAll(loaded);
-        _openRetryPools = retryPools;
-        _openRetryDeck = TrialFeedbackDeck(retryPools);
-      });
-      _prefetchAddress();
+      if (_lessons.length < entries.length) {
+        error = _lessons.isEmpty ? '课程暂时未能加载。' : '部分课程暂时未能加载。';
+      }
     } catch (_) {
-      if (mounted) setState(() => _loadError = '课程暂时未能加载，请重试。');
+      error = '课程暂时未能加载。';
     } finally {
-      if (mounted) setState(() => _loading = false);
+      _showCatalog(loading: false, error: error);
     }
   }
 
-  String? get _addressLesson => _catalog.firstOrNull?['id'] as String?;
+  Future<void> _loadCourse(Map<String, dynamic> entry) async {
+    try {
+      final source = entry['url'] as String, hash = entry['sha256'] as String;
+      final url = _root.resolve(source);
+      if (url.origin != _root.origin ||
+          !url.path.startsWith(_root.path) ||
+          !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) {
+        throw const FormatException();
+      }
+      final lesson = entry['bytes'] is int
+          ? LessonSession.decode(await _assetReader.verified(entry), hash)
+          : await LessonSession.load(widget.auth, url, hash: hash);
+      final id = entry['id'] as String;
+      if (!mounted || lesson['id'] != id) return;
+      _lessons[id] = lesson;
+      _showCatalog(loading: true);
+      _prefetchAddress();
+    } catch (_) {
+      // The remaining course manifests can still complete independently.
+    }
+  }
+
+  void _ensureFeedback() {
+    final descriptor = _feedbackDescriptor;
+    if (!mounted ||
+        descriptor == null ||
+        _feedbackBank.deck != null ||
+        _feedbackRequest != null) {
+      return;
+    }
+    _feedbackRequest = _feedbackBank
+        .load(descriptor)
+        .then((_) {
+          if (!mounted) return;
+          if (_feedbackBank.effects.isNotEmpty) {
+            final preloader = _effectPreloader ??= StepAudioPlayer();
+            unawaited(StepPlayer.warmEffects(preloader, _feedbackBank));
+          }
+          _session?.warmFeedback();
+        })
+        .catchError((Object _) {
+          // Selection and retry are independent opportunities to recover.
+        })
+        .whenComplete(() {
+          _feedbackRequest = null;
+        });
+  }
+
+  String? get _addressLesson => _lessons.keys.firstOrNull;
 
   void _prefetchAddress() {
     final account = widget.account, id = _addressLesson;
@@ -305,6 +346,7 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   void _select(Map<String, dynamic> lesson) {
     unawaited(_settings.requestSpatialOnEntry());
+    _ensureFeedback();
     _prefetchAddress();
     final addressCache = _addressCache, addressLesson = _addressLesson;
     final old = _session;
@@ -370,67 +412,72 @@ class _StepTrialPageState extends State<StepTrialPage>
     try {
       await showDialog<void>(
         context: context,
-        builder: (dialogContext) => Dialog(
-          backgroundColor: const Color(0xFF484A49),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          '课程',
-                          style: TextStyle(color: Colors.white, fontSize: 22),
+        builder: (dialogContext) => ValueListenableBuilder(
+          valueListenable: _catalogView,
+          builder: (_, catalog, _) => Dialog(
+            backgroundColor: const Color(0xFF484A49),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 540),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            '课程',
+                            style: TextStyle(color: Colors.white, fontSize: 22),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '关闭',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close, color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (catalog.loading)
+                      const Text(
+                        '课程正在准备…',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    if (catalog.error.isNotEmpty) _catalogRetry(catalog.error),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            for (final entry
+                                in _catalog ?? const <Map<String, dynamic>>[])
+                              if (_lessons.containsKey(entry['id']))
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  selected: _session?.courseId == entry['id'],
+                                  selectedColor: accent,
+                                  textColor: Colors.white,
+                                  title: Text(entry['title'] as String),
+                                  trailing: _session?.courseId == entry['id']
+                                      ? const Icon(Icons.check, color: accent)
+                                      : null,
+                                  onTap: () {
+                                    final lesson = _lessons[entry['id']];
+                                    if (lesson == null) return;
+                                    Navigator.pop(dialogContext);
+                                    _select(lesson);
+                                  },
+                                ),
+                          ],
                         ),
                       ),
-                      IconButton(
-                        tooltip: '关闭',
-                        onPressed: () => Navigator.pop(dialogContext),
-                        icon: const Icon(Icons.close, color: Colors.white70),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (_catalog.isEmpty)
-                    Text(
-                      _loading ? '课程正在准备…' : _loadError,
-                      style: const TextStyle(color: Colors.white70),
                     ),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          for (final entry in _catalog)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              enabled: _lessons.containsKey(entry['id']),
-                              selected: _session?.courseId == entry['id'],
-                              selectedColor: accent,
-                              textColor: Colors.white,
-                              title: Text(entry['title'] as String),
-                              trailing: _session?.courseId == entry['id']
-                                  ? const Icon(Icons.check, color: accent)
-                                  : null,
-                              onTap: () {
-                                final lesson = _lessons[entry['id']];
-                                if (lesson == null) return;
-                                Navigator.pop(dialogContext);
-                                _select(lesson);
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -523,7 +570,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     children: [
       IconButton(
         tooltip: '课程',
-        onPressed: _loading ? null : _courses,
+        onPressed: _courses,
         icon: const Icon(Icons.auto_stories_outlined, color: Colors.white70),
       ),
       const SizedBox(width: 8),
@@ -532,6 +579,14 @@ class _StepTrialPageState extends State<StepTrialPage>
         onPressed: _showSettings,
         icon: const Icon(Icons.settings_outlined, color: Colors.white70),
       ),
+    ],
+  );
+
+  Widget _catalogRetry(String error) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(error, style: const TextStyle(color: Colors.white70)),
+      TextButton(onPressed: _loadCatalog, child: const Text('重试加载')),
     ],
   );
 
@@ -565,16 +620,9 @@ class _StepTrialPageState extends State<StepTrialPage>
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (_loadError.isNotEmpty) ...[
+                  if (_catalogView.value.error.isNotEmpty) ...[
                     const SizedBox(height: 14),
-                    Text(
-                      _loadError,
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                    TextButton(
-                      onPressed: _loading ? null : _loadCatalog,
-                      child: const Text('重新加载课程'),
-                    ),
+                    _catalogRetry(_catalogView.value.error),
                   ],
                 ],
               ),
@@ -619,6 +667,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _catalogView.dispose();
     _session?.dispose();
     if (widget.classroomEffects == null) {
       _classroomEffects.dispose();
