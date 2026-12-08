@@ -218,6 +218,29 @@ class Harness {
 }
 
 void main() {
+  test('wake uses the muted lease without sending grading PCM and yields to capture', () async {
+    final h = Harness();
+    addTearDown(h.reader.dispose);
+    final wakeFrames = <int>[];
+    h.reader.onWakeFrame = (pcm, _) => wakeFrames.add(pcm.first);
+    await h.start();
+    h.reader.playing = true;
+    h.vad.emit(33, .9);
+    expect(wakeFrames, [33]);
+    expect(h.transport.packets, isEmpty);
+    expect(
+      h.transport.controls.where((row) => row['type'] == 'start'),
+      isEmpty,
+    );
+    h.reader.setTeacherPlaying(true);
+    h.vad.emit(44, .9);
+    expect(wakeFrames, [33]);
+    h.reader.setTeacherPlaying(false);
+    h.reader.resumeCapture();
+    h.vad.emit(55, .9);
+    expect(wakeFrames, [33]);
+    expect(h.recorder.starts, 1);
+  });
   test('neural onset sends full half-second lead; cloud mid-pause does not cut the phrase', () async {
     final h = Harness();
     await h.start();

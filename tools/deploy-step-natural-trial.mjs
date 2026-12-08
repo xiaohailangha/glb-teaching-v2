@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {command,remote,upload} from './remote.mjs';
-import {addTrialWeatherRoute,rewriteTrialSnippet} from './step-natural-nginx.mjs';
+import {addTrialWakeRoute,addTrialWeatherRoute,rewriteTrialSnippet,trialWakeRoute} from './step-natural-nginx.mjs';
 import {checkTrialReleaseScope,formalPilotReleaseRoot,formalPilotRevision,readTrialAsset,readTrialMedia} from './step-trial-public-assets.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -63,14 +63,20 @@ const folder=options['baseline-dir'],baseline=await readJSON(path.join(folder,'r
 const protection=await readJSON(path.join(folder,'protection-baseline.json'));
 if(options.frontendOnly&&baseline.trialUpgrade?.backendContentSha256!==backend.contentSha256)throw Error('Frontend-only publication must use the exact live backend');
 const sameRevision=baseline.trialRelease.revision===release.revision;
-if(sameRevision&&(!options.frontendOnly||baseline.trialRelease.mainSha256===release.mainSha256))throw Error('A same-revision publication needs a new frontend with the exact live backend');
 const legacy=baseline.protection??baseline;
 const snippet='/etc/nginx/snippets/pillrill-glb-teaching.conf';
+const wakeRouting=sameRevision&&release.revision==='step-trial-20261201-v43'&&
+  !options.frontendOnly&&!!baseline.trialUpgrade&&
+  baseline.trialUpgrade.backendContentSha256!==backend.contentSha256&&
+  backend.files.some(row=>row.path==='services/trial-wake-http.mjs')&&
+  !baseline.nginx[snippet].includes(trialWakeRoute);
+if(sameRevision&&((!options.frontendOnly&&!wakeRouting)||baseline.trialRelease.mainSha256===release.mainSha256))throw Error('A same-revision publication requires a new frontend and the installed backend or the isolated V43 wake upgrade');
 const weatherRouting=release.revision==='step-trial-20261201-v27'&&baseline.trialRelease.revision==='step-trial-20261201-v26';
 if(weatherRouting&&(!baseline.trialUpgrade||options.frontendOnly))throw Error('Weather requires the isolated V26 backend upgrade');
 const nginx=weatherRouting?addTrialWeatherRoute(baseline.nginx[snippet]):
+  wakeRouting?addTrialWakeRoute(baseline.nginx[snippet]):
   baseline.trialUpgrade?baseline.nginx[snippet]:rewriteTrialSnippet(baseline.nginx[snippet]);
-const closed=rewriteTrialSnippet(baseline.nginx[snippet],{closed:true});
+const closed=rewriteTrialSnippet(wakeRouting?nginx:baseline.nginx[snippet],{closed:true});
 const inventory=[];
 async function walk(directory,relative=''){
   for(const entry of (await fs.readdir(directory,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))){
@@ -85,13 +91,13 @@ await walk(options.build);
 const webArchive=path.join(folder,'web.tar.gz');
 await command('tar',['-czf',webArchive,'-C',options.build,'.']);
 const manifest={schema:'snow-speaks.step-natural-publication/1',release,backend,media:media.files,neural,
-  nicknameCacheOnly:false,weatherRouting,frontendOnly:options.frontendOnly===true,
+  nicknameCacheOnly:false,weatherRouting,wakeRouting,frontendOnly:options.frontendOnly===true,
   trialUpgrade:baseline.trialUpgrade??null,
   verification,webFiles:inventory,webArchiveSha256:sha(await fs.readFile(webArchive)),
   baseline:{...protection,formalTree:baseline.formalTree,trialRelease:baseline.trialRelease,
     certificates:baseline.protection?.certificates??legacy.certificates,dataTree:legacy.dataTree,dependencies:legacy.dependencies,modelCors:legacy.modelCors},
   snippetPath:snippet,nginxOriginal:baseline.nginx[snippet],nginxCandidate:nginx,nginxClosed:closed,
-  intentionalConfigurationChanges:weatherRouting||!baseline.trialUpgrade?[snippet]:[],formalStaticAndBackendChangesAllowed:false};
+  intentionalConfigurationChanges:weatherRouting||wakeRouting||!baseline.trialUpgrade?[snippet]:[],formalStaticAndBackendChangesAllowed:false};
 await fs.writeFile(path.join(folder,'publication-manifest.json'),JSON.stringify(manifest,null,2)+'\n');
 await fs.writeFile(path.join(folder,'nginx.candidate.conf'),nginx);
 await fs.writeFile(path.join(folder,'nginx.closed.conf'),closed);

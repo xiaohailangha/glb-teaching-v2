@@ -38,6 +38,15 @@ export function addTrialWeatherRoute(original) {
   return prefix+body+'\n'+addedBlock('=',route,false)+suffix;
 }
 
+export const trialWakeRoute = '/api/auth/guided/trial-wake';
+export function addTrialWakeRoute(original) {
+  const [prefix,body,suffix]=splitTrialSnippet(original);
+  if(original.includes(trialWakeRoute))throw Error('Trial wake route already exists');
+  const location=addedBlock('=',trialWakeRoute,false).replace('client_max_body_size 64k;',
+    'client_max_body_size 128000;\n    client_body_buffer_size 128k;\n    proxy_request_buffering off;');
+  return prefix+body+'\n'+location+suffix;
+}
+
 export function rewriteTrialSnippet(original,{closed=false}={}) {
   const [prefix,body,suffix]=splitTrialSnippet(original);
   let next=body;
@@ -58,6 +67,12 @@ export function rewriteTrialSnippet(original,{closed=false}={}) {
       if(matches.length!==1||!matches[0][0].includes('proxy_pass http://127.0.0.1:5298;'))throw Error('Unexpected existing trial route: '+route);
       if(closed)next=next.replace(matches[0][0],addedBlock(modifier,route,true).trimEnd());
     } else next+='\n'+addedBlock(modifier,route,closed);
+  }
+  if(closed && next.includes(`location = ${trialWakeRoute} `)) {
+    const pattern=new RegExp('^  location = '+escape(trialWakeRoute)+' \\{\\n[\\s\\S]*?^  \\}', 'gm');
+    const existing=[...next.matchAll(pattern)];
+    if(existing.length!==1||!existing[0][0].includes('proxy_pass http://127.0.0.1:5298;'))throw Error('Unexpected existing trial wake route');
+    next=next.replace(existing[0][0],addedBlock('=',trialWakeRoute,true).trimEnd());
   }
   const result=prefix+next+suffix;
   const [newPrefix,,newSuffix]=splitTrialSnippet(result);

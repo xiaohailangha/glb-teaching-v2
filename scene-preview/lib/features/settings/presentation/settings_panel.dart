@@ -169,6 +169,13 @@ class _DisplayPreferences extends StatelessWidget {
             settings.haptics,
             (value) => settings.update(haptics: value),
           ),
+          const SizedBox(height: 12),
+          _toggle(
+            '随时唤醒 Leo',
+            'lesson-wake-leo',
+            settings.wakeLeo,
+            (value) => settings.update(wakeLeo: value),
+          ),
         ],
         if (settings.requestSpatialPermission != null) ...[
           const SizedBox(height: 12),

@@ -58,6 +58,7 @@ class TrialReader extends AutomaticReader {
   final neuralGate = NeuralUtteranceGate();
   final Future<void> Function(TrialUtterance)? onTrialUtterance;
   final void Function(double)? onMicLevel;
+  void Function(Uint8List, double)? onWakeFrame;
   int _lastMeterMs = -100;
   String _lessonVersion = '',
       _turnVersion = '',
@@ -510,6 +511,7 @@ class TrialReader extends AutomaticReader {
       _historyFloorSample / 16,
     );
     if (usable.isEmpty) return;
+    if (_muted && !busy) onWakeFrame?.call(usable, probability);
     _history.add(usable, endMs);
     if (_muted || busy || text.isEmpty || acceptsFrame?.call() == false) return;
     if (_transport?.connected != true) {

@@ -74,6 +74,7 @@ class AppSettings extends ChangeNotifier {
   bool showCaptions = true;
   bool soundEffects = true;
   bool haptics = true;
+  bool wakeLeo = true;
   bool _disposed = false;
   int _revision = 0;
   Future<void> _saveQueue = Future.value();
@@ -102,6 +103,7 @@ class AppSettings extends ChangeNotifier {
       showCaptions = store.getBool('lesson.showCaptions') ?? true;
       soundEffects = store.getBool('lesson.soundEffects') ?? true;
       haptics = store.getBool('lesson.haptics') ?? true;
+      wakeLeo = store.getBool('lesson.wakeLeo') ?? true;
       notifyListeners();
       unawaited(_requestPlatformRate().catchError((Object _) {}));
     } catch (_) {
@@ -115,6 +117,7 @@ class AppSettings extends ChangeNotifier {
     bool? captions,
     bool? soundEffects,
     bool? haptics,
+    bool? wakeLeo,
     bool? spatial,
     String? spatialNotice,
   }) async {
@@ -123,6 +126,7 @@ class AppSettings extends ChangeNotifier {
     showCaptions = captions ?? showCaptions;
     this.soundEffects = soundEffects ?? this.soundEffects;
     this.haptics = haptics ?? this.haptics;
+    this.wakeLeo = wakeLeo ?? this.wakeLeo;
     if (spatial != null) {
       spatialView = spatial;
       spatialViewNotice = spatialNotice;
@@ -144,6 +148,8 @@ class AppSettings extends ChangeNotifier {
         );
         final savedSounds = await store.setBool('lesson.soundEffects', sounds);
         final savedHaptics = await store.setBool('lesson.haptics', vibration);
+        final savedWake =
+            wakeLeo == null || await store.setBool('lesson.wakeLeo', wakeLeo);
         final savedSpatial =
             spatial == null ||
             requestSpatialPermission == null ||
@@ -153,6 +159,7 @@ class AppSettings extends ChangeNotifier {
             !savedCaptions ||
             !savedSounds ||
             !savedHaptics ||
+            !savedWake ||
             !savedSpatial) {
           throw StateError('save failed');
         }

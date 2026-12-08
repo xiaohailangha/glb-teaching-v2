@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/avatar/avatar_view.dart';
 import '../../../core/avatar/scene/step_audio.dart';
@@ -113,6 +115,39 @@ class _StepTrialPageState extends State<StepTrialPage>
       widget.classroomEffects ?? TrialClassroomEffects();
   late final _weather = widget.weather ?? TrialWeather(widget.auth);
   String? _renderSettings;
+  bool _wakeHintClaimed = false;
+  bool _wakePreferencesLoaded = false;
+  bool get _manualWake => kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  Future<void> _showWakeHintOnce() async {
+    if (!_wakePreferencesLoaded ||
+        _wakeHintClaimed ||
+        _session == null ||
+        !_settings.wakeLeo ||
+        _overlay)
+      return;
+    _wakeHintClaimed = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('lesson.wakeLeoHintShown') == true) return;
+      if (!mounted || !_settings.wakeLeo || _overlay) {
+        _wakeHintClaimed = false;
+        return;
+      }
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            _manualWake ? '长按 Leo 身旁的空白处，说「Leo，我想看雪」试试。' : '说「Leo，我想看雪」试试。',
+          ),
+        ),
+      );
+      if (messenger != null)
+        await prefs.setBool('lesson.wakeLeoHintShown', true);
+    } catch (_) {
+      _wakeHintClaimed = false;
+    }
+  }
 
   @override
   void initState() {
@@ -132,7 +167,12 @@ class _StepTrialPageState extends State<StepTrialPage>
     unawaited(_loadCatalog());
   }
 
-  late final _settingsReady = _settings.load();
+  late final _settingsReady = _settings.load().whenComplete(() {
+    if (!mounted) return;
+    _wakePreferencesLoaded = true;
+    _session?.setWakeEnabled(_settings.wakeLeo);
+    unawaited(_showWakeHintOnce());
+  });
 
   void _showCatalog({required bool loading, String error = ''}) {
     if (!mounted) return;
@@ -367,6 +407,8 @@ class _StepTrialPageState extends State<StepTrialPage>
           inSnow: () => _weather.value == WeatherAtmosphereMode.snow,
           onSnowEasterEgg: _weather.activateSnow,
           onAtmosphereEasterEgg: _weather.activateAtmosphere,
+          wakeEnabled: _wakePreferencesLoaded && _settings.wakeLeo,
+          manualWake: _manualWake,
           addressDeck: _addressDeck,
           readyAddresses: addressLesson == null
               ? null
@@ -381,6 +423,7 @@ class _StepTrialPageState extends State<StepTrialPage>
           haptics: _settings.haptics,
         );
     setState(() => _session = next);
+    unawaited(_showWakeHintOnce());
     old?.dispose();
     // start() unlocks audio synchronously inside this course selection gesture.
     unawaited(
@@ -404,6 +447,7 @@ class _StepTrialPageState extends State<StepTrialPage>
       if (mounted) _syncSnow();
       if (mounted && identical(current, _session)) {
         current?.resumeFromOverlay(reason: reason);
+        unawaited(_showWakeHintOnce());
       }
     }
   }
@@ -510,6 +554,8 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   void _applySettings() {
     _syncSpatial();
+    _session?.setWakeEnabled(_wakePreferencesLoaded && _settings.wakeLeo);
+    unawaited(_showWakeHintOnce());
     _session?.setFeedbackPreferences(
       soundEffects: _settings.soundEffects,
       haptics: _settings.haptics,
@@ -629,7 +675,12 @@ class _StepTrialPageState extends State<StepTrialPage>
               ),
             ),
           ),
-        if (current != null) StepTrialPanel(session: current, layout: layout),
+        if (current != null)
+          StepTrialPanel(
+            session: current,
+            layout: layout,
+            manualWake: _manualWake,
+          ),
         Positioned(
           top: MediaQuery.paddingOf(context).top + 12,
           right: layout.margin,
@@ -700,9 +751,16 @@ class _StepTrialPageState extends State<StepTrialPage>
 }
 
 class _LeoCanvasGestures extends StatefulWidget {
-  const _LeoCanvasGestures({required this.session, required this.avatar});
+  const _LeoCanvasGestures({
+    required this.session,
+    required this.avatar,
+    required this.wakeBlank,
+    required this.manualWake,
+  });
   final LessonSession session;
   final Rect avatar;
+  final Rect wakeBlank;
+  final bool manualWake;
 
   @override
   State<_LeoCanvasGestures> createState() => _LeoCanvasGesturesState();
@@ -711,11 +769,14 @@ class _LeoCanvasGestures extends StatefulWidget {
 class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   final _pointers = <int>{};
   bool _pinched = false, _triedPinch = false, _longFired = false;
+  bool _wakeHeld = false;
   Timer? _hold;
   Offset? _holdStart;
   Duration? _holdTimestamp;
 
-  void _cancelHold() {
+  void _cancelHold({bool submitWake = false}) {
+    if (_wakeHeld) widget.session.endWakeHold(submit: submitWake);
+    _wakeHeld = false;
     _hold?.cancel();
     _hold = null;
     _holdStart = null;
@@ -737,7 +798,7 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
         ),
       );
     }
-    _cancelHold();
+    _cancelHold(submitWake: event is PointerUpEvent && !_pinched);
     _pointers.remove(event.pointer);
   }
 
@@ -753,6 +814,8 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   void didUpdateWidget(_LeoCanvasGestures oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session != widget.session) {
+      if (_wakeHeld) oldWidget.session.endWakeHold(submit: false);
+      _wakeHeld = false;
       _cancelHold();
       _pointers.clear();
       _pinched = _triedPinch = false;
@@ -771,6 +834,12 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
           _holdTimestamp = event.timeStamp;
           _hold = Timer(const Duration(milliseconds: 800), () {
             _longFired = widget.session.startSlowDemo();
+          });
+        } else if (widget.manualWake &&
+            widget.wakeBlank.contains(event.localPosition)) {
+          _holdStart = event.localPosition;
+          _hold = Timer(const Duration(milliseconds: 350), () {
+            _wakeHeld = widget.session.beginWakeHold();
           });
         }
       } else {
@@ -824,9 +893,11 @@ class StepTrialPanel extends StatelessWidget {
     super.key,
     required this.session,
     required this.layout,
+    this.manualWake = false,
   });
   final LessonSession session;
   final LessonLayout layout;
+  final bool manualWake;
 
   @override
   Widget build(BuildContext context) {
@@ -991,6 +1062,13 @@ class StepTrialPanel extends StatelessWidget {
               child: _LeoCanvasGestures(
                 session: session,
                 avatar: layout.avatarViewport,
+                manualWake: manualWake,
+                wakeBlank: Rect.fromLTRB(
+                  lane.right,
+                  lane.top,
+                  MediaQuery.sizeOf(context).width,
+                  lane.bottom,
+                ),
               ),
             ),
           ],

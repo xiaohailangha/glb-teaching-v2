@@ -250,6 +250,11 @@ def main(upload):
     frontend_only = manifest.get('frontendOnly') is True
     require(not frontend_only or upgrade, 'Frontend-only staging requires an installed trial backend')
     weather_routing = manifest.get('weatherRouting') is True
+    wake_routing = manifest.get('wakeRouting') is True
+    routing_changed = weather_routing or wake_routing
+    wake_route = '/api/auth/guided/trial-wake'
+    wake_probe = dict(method='POST', body=b'', headers={
+        'Content-Type': 'application/octet-stream', 'X-Forwarded-Proto': 'https'})
     if weather_routing:
         require(revision == 'step-trial-20261201-v27' and base['trialRelease']['revision'] == 'step-trial-20261201-v26'
                 and upgrade and not frontend_only, 'Weather routing requires the isolated V26 to V27 upgrade')
@@ -272,6 +277,33 @@ def main(upload):
         require('/api/auth/guided/trial-atmosphere' not in manifest['nginxOriginal'] and manifest['nginxCandidate'] ==
                 manifest['nginxOriginal'].replace(MARKERS[1], weather_location + MARKERS[1], 1),
                 'Weather routing must only append the exact isolated trial location')
+    if wake_routing:
+        require(revision == base['trialRelease']['revision'] == 'step-trial-20261201-v43'
+                and upgrade and not frontend_only and not weather_routing
+                and backend['contentSha256'] != upgrade['backendContentSha256']
+                and any(item['path'] == 'services/trial-wake-http.mjs' for item in backend['files']),
+                'Wake routing requires the isolated V43 backend upgrade')
+        wake_location = """
+  location = /api/auth/guided/trial-wake {
+    proxy_pass http://127.0.0.1:5298;
+    proxy_set_header Host $http_host;
+    proxy_set_header Origin $http_origin;
+    proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Cookie $http_cookie;
+    proxy_set_header Authorization "";
+    client_max_body_size 128000;
+    client_body_buffer_size 128k;
+    proxy_request_buffering off;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 15s;
+    add_header Cache-Control "private, no-store" always;
+  }
+"""
+        require(wake_route not in manifest['nginxOriginal'] and manifest['nginxCandidate'] ==
+                manifest['nginxOriginal'].replace(MARKERS[1], wake_location + MARKERS[1], 1),
+                'Wake routing must only append the exact isolated trial location')
     previous_current = None
     if upgrade:
         require(UNIT.is_file() and digest(UNIT) == upgrade['unitSha256'], 'Trial unit changed concurrently')
@@ -286,8 +318,8 @@ def main(upload):
     require(digest(upload / 'web.tar.gz') == manifest['webArchiveSha256'], 'Web upload mismatch')
     old = base['trialRelease']
     same_revision = old['revision'] == release['revision']
-    require(not same_revision or (frontend_only and old['mainSha256'] != release['mainSha256']),
-            'Same-revision publication requires a new frontend with the same backend')
+    require(not same_revision or ((frontend_only or wake_routing) and old['mainSha256'] != release['mainSha256']),
+            'Same-revision publication requires a new frontend and the same backend or the isolated V43 wake upgrade')
     identifier = release['revision'] + '-' + backend['contentSha256'][:12]
     if same_revision:
         identifier += '-' + release['mainSha256'][:12]
@@ -422,7 +454,10 @@ WantedBy=multi-user.target
             weather_route = '/api/auth/guided/trial-atmosphere'
             status, data, _ = http(weather_route, 5298)
             require(status == 401 and json.loads(data) == {'mode': 'none'}, 'Trial weather auth boundary is unavailable on 5298')
-        if upgrade and not weather_routing:
+        if wake_routing:
+            status, data, _ = http(wake_route, 5298, **wake_probe)
+            require(status == 401 and json.loads(data) == {'egg': None}, 'Trial wake auth boundary is unavailable on 5298')
+        if upgrade and not routing_changed:
             require(manifest['nginxCandidate'] == manifest['nginxOriginal'], 'Upgrade must preserve Nginx bytes')
         else:
             atomic_text(snippet, manifest['nginxCandidate'])
@@ -433,21 +468,23 @@ WantedBy=multi-user.target
                 raise
             routed = True
             run(['systemctl', 'reload', 'nginx'])
-        if weather_routing:
+        if routing_changed:
             # Nginx reload is asynchronous. Wait until a new TLS connection
             # reaches the ready exact location before switching the trial UI.
+            probe_path, probe_args, probe_body = (wake_route, wake_probe, {'egg': None}) if wake_routing else (
+                weather_route, {}, {'mode': 'none'})
             status = None
             deadline = time.monotonic() + 8
             while time.monotonic() < deadline:
                 try:
-                    status, data, _ = http(weather_route, timeout=2)
-                    if status == 401 and json.loads(data) == {'mode': 'none'}:
+                    status, data, _ = http(probe_path, timeout=2, **probe_args)
+                    if status == 401 and json.loads(data) == probe_body:
                         break
                 except (OSError, ValueError):
                     pass
                 time.sleep(0.25)
             else:
-                raise RuntimeError(f'Public trial weather route did not become ready (HTTP {status})')
+                raise RuntimeError(f'Public isolated route {probe_path} did not become ready (HTTP {status})')
         os.rename(TRIAL, rollback / 'web-v6')
         try:
             os.rename(candidate, TRIAL)
@@ -459,10 +496,10 @@ WantedBy=multi-user.target
         require(hashlib.sha256(http('/scene/step-trial/' + release['mainFile'])[1]).hexdigest() == release['mainSha256'], 'Public main differs')
         require(release['bootstrapFile'].encode() in http('/scene/step-trial/index.html')[1], 'Public bootstrap differs')
         require(http('/internal/step-trial-health')[0] == 404, 'Internal trial health leaked publicly')
-        if weather_routing:
-            status, data, _ = http(weather_route)
-            require(status == 401 and json.loads(data) == {'mode': 'none'},
-                    f'Public trial weather auth boundary is unavailable (HTTP {status})')
+        if routing_changed:
+            status, data, _ = http(probe_path, **probe_args)
+            require(status == 401 and json.loads(data) == probe_body,
+                    f'Public trial auth boundary for {probe_path} is unavailable (HTTP {status})')
         for route in ['/api/auth/guided/step-oral', '/api/auth/guided/judge-open', '/api/auth/guided/lesson-review', '/api/auth/guided/address-prefetch']:
             require(http(route, method='POST', body=b'{}', headers={'Content-Type': 'application/json'})[0] == 401, 'Trial route auth boundary is unavailable: ' + route)
         ws = subprocess.run(['curl', '-sS', '--http1.1', '--max-time', '5', '-o', '/dev/null', '-w', '%{http_code}', '-H', 'Origin: https://www.pillrill.com', '-H', 'Connection: Upgrade', '-H', 'Upgrade: websocket', '-H', 'Sec-WebSocket-Version: 13', '-H', 'Sec-WebSocket-Key: MTIzNDU2Nzg5MDEyMzQ1Ng==', 'https://www.pillrill.com/api/auth/guided/live'], capture_output=True, text=True)
@@ -482,7 +519,7 @@ WantedBy=multi-user.target
             checks.append(dict(name=name, mime=expected, gzip=lowered.get('content-encoding') == 'gzip'))
         lessons = [entry for entry in manifest['media'] if entry['path'].startswith('lessons/')]
         verify_public_media(manifest['media'])
-        protect(base, snippet, manifest['nginxCandidate'], require_original_snippet=bool(upgrade) and not weather_routing)
+        protect(base, snippet, manifest['nginxCandidate'], require_original_snippet=bool(upgrade) and not routing_changed)
         continuity_report = continuity.stop()
         require(continuity_report['failed'] == 0 and continuity_report['probes'] >= 2, 'Formal public availability interrupted')
         current_trial_process = processes((5298,))
@@ -498,11 +535,11 @@ WantedBy=multi-user.target
         require(health['address']['cacheOnly'] is bool(manifest.get('nicknameCacheOnly')),
                 'Trial nickname synthesis policy differs from the candidate')
         report = dict(published=True, release=release, backendContentSha256=backend['contentSha256'], trialPort=5298,
-                      formalFilesProtected=base['formalTree']['files'], formalTree=base['formalTree'], formalBackendAndConfigHashesProtected=len(base['backendFiles']) - (0 if upgrade and not weather_routing else 1),
+                      formalFilesProtected=base['formalTree']['files'], formalTree=base['formalTree'], formalBackendAndConfigHashesProtected=len(base['backendFiles']) - (0 if upgrade and not routing_changed else 1),
                       formalAndAdminProcesses=base['processes'], formalApiRestarts=0, formalAdminRestarts=0,
                       formalPublicContinuity=continuity_report,
                       modelContractUnchanged=True, modelCorsUnchanged=True, tlsUnchanged=True,
-                      intentionalNginxChanges=[] if upgrade and not weather_routing else [str(snippet)], nonTrialNginxBytesUnchanged=True,
+                      intentionalNginxChanges=[] if upgrade and not routing_changed else [str(snippet)], nonTrialNginxBytesUnchanged=True,
                       trialUpgrade=bool(upgrade), previousTrialRestorable=bool(upgrade),
                       frontendOnly=frontend_only, trialBackendRestarts=0 if frontend_only else 1 if upgrade else 0,
                       trialProcess=current_trial_process, previousTrialProcess=trial_process,

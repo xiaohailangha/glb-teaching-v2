@@ -220,6 +220,14 @@ class SpeakingSession {
   /// Warm the local neural worker and resident microphone during course preload.
   Future<void> prepareCapture() => _ensureCapture();
 
+  void setWakeFrameListener(void Function(Uint8List, double)? listener) {
+    final reader = _reader;
+    if (reader is TrialReader) reader.onWakeFrame = listener;
+  }
+
+  bool get wakeCaptureAvailable =>
+      !_closed && !active.value && _reader is TrialReader && _reader.enabled;
+
   /// Use the actual playback boundary, including its short fade-out tail.
   void setTeacherPlaying(bool playing) {
     if (playing && !_closed) micLevel.value = 0;

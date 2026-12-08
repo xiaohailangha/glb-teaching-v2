@@ -16,6 +16,7 @@ import 'lesson_controller.dart';
 import 'lesson_review_stream.dart';
 import 'review_replay_links.dart';
 import 'speaking_session.dart';
+import 'trial_wake_listener.dart';
 import 'step_board_state.dart';
 import 'step_haptics.dart';
 import 'step_player.dart';
@@ -86,6 +87,8 @@ class LessonSession extends LessonController {
     this.snowMomentDelay = const Duration(milliseconds: 1100),
     this.onSnowEasterEgg,
     this.onAtmosphereEasterEgg,
+    bool? wakeEnabled,
+    bool manualWake = false,
     this.idleNudgeDelay = const Duration(milliseconds: 7500),
     this.wordPlaybackGap = const Duration(milliseconds: 800),
     StepPlayer Function(StepBoardState)? playerFactory,
@@ -135,8 +138,20 @@ class LessonSession extends LessonController {
     speaking.voiceDetected.addListener(_voice);
     speaking.active.addListener(_scheduleIdleNudge);
     speaking.micLevel.addListener(_micChanged);
+    if (wakeEnabled != null) {
+      _wake = TrialWakeListener(
+        origin: api.origin,
+        client: api.client,
+        onEgg: applyWakeEgg,
+        manualOnly: manualWake,
+        enabled: wakeEnabled,
+      );
+      speaking.setWakeFrameListener(_receiveWakeFrame);
+      speaking.active.addListener(_wakeAnswerChanged);
+    }
     _player.onPlaybackChanged = (playing) {
       speaking.setTeacherPlaying(playing);
+      _wake?.setTeacherPlaying(playing);
       if (playing) avatar.stopTrialIdle();
     };
     _player.onClipStarted = _clipStarted;
@@ -154,6 +169,7 @@ class LessonSession extends LessonController {
   final LeoClassroomAddress _leoAddress;
   final StepHaptics _haptics;
   final MotionDeck _motions;
+  TrialWakeListener? _wake;
   final VoidCallback? onSnowEasterEgg;
   final ValueChanged<WeatherAtmosphereMode>? onAtmosphereEasterEgg;
   final TrialClassroomEffects? classroomEffects;
@@ -533,6 +549,50 @@ class LessonSession extends LessonController {
   }
 
   bool _current(int generation) => !_closed && generation == _generation;
+
+  void setWakeEnabled(bool enabled) => _wake?.setEnabled(enabled);
+
+  bool get _wakeCanCapture =>
+      !_closed &&
+      _classroomPrepared &&
+      phase != LessonPhase.complete &&
+      phase != LessonPhase.failed &&
+      _pauseReasons.isEmpty &&
+      !_micRaised &&
+      speaking.wakeCaptureAvailable;
+
+  void _receiveWakeFrame(Uint8List pcm, double probability) {
+    if (_wakeCanCapture) _wake?.add(pcm, probability);
+  }
+
+  void _wakeAnswerChanged() {
+    if (!speaking.active.value) return;
+    _wake?.endHold(submit: false);
+    _wake?.clear();
+  }
+
+  bool beginWakeHold() {
+    if (!_wakeCanCapture || _wake?.beginHold() != true) return false;
+    _act(MotionMoment.listen, kind: 'listening');
+    return true;
+  }
+
+  void endWakeHold({required bool submit}) =>
+      _wake?.endHold(submit: submit && _wakeCanCapture);
+
+  void applyWakeEgg(String egg) {
+    if (_closed || _pauseReasons.isNotEmpty || phase == LessonPhase.complete)
+      return;
+    final atmosphere = TrialWeather.modeForEasterEgg(egg);
+    if (atmosphere == null) return;
+    onAtmosphereEasterEgg?.call(atmosphere);
+    if (!_player.playing && _activeClip == null && !speaking.active.value) {
+      avatar.trialReact(
+        'atmospheric-surprise',
+        motion: TrialMotion.atmosphericSurprise,
+      );
+    }
+  }
 
   void _act(MotionMoment moment, {String? kind}) {
     avatar.trialReact(kind ?? moment.name, motion: _motions.next(moment));
@@ -1023,6 +1083,7 @@ class LessonSession extends LessonController {
       lessonReview.reset();
     }
     if (nextIndex >= steps.length) {
+      _wake?.setPaused(true);
       _idleBeatTimer?.cancel();
       _idleBeatTimer = null;
       phase = LessonPhase.complete;
@@ -1035,6 +1096,7 @@ class LessonSession extends LessonController {
       unawaited(_finishSummary(generation, ready));
       return;
     }
+    _wake?.setPaused(false);
     _scheduleIdleBeat();
     _stepIndex = nextIndex.clamp(0, steps.length - 1);
     if (_classroomPrepared && _stepIndex > _lastPracticeIndex) {
@@ -1814,6 +1876,7 @@ class LessonSession extends LessonController {
     bool releaseCapture = false,
   }) {
     if (_closed || !_pauseReasons.add(reason)) return;
+    _wake?.setPaused(true);
     _resetLeoCloseUp();
     _cancelIdleNudge();
     if (phase == LessonPhase.complete) {
@@ -1846,6 +1909,7 @@ class LessonSession extends LessonController {
   void resumeFromOverlay({String reason = 'overlay'}) {
     if (_closed || !_pauseReasons.remove(reason) || _pauseReasons.isNotEmpty)
       return;
+    if (phase != LessonPhase.complete) _wake?.setPaused(false);
     final generation = _generation;
     unawaited(() async {
       try {
@@ -2219,6 +2283,11 @@ class LessonSession extends LessonController {
     _capsuleEpoch++;
     if (_closed) return;
     _closed = true;
+    if (_wake != null) {
+      _wake!.dispose();
+      speaking.active.removeListener(_wakeAnswerChanged);
+      speaking.setWakeFrameListener(null);
+    }
     _cancelIdleNudge();
     _stopReviewPlayback();
     _haptics.cancel();

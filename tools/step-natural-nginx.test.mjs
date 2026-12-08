@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addTrialWeatherRoute,rewriteTrialSnippet,splitTrialSnippet,trialExactRoutes,trialAddedRoutes} from './step-natural-nginx.mjs';
+import {addTrialWakeRoute,addTrialWeatherRoute,rewriteTrialSnippet,splitTrialSnippet,trialExactRoutes,trialAddedRoutes,trialWakeRoute} from './step-natural-nginx.mjs';
 // Checked-in representation of the active location ordering, including quoted
 // regex quantifier braces and nested MIME braces. No ignored work/ input needed.
 const original=String.raw`location ^~ /admin/ {
@@ -95,4 +95,22 @@ test('V27 adds only a single exact trial weather location on 5298',()=>{
   assert.match(addition,/proxy_set_header X-Real-IP \$remote_addr;/);
   assert.equal(candidate.replace(addition,''),live);
   assert.throws(()=>addTrialWeatherRoute(candidate),/already exists/);
+});
+
+test('V43 adds and can close only the exact isolated PCM wake route',()=>{
+  const live=addTrialWeatherRoute(rewriteTrialSnippet(original));
+  const candidate=addTrialWakeRoute(live);
+  const [prefix,body,suffix]=splitTrialSnippet(candidate);
+  const baseline=splitTrialSnippet(live);
+  assert.deepEqual([prefix,suffix],[baseline[0],baseline[2]]);
+  assert(body.startsWith(baseline[1]));
+  const location=body.slice(baseline[1].length);
+  assert.equal((location.match(/\blocation\b/g)??[]).length,1);
+  assert(location.includes(`location = ${trialWakeRoute} {`));
+  assert.match(location,/proxy_pass http:\/\/127\.0\.0\.1:5298;/);
+  assert.match(location,/client_max_body_size 128000;/);
+  assert.match(location,/proxy_request_buffering off;/);
+  assert.equal(candidate.replace(location,''),live);
+  assert(rewriteTrialSnippet(candidate,{closed:true}).includes(`location = ${trialWakeRoute} { return 503; }`));
+  assert.throws(()=>addTrialWakeRoute(candidate),/already exists/);
 });
