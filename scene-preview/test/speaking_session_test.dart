@@ -1626,6 +1626,15 @@ void main() {
     (false, 'snow'),
     (true, 'comfort'),
     (false, 'comfort'),
+    for (final egg in [
+      'wish',
+      'sakura',
+      'autumn',
+      'lantern',
+      'ocean',
+      'jellyfish',
+    ])
+      (false, egg),
   ]) {
     testWidgets(
       'V2 $egg result resumes the same microphone window for ${fixed ? 'fixed' : 'open'}',
@@ -1648,6 +1657,10 @@ void main() {
           final result = h.results.single;
           expect(result.snowEasterEgg, egg == 'snow');
           expect(result.comfortEasterEgg, egg == 'comfort');
+          expect(
+            result.magicEasterEgg,
+            egg == 'snow' || egg == 'comfort' ? null : egg,
+          );
           expect(result.stepId, 'turn');
           expect(result.confirmed, isFalse);
           expect(result.deferred, isFalse);

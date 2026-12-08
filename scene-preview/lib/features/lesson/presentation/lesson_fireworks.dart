@@ -85,7 +85,7 @@ class _LessonFireworksState extends State<LessonFireworks>
           willow: anchors[i].$6,
           primary: palettes[(widget.seed + i) % palettes.length].$1,
           secondary: palettes[(widget.seed + i) % palettes.length].$2,
-          sparkCount: anchors[i].$6 ? 64 : 74,
+          sparkCount: anchors[i].$6 ? 88 : 96,
         ),
     ];
   }
@@ -112,7 +112,7 @@ class _LessonFireworksState extends State<LessonFireworks>
           willow: true,
           primary: i.isEven ? c0 : c1,
           secondary: i.isEven ? c1 : c0,
-          sparkCount: 78,
+          sparkCount: 104,
         ),
     ];
   }
@@ -150,9 +150,9 @@ class _LessonFireworksState extends State<LessonFireworks>
       _FlashGlow(
         x: cx,
         y: cy,
-        maxRadius: minDim * 0.16 * plan.scale,
+        maxRadius: minDim * 0.075 * plan.scale,
         color: plan.primary,
-        duration: 0.34,
+        duration: 0.22,
       ),
     );
 
@@ -200,7 +200,7 @@ class _LessonFireworksState extends State<LessonFireworks>
           depth: depth,
           drag: drag,
           gravity: gravity,
-          radius: (0.85 + depth * 1.15) * (inner ? 0.85 : 1.0),
+          radius: (0.48 + depth * 0.62) * (inner ? 0.85 : 1.0), // Razor-sharp pinpoint stars (0.48 - 1.10 px)
           life: life,
           primary: inner ? plan.secondary : plan.primary,
           secondary: plan.secondary,
@@ -478,7 +478,7 @@ class _FireworkPainter extends CustomPainter {
       final t = (f.age / f.duration).clamp(0.0, 1.0);
       final ease = 1.0 - (1.0 - t) * (1.0 - t);
       final r = f.maxRadius * (0.25 + 0.75 * ease);
-      final a = (1.0 - t) * (1.0 - t) * (cold ? 0.22 : 0.26);
+      final a = (1.0 - t) * (1.0 - t) * (cold ? 0.14 : 0.18);
       flashPaint.shader = ui.Gradient.radial(
         Offset(f.x, f.y),
         r,
@@ -557,25 +557,31 @@ class _FireworkPainter extends CustomPainter {
           final segAlpha = alpha * frac * frac * (s.willow ? 0.78 : 0.62);
           if (segAlpha <= 0.01) continue;
           linePaint
-            ..strokeWidth = (0.45 + frac * s.radius * 1.15)
+            ..strokeWidth = (0.30 + frac * s.radius * 0.85)
             ..color = headColor.withValues(alpha: segAlpha);
           canvas.drawLine(p0, p1, linePaint);
         }
       }
 
-      // Soft incandescent halo around the star head.
-      final haloR = s.radius * (2.6 + (1.0 - t) * 1.4);
+      // Ultra-tight subtle corona + razor-sharp pinpoint incandescent core (zero blurry cotton-ball halo).
+      final coronaR = s.radius * 1.65;
       glowPaint.shader = ui.Gradient.radial(
         Offset(s.x, s.y),
-        haloR,
+        coronaR,
         [
-          Colors.white.withValues(alpha: math.min(0.95, alpha * 0.92)),
-          headColor.withValues(alpha: alpha * 0.55),
+          headColor.withValues(alpha: alpha * 0.34),
           headColor.withValues(alpha: 0),
         ],
-        const [0.0, 0.42, 1.0],
+        const [0.0, 1.0],
       );
-      canvas.drawCircle(Offset(s.x, s.y), haloR, glowPaint);
+      canvas.drawCircle(Offset(s.x, s.y), coronaR, glowPaint);
+
+      dotPaint.color = Color.lerp(
+        Colors.white,
+        headColor,
+        (t * 0.65).clamp(0.0, 1.0),
+      )!.withValues(alpha: math.min(0.98, alpha * 1.05));
+      canvas.drawCircle(Offset(s.x, s.y), s.radius, dotPaint);
     }
   }
 

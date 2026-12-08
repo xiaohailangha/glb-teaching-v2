@@ -9,6 +9,7 @@ import '../../../core/avatar/scene/automatic_reader.dart';
 import '../../../core/avatar/scene/trial_reader.dart';
 import '../../../core/avatar/scene/trial_capture_contract.dart';
 import '../../auth/auth_api.dart';
+import 'trial_atmosphere.dart';
 import 'trial_voice_postcard.dart';
 
 class SpeakingResult {
@@ -469,10 +470,13 @@ class SpeakingSession {
       );
       Future<bool> handleEasterEgg(Map<String, dynamic> response) async {
         final egg = response['easterEgg'];
+        final atmosphere = TrialWeather.modeForEasterEgg(egg);
+        final magic = atmosphere != null || egg == 'cheers';
         if (!enableSnowEasterEgg ||
             receipt == null ||
-            !const {'snow', 'comfort', 'wish', 'cheers'}.contains(egg))
+            !(magic || egg == 'snow' || egg == 'comfort')) {
           return false;
+        }
         await _waitWhilePaused(generation);
         if (_currentScore(generation)) {
           transcript.value = '';
@@ -481,9 +485,7 @@ class SpeakingSession {
               passed: false,
               snowEasterEgg: egg == 'snow',
               comfortEasterEgg: egg == 'comfort',
-              magicEasterEgg: egg == 'wish' || egg == 'cheers'
-                  ? egg as String
-                  : null,
+              magicEasterEgg: magic ? egg as String : null,
               lessonId: resultIdentity.lesson,
               stepId: resultIdentity.step,
               attemptId: resultIdentity.attempt,

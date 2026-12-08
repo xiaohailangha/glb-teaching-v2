@@ -20,6 +20,7 @@ import 'package:snow_speaks/features/lesson/presentation/lesson_layout.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_session.dart';
 import 'package:snow_speaks/features/lesson/application/trial_classroom_effects.dart';
+import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart';
 import 'package:snow_speaks/features/lesson/application/trial_feedback_bank.dart';
 import 'package:snow_speaks/features/lesson/application/trial_feedback_deck.dart';
 import 'package:snow_speaks/features/lesson/application/step_asset_reader.dart';
@@ -410,6 +411,7 @@ class _Rig {
     Duration wordPlaybackGap = const Duration(milliseconds: 800),
     List<Map<String, dynamic>> extraVocabulary = const [],
     void Function()? onSnowEasterEgg,
+    void Function(WeatherAtmosphereMode)? onAtmosphereEasterEgg,
     TrialClassroomEffects? classroomEffects,
     TrialMemory? memory,
     bool previewReunion = false,
@@ -472,6 +474,7 @@ class _Rig {
       wordPlaybackGap: wordPlaybackGap,
       haptics: haptics,
       onSnowEasterEgg: onSnowEasterEgg,
+      onAtmosphereEasterEgg: onAtmosphereEasterEgg,
       classroomEffects: classroomEffects,
       memory: memory,
       previewReunion: previewReunion,
@@ -3426,35 +3429,52 @@ void main() {
       expect(rig.player.plays[49].id, isNot(rig.player.plays[50].id));
     },
   );
-  test('magic events reply in place and leave grading unchanged', () async {
-    final effects = TrialClassroomEffects();
-    final rig = _Rig(
-      [_practice('turn')],
-      classroomEffects: effects,
-      feedback: {
-        'wishEasterEgg': [_audio('wish')],
-        'cheersEasterEgg': [_audio('cheers')],
-      },
-    );
-    addTearDown(effects.dispose);
-    addTearDown(rig.dispose);
-    await rig.session.start();
-    for (final kind in TrialMagic.values) {
-      rig.speaking.answer(
-        SpeakingResult(passed: false, magicEasterEgg: kind.name),
+
+  test(
+    'wish and all romantic eggs activate weather and reply in place',
+    () async {
+      final activations = <WeatherAtmosphereMode>[];
+      final effects = TrialClassroomEffects();
+      final rig = _Rig(
+        [_practice('turn')],
+        classroomEffects: effects,
+        onAtmosphereEasterEgg: activations.add,
+        feedback: {
+          'wishEasterEgg': [_audio('wish')],
+          'cheersEasterEgg': [_audio('cheers')],
+          'romanticAtmosphere': [_audio('romantic')],
+        },
       );
-      expect(effects.magic.value?.kind, kind);
-      expect(rig.speaking.active.value, false);
-      await _flush();
-      expect(rig.player.plays.last.id, kind.name);
-      rig.player.plays.last.finish();
-      await _flush();
-      expect(rig.speaking.active.value, true);
-      expect(rig.session.phase, LessonPhase.waiting);
-      expect(rig.session.passed, isEmpty);
-      expect(rig.session.deferred, isEmpty);
-    }
-  });
+      addTearDown(effects.dispose);
+      addTearDown(rig.dispose);
+      await rig.session.start();
+      for (final (egg, mode, clip, kind) in [
+        ('wish', WeatherAtmosphereMode.meteor, 'wish', TrialMagic.wish),
+        ('sakura', WeatherAtmosphereMode.sakura, 'romantic', null),
+        ('autumn', WeatherAtmosphereMode.autumn, 'romantic', null),
+        ('lantern', WeatherAtmosphereMode.lantern, 'romantic', null),
+        ('ocean', WeatherAtmosphereMode.ocean, 'romantic', null),
+        ('jellyfish', WeatherAtmosphereMode.jellyfish, 'romantic', null),
+        ('cheers', null, 'cheers', TrialMagic.cheers),
+      ]) {
+        final prior = activations.length;
+        rig.speaking.answer(SpeakingResult(passed: false, magicEasterEgg: egg));
+        expect(activations.length, prior + (mode == null ? 0 : 1));
+        if (mode != null) expect(activations.last, mode);
+        if (kind != null) expect(effects.magic.value?.kind, kind);
+        expect(rig.speaking.active.value, false);
+        await _flush();
+        expect(rig.player.plays.last.id, clip);
+        rig.player.plays.last.finish();
+        await _flush();
+        expect(rig.speaking.active.value, true);
+        expect(rig.session.phase, LessonPhase.waiting);
+        expect(rig.speaking.began.last.step, 'turn');
+        expect(rig.session.passed, isEmpty);
+        expect(rig.session.deferred, isEmpty);
+      }
+    },
+  );
 
   test('only passes five and ten play the five-in-a-row clip', () async {
     final rig = _Rig(

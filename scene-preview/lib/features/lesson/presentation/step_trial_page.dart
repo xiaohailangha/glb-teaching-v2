@@ -366,6 +366,7 @@ class _StepTrialPageState extends State<StepTrialPage>
           previewCapsule: TrialVoiceCapsule.preview(Uri.base),
           inSnow: () => _weather.value == WeatherAtmosphereMode.snow,
           onSnowEasterEgg: _weather.activateSnow,
+          onAtmosphereEasterEgg: _weather.activateAtmosphere,
           addressDeck: _addressDeck,
           readyAddresses: addressLesson == null
               ? null

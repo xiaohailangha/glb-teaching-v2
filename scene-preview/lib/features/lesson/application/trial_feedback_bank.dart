@@ -9,6 +9,7 @@ import 'trial_feedback_deck.dart';
 class TrialFeedbackBank {
   TrialFeedbackBank(this.reader);
   final StepAssetReader reader;
+  static const romanticCategory = 'romanticAtmosphere';
   static const warmCategories = [
     'opening',
     'correct',
@@ -48,6 +49,7 @@ class TrialFeedbackBank {
     'closingPerfect',
     'closingPersevere',
     'closingWarmNight',
+    romanticCategory,
   ];
   TrialFeedbackDeck? deck;
   Map<StepEffect, Map> effects = const {};
@@ -71,15 +73,18 @@ class TrialFeedbackBank {
     final compact = value['schema'] == 'snow-speaks.step-feedback-pools/2';
     if (compact) {
       final lazy = value['lazyPools'] as Map;
+      final optional = lazy.containsKey(romanticCategory) ? 0 : 1;
       if (pools.length != coreCategories.length ||
           !coreCategories.every(pools.containsKey) ||
-          lazy.length != categories.length - coreCategories.length) {
+          lazy.length != categories.length - coreCategories.length - optional) {
         throw const FormatException('Invalid compact feedback pools');
       }
       for (final category in categories.where(
         (name) => !coreCategories.contains(name),
       )) {
         final descriptor = lazy[category];
+        if (category == romanticCategory && !lazy.containsKey(category))
+          continue;
         if (descriptor is! Map ||
             descriptor['path'] != 'pools/$category.json') {
           throw const FormatException('Invalid feedback shard');
@@ -111,6 +116,7 @@ class TrialFeedbackBank {
                 'closingPerfect',
                 'closingPersevere',
                 'closingWarmNight',
+                romanticCategory,
               }.contains(category),
             )
             .any((category) => pools[category] is! List)) {

@@ -11,6 +11,7 @@ import '../../../core/avatar/scene/trial_motion.dart';
 
 import '../../auth/auth_api.dart';
 import '../domain/course_catalog.dart';
+import '../presentation/weather_atmosphere.dart';
 import 'lesson_controller.dart';
 import 'lesson_review_stream.dart';
 import 'review_replay_links.dart';
@@ -22,6 +23,7 @@ import 'step_address_prefix.dart';
 import 'leo_classroom_address.dart';
 import 'trial_feedback_deck.dart';
 import 'trial_feedback_bank.dart';
+import 'trial_atmosphere.dart';
 import 'trial_classroom_effects.dart';
 import 'trial_memory.dart';
 import 'trial_voice_postcard.dart';
@@ -83,6 +85,7 @@ class LessonSession extends LessonController {
     this.snowChance,
     this.snowMomentDelay = const Duration(milliseconds: 1100),
     this.onSnowEasterEgg,
+    this.onAtmosphereEasterEgg,
     this.idleNudgeDelay = const Duration(milliseconds: 7500),
     this.wordPlaybackGap = const Duration(milliseconds: 800),
     StepPlayer Function(StepBoardState)? playerFactory,
@@ -149,6 +152,7 @@ class LessonSession extends LessonController {
   final StepHaptics _haptics;
   final MotionDeck _motions;
   final VoidCallback? onSnowEasterEgg;
+  final ValueChanged<WeatherAtmosphereMode>? onAtmosphereEasterEgg;
   final TrialClassroomEffects? classroomEffects;
   final Duration idleNudgeDelay, wordPlaybackGap;
   final _nudgesByStep = <String, int>{};
@@ -1197,21 +1201,25 @@ class LessonSession extends LessonController {
     if (result.attemptId != null && !_settledAttempts.add(result.attemptId!))
       return;
     _resetLeoCloseUp();
-    if (TrialMagic.fromName(result.magicEasterEgg) case final magic?) {
+    final atmosphere = TrialWeather.modeForEasterEgg(result.magicEasterEgg);
+    final magic = TrialMagic.fromName(result.magicEasterEgg);
+    if (atmosphere != null || magic != null) {
+      if (atmosphere != null) onAtmosphereEasterEgg?.call(atmosphere);
       _cancelIdleNudge();
-      classroomEffects?.showMagic(magic);
+      if (magic != null) classroomEffects?.showMagic(magic);
       avatar.trialReact(
-        magic.name,
-        motion: switch (magic) {
-          TrialMagic.wish => TrialMotion.snowMoment,
-          TrialMagic.cheers => TrialMotion.confidentCheer,
-        },
+        magic?.name ?? 'wish',
+        motion: magic == TrialMagic.cheers
+            ? TrialMotion.confidentCheer
+            : TrialMotion.snowMoment,
       );
       unawaited(
         _playSamePromptFeedback(
           null,
           _generation,
-          category: '${magic.name}EasterEgg',
+          category: magic == null
+              ? 'romanticAtmosphere'
+              : '${magic.name}EasterEgg',
           purpose: 'magic-easter-egg',
         ),
       );
