@@ -1,42 +1,42 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-08T10:58:11.406Z",
-  "status": "v49-live-isolated-trial",
+  "verifiedAt": "2026-12-08T13:34:14.168Z",
+  "status": "v50-live-isolated-trial",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v49",
-    "mainSha256": "84adbd8f8f80d78157245324c4305b03cea7be6dfb2b82f034b88d8cc84c74e5",
-    "mainFile": "main.84adbd8f8f80d781.dart.js",
-    "bootstrapFile": "flutter_bootstrap.5b82fd01c4039823.js",
-    "indexFile": "index.29ee8286196895f1.html"
+    "revision": "step-trial-20261201-v50",
+    "mainSha256": "b29f76a486cd4890528996f82c0da5dab6df7ecd62be06d724825fc4e773b492",
+    "mainFile": "main.b29f76a486cd4890.dart.js",
+    "bootstrapFile": "flutter_bootstrap.b79dab4da057bd7b.js",
+    "indexFile": "index.89c959de05e233be.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "44eaa173e6a3f40c37df834c1b188bff42a9c09e",
+    "app": "2251fe81a4111f357a13833adaab523b272018a2",
     "server": "1186918b169d3f21e908e3fbe714863972c8f933"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v48",
-      "mainSha256": "9bf018f34e320b4c625bf7d96def37a5bdda7287a2e42cc4b12a51e935bf287f",
-      "mainFile": "main.9bf018f34e320b4c.dart.js",
-      "bootstrapFile": "flutter_bootstrap.f9a75457ca9d2171.js",
-      "indexFile": "index.2f351fcaa79cc803.html"
+      "revision": "step-trial-20261201-v49",
+      "mainSha256": "84adbd8f8f80d78157245324c4305b03cea7be6dfb2b82f034b88d8cc84c74e5",
+      "mainFile": "main.84adbd8f8f80d781.dart.js",
+      "bootstrapFile": "flutter_bootstrap.5b82fd01c4039823.js",
+      "indexFile": "index.29ee8286196895f1.html"
     },
     "backendContentSha256": "6cf859d9b4b899c9ba2b89bbb0c2282c1f0e76b5787b90092bbb4c89b6120c94",
     "evidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/previous-v48-status.json",
-      "sha256": "408570ab89449a8e30377f4720b7931d8244178d1192dec4805a5c38f59bd479"
+      "path": "../media/trial-releases/step-trial-20261201-v50/evidence/previous-v49-status.json",
+      "sha256": "2d9a1699e9ed580f2836bdd08a56536b7eab75974c0f0c6c119e0e6e076b93f2"
     },
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v49-6cf859d9b4b8",
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v50-6cf859d9b4b8",
     "v42RollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v43-6cf859d9b4b8",
     "rollbackProof": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/rollback-directories.json",
-      "sha256": "27b8bc410410cc66dc62cf320fb1c5cddb933a5d75caa0a4275c12b881faa0c1"
+      "path": "../media/trial-releases/step-trial-20261201-v50/evidence/rollback-directories.json",
+      "sha256": "322a13c1416f90d3dfdf2c953de4449b50827908ad8a688f983db36e5f4e1686"
     }
   },
   "lessons": [
@@ -103,7 +103,7 @@
     "publicFiles": 1394,
     "unchangedTeachingMp3": 79,
     "publicFeedbackCount": 1232,
-    "combinedManifestSha256": "3d10808325800317d6f609e252bb3997242e5969fb0c6b8e3e13b1ce0035c3f2",
+    "combinedManifestSha256": "5b1c38e2504507b0ad4fb421efc5e7b5049473133b86ff9d5c339ca2dbc3a95b",
     "voice": 403008,
     "feedbackPools": {
       "path": "feedback-pools.json",
@@ -144,8 +144,8 @@
       "closingWarmNight": 50
     },
     "teachingProof": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/media-assembly.json",
-      "sha256": "9ea0463b0f594d0a435f8db12a0af130afeec52a9071150161f01866f8676723"
+      "path": "../media/trial-releases/step-trial-20261201-v50/media-assembly.json",
+      "sha256": "775bf728af7dffbe0a78576f58af21ae4552675e361f878d33d00b3c54e460c2"
     },
     "legacyPoolsSynthesized": 0,
     "unchangedFeedbackMp3": 422,
@@ -411,33 +411,177 @@
   "localVerification": {
     "flutterAnalyzeErrors": 0,
     "flutterAnalyzeWarnings": 0,
-    "flutterPassed": 477,
-    "flutterSkipped": 9,
-    "trialSpecificPassed": 11,
+    "flutterPassed": 480,
+    "flutterSkipped": 13,
+    "trialSpecificPassed": 49,
     "serverPassed": 216,
     "verification": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/verification.json",
-      "sha256": "0b490b70caab69e23f70ff45e5d8eb47f9988adfc83a38db2d1f2f2757b7f02a"
+      "path": "../media/trial-releases/step-trial-20261201-v50/evidence/verification.json",
+      "sha256": "de78dca3938cca0ce9e1d69a29e53788cc869696a46a7a02777a76c843c55fc3"
     },
-    "pixelCheck": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/studio-time-pixels.json",
-      "sha256": "20b32e5d14771b9684aa665aa4f6726346e5e5e264a3989d7704a90a20f0503a"
+    "transition": {
+      "path": "../media/trial-releases/step-trial-20261201-v50/evidence/transition-evidence.json",
+      "sha256": "131b5232e2f6576f2f33ab5c563b81abdaae7f054e8ce2f4f1ee194887d0aefd"
     },
-    "studioBrowser": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/v49-desktop-default-classroom-periods.json",
-      "sha256": "885e3356a91c6a566ac31c426bb28af77577ba9170158b164515fde565a6f80a"
+    "comparison": {
+      "path": "../media/trial-releases/step-trial-20261201-v50/evidence/v50-entry-dissolve-comparison.png",
+      "sha256": "530539dc275ffc705045ac451b6b6b8a1b80fabba669f89d0fff7767b3db5605"
     },
-    "compactBrowser": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/v49-mobile-ua-default-classroom-compact.json",
-      "sha256": "e592ca252b0bba3159507b25fd95e33860f764a59bf78bd38a0d9437d1e7a8a3"
+    "browser": {
+      "desktop": {
+        "path": "../media/trial-releases/step-trial-20261201-v50/evidence/desktop-day/report.json",
+        "sha256": "fb104665094b1425d816da6d9e8a52128fdcda4907a7c195ba18fb076fd5e14d"
+      },
+      "evening": {
+        "path": "../media/trial-releases/step-trial-20261201-v50/evidence/visual-evening/report.json",
+        "sha256": "bba0b3b45c808113af8baf3669a88f8e7bf415bba5ac1c1b42d995f392d440a5"
+      },
+      "mobile": {
+        "path": "../media/trial-releases/step-trial-20261201-v50/evidence/mobile-ua-day/report.json",
+        "sha256": "8ca9468f4923306388c56c7f4a9131a8ee5988643b3d9250b948a11fd42969f0"
+      },
+      "iosUa": {
+        "path": "../media/trial-releases/step-trial-20261201-v50/evidence/ios-ua-evening/report.json",
+        "sha256": "5bf760a2ea154f761446147c6bdc2648837e0bacad273b19405646c288d2b630"
+      },
+      "android": {
+        "path": "../media/trial-releases/step-trial-20261201-v50/evidence/android-device-sample.json",
+        "sha256": "a56824f6724b5eed6226b004287c2a380f01cd0346ac247869fa8d280631c086"
+      }
     },
-    "studioComparison": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/v49-studio-time-comparison.png",
-      "sha256": "11da56e342a0172a6f600f03271f7758e8065cf48640249d5b7925c1a2c9dd11"
-    },
-    "compactSettingsScreenshot": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/v49-mobile-ua-default-classroom-compact/settings-studio-time-320x568.png",
-      "sha256": "80a93968972cfbeaa5f4dbe736a7ebe1e89e2c96cbff7b9dd1da340e0ce37bb4"
+    "deviceSamples": {
+      "desktop": {
+        "passed": true,
+        "device": {
+          "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti (0x00001C82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "width": 844,
+          "height": 390,
+          "dpr": 1
+        },
+        "stats": {
+          "door": {
+            "ms": 2500.2999999999993,
+            "rafFrames": 360,
+            "browserFps": 143.58277006759192,
+            "p95Ms": 7.300000000001091,
+            "sceneFrames": 0,
+            "sceneFps": 0
+          },
+          "classroom": {
+            "ms": 1700,
+            "rafFrames": 94,
+            "browserFps": 54.705882352941174,
+            "p95Ms": 17,
+            "sceneFrames": 93,
+            "sceneFps": 54.705882352941174
+          },
+          "burst": {
+            "ms": 1766.6000000000058,
+            "rafFrames": 56,
+            "browserFps": 31.1332503113324,
+            "p95Ms": 83.30000000000291,
+            "sceneFrames": 55,
+            "sceneFps": 31.1332503113324
+          }
+        }
+      },
+      "evening": {
+        "passed": true,
+        "device": {
+          "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti (0x00001C82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "width": 844,
+          "height": 390,
+          "dpr": 1
+        },
+        "stats": {
+          "door": {
+            "ms": 2500,
+            "rafFrames": 355,
+            "browserFps": 141.6,
+            "p95Ms": 7.399999999999636,
+            "sceneFrames": 0,
+            "sceneFps": 0
+          }
+        }
+      },
+      "mobile": {
+        "passed": true,
+        "device": {
+          "ua": "Mozilla/5.0 (Linux; Android 12; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36",
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti (0x00001C82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "width": 844,
+          "height": 390,
+          "dpr": 1
+        },
+        "stats": {
+          "door": {
+            "ms": 2500,
+            "rafFrames": 356,
+            "browserFps": 142,
+            "p95Ms": 7.399999999999636,
+            "sceneFrames": 0,
+            "sceneFps": 0
+          },
+          "classroom": {
+            "ms": 1701.5,
+            "rafFrames": 236,
+            "browserFps": 138.11342932706435,
+            "p95Ms": 7.5,
+            "sceneFrames": 102,
+            "sceneFps": 59.947105495151334
+          },
+          "burst": {
+            "ms": 1770.7999999999884,
+            "rafFrames": 148,
+            "browserFps": 83.01332730969108,
+            "p95Ms": 34.89999999999418,
+            "sceneFrames": 85,
+            "sceneFps": 48.00090354642001
+          }
+        }
+      },
+      "iosUa": {
+        "passed": true,
+        "device": {
+          "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1",
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti (0x00001C82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "width": 844,
+          "height": 390,
+          "dpr": 1
+        },
+        "stats": {
+          "door": {
+            "ms": 2499.8999999999996,
+            "rafFrames": 151,
+            "browserFps": 60.002400096003846,
+            "p95Ms": 16.80000000000109,
+            "sceneFrames": 0,
+            "sceneFps": 0
+          }
+        }
+      },
+      "android": {
+        "passed": false,
+        "device": {
+          "ua": "Mozilla/5.0 (Linux; Android 12; S98Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.104 Mobile Safari/537.36",
+          "renderer": "Mali-G57 MC2",
+          "width": 753,
+          "height": 239,
+          "dpr": 3
+        },
+        "stats": {
+          "door": {
+            "ms": 2518.0120000000024,
+            "rafFrames": 145,
+            "browserFps": 57.18797209862378,
+            "p95Ms": 16.620999999999185,
+            "sceneFrames": 0,
+            "sceneFps": 0
+          }
+        }
+      }
     }
   },
   "publicVerification": {
@@ -485,16 +629,16 @@
       }
     },
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/deploy/published.json",
-      "sha256": "15ff68fe2a85e61b63e12563f38c46b1735520204158065d2ef7eda4d31f410c"
+      "path": "../media/trial-releases/step-trial-20261201-v50/deploy/published.json",
+      "sha256": "92f3588f9ab131946b291d576bbda0c4d5b81d62ee1710c16083f6cca86e9690"
     },
     "releaseProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/probes/release-post.json",
-      "sha256": "1d1a6bfdb6322901b4834bad23eb5d38bf9117090e19b2cd24530093770afa55"
+      "path": "../media/trial-releases/step-trial-20261201-v50/evidence/probes/release-post.json",
+      "sha256": "d662a8e5423f69485179fd62313624e197037103ec2f1f954d6ba0bcf2c8dba9"
     },
     "finalProtection": {
-      "path": "../media/trial-releases/step-trial-20261201-v49/evidence/formal-final.json",
-      "sha256": "40a839734992516b2aaf85eed4212385dab35b3504bec9f8ef6293e7516f0fa4"
+      "path": "../media/trial-releases/step-trial-20261201-v50/evidence/formal-final.json",
+      "sha256": "806d520301db67818b455f27ac952399aa34efc2b59d85235d6a58c14e046515"
     },
     "anonymousWake": 401,
     "nonTrialNginxBytesUnchanged": true
@@ -512,7 +656,7 @@
     "formalPilotRealPhoneAcceptance": false,
     "iphoneAcceptancePending": true,
     "realIphoneV22Verified": false,
-    "next": "The isolated V49 trial exposes the classic studio progression for device viewing.",
+    "next": "The isolated V50 trial is available for device verification.",
     "realIphoneV23Verified": false,
     "realIphoneV24Verified": false,
     "realIphoneV25Verified": false,
@@ -556,7 +700,9 @@
     "realIphoneV48Verified": false,
     "realAndroidV48Verified": false,
     "realIphoneV49Verified": false,
-    "realAndroidV49Verified": false
+    "realAndroidV49Verified": false,
+    "realIphoneV50Verified": false,
+    "realAndroidV50Verified": false
   },
   "audioSession": {
     "completeSequence": [
@@ -1274,6 +1420,33 @@
       "partitionsEmotionBlink": true,
       "smileEyesClosureDamping": 0.5,
       "lockedSha256": "a4651f04316849cd4e1ee99694200f54de684443409ba08567205e2ad6fc760e"
+    },
+    "v50": {
+      "lockedDelivery": {
+        "path": "../media/trial-releases/step-trial-20261201-v50/evidence/delivery-staged.json",
+        "sha256": "0a832b36ea4ed0c798c57555ace9fa152042c664d655f0bebe5470ed019c8eea"
+      },
+      "fireworkEngineSha256": "84ea484aabdbe8631a81f2b176307f86cf4ead988d00cfbb6689b832b96c1425",
+      "door": {
+        "matchesStudio": true,
+        "transitionMs": 520,
+        "respectsReducedMotion": true
+      },
+      "welcomeWake": {
+        "automaticDesktopAndAndroid": true,
+        "iosHold": true,
+        "handsOffMic": true
+      },
+      "mobileFpsCaps": {
+        "fireworks": 30,
+        "weather": 30,
+        "weatherDuringBurst": 18
+      },
+      "weatherTilt": {
+        "snow": 1.45,
+        "otherModes": 2.25
+      },
+      "retrySpatialPermissionOnTap": true
     }
   },
   "resilience": {
