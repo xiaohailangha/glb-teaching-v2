@@ -485,6 +485,18 @@ void main() {
     },
   );
 
+  test('once retries a denied spatial permission and caches a grant', () async {
+    final sensor = _Sensor()..allowed = false;
+    final view = TrialSpatialView(sensor: sensor);
+    addTearDown(view.dispose);
+    expect(await view.requestPermission(once: true), isFalse);
+    sensor.allowed = true;
+    expect(await view.requestPermission(once: true), isTrue);
+    sensor.allowed = false;
+    expect(await view.requestPermission(once: true), isTrue);
+    expect(sensor.permissionRequests, 2);
+  });
+
   test('explicit opt-out skips entry and permission is shared across trial page instances', () async {
     SharedPreferences.setMockInitialValues({'lesson.spatialView': false});
     final sensor = _Sensor();
