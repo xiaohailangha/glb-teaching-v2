@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_scene/scene.dart';
 // Exercise the actual tick/repaint gate used by SceneView.maxFrameRate.
 // ignore: implementation_imports
 import 'package:flutter_scene/src/widgets/scene_tick_clock.dart';
@@ -6,6 +7,107 @@ import 'package:snow_speaks/core/avatar/scene/render_budget.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 
 void main() {
+  test(
+    'trial quality presets keep an antialiasing floor and mobile shadows',
+    () {
+      RenderBudget trial(
+        String value, {
+        bool mobile = true,
+        bool taa = false,
+      }) => RenderBudget.resolve(
+        value,
+        mobileBrowser: mobile,
+        centeredTrial: true,
+        desktopTaa: taa,
+      );
+      for (final quality in ['high', 'medium']) {
+        final mobile = trial(quality);
+        expect(
+          [mobile.scale, mobile.minScale, mobile.shadowMapResolution],
+          [1, .85, 1024],
+        );
+        expect(
+          mobile.shadows &&
+              mobile.ambientOcclusion &&
+              mobile.ambientOcclusionHalfResolution,
+          isTrue,
+        );
+        expect(mobile.antiAliasing, AntiAliasingMode.msaa);
+      }
+      final low = trial('low');
+      expect([low.scale, low.minScale, low.shadowMapResolution], [.85, .75, 0]);
+      expect(low.shadows || low.ambientOcclusion, isFalse);
+      expect(low.antiAliasing, AntiAliasingMode.smaa);
+      final desktop = trial('medium', mobile: false);
+      expect(
+        [desktop.scale, desktop.minScale, desktop.shadowMapResolution],
+        [1, .8, 2048],
+      );
+      expect(desktop.ambientOcclusionHalfResolution, isTrue);
+      expect(
+        trial('high', mobile: false, taa: true).antiAliasing,
+        AntiAliasingMode.taa,
+      );
+      expect(
+        RenderBudget.resolve('medium', mobileBrowser: true).antiAliasing,
+        AntiAliasingMode.none,
+      );
+    },
+  );
+
+  test('trial quality falls through scale, AO, shadow size, SMAA and FXAA', () {
+    var budget = RenderBudget.resolve(
+      'high',
+      mobileBrowser: false,
+      centeredTrial: true,
+    );
+    expect(budget.scale, 1);
+    while (budget.scale > budget.minScale + .001) {
+      budget = budget.nextTrialBudget()!;
+      expect(budget.ambientOcclusion, isTrue);
+      expect(budget.shadowMapResolution, 2048);
+    }
+    expect(budget.scale, closeTo(budget.minScale, .001));
+    budget = budget.nextTrialBudget()!;
+    expect(budget.ambientOcclusion, isFalse);
+    expect(budget.shadowMapResolution, 2048);
+    budget = budget.nextTrialBudget()!;
+    expect(budget.shadowMapResolution, 1024);
+    budget = budget.nextTrialBudget()!;
+    expect(budget.antiAliasing, AntiAliasingMode.smaa);
+    budget = budget.nextTrialBudget()!;
+    expect(budget.antiAliasing, AntiAliasingMode.fxaa);
+    expect(budget.shadows, isTrue);
+    expect(budget.nextTrialBudget(), isNull);
+  });
+
+  test('unavailable offscreen MSAA selects SMAA before FXAA', () {
+    expect(
+      trialAntiAliasingFallback(
+        AntiAliasingMode.msaa,
+        AntiAliasingMode.msaa,
+        smaaSupported: true,
+      ),
+      AntiAliasingMode.msaa,
+    );
+    expect(
+      trialAntiAliasingFallback(
+        AntiAliasingMode.msaa,
+        AntiAliasingMode.fxaa,
+        smaaSupported: true,
+      ),
+      AntiAliasingMode.smaa,
+    );
+    expect(
+      trialAntiAliasingFallback(
+        AntiAliasingMode.msaa,
+        AntiAliasingMode.fxaa,
+        smaaSupported: false,
+      ),
+      AntiAliasingMode.fxaa,
+    );
+  });
+
   test(
     'mobile presets preserve formal cadence even while waiting or paused',
     () {

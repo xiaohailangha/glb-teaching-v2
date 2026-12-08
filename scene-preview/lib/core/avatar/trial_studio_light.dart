@@ -46,14 +46,17 @@ TrialStudioTime? trialStudioPreview(Uri location) =>
       _ => null,
     };
 
-LinearGradient trialStudioGradient(int hour, {TrialStudioTime? preview}) =>
-    switch (preview ??
+TrialStudioTime trialStudioTime(int hour, {TrialStudioTime? preview}) =>
+    preview ??
     switch (hour) {
       >= 6 && < 11 => TrialStudioTime.morning,
       >= 11 && < 17 => TrialStudioTime.day,
       >= 17 && < 21 => TrialStudioTime.evening,
       _ => TrialStudioTime.night,
-    }) {
+    };
+
+LinearGradient trialStudioGradient(int hour, {TrialStudioTime? preview}) =>
+    switch (trialStudioTime(hour, preview: preview)) {
       TrialStudioTime.morning => _morningGradient,
       TrialStudioTime.day => _dayGradient,
       TrialStudioTime.evening => _eveningGradient,

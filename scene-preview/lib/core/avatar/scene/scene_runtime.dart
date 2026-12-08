@@ -31,6 +31,8 @@ import 'intent_motion.dart';
 import 'neutral_gaze.dart';
 import 'lesson_resources.dart';
 import 'render_budget.dart';
+import 'trial_look_tuning.dart';
+import '../trial_studio_light.dart';
 import 'narration_timing.dart';
 import 'trial_reaction.dart';
 import 'trial_motion.dart';
@@ -39,6 +41,13 @@ import 'trial_vad_warmup.dart';
 
 class SceneRuntime extends ChangeNotifier {
   final bool centeredTrial;
+  late final _trialLook = TrialLookTuning();
+  late final _studioTimePreview = trialStudioPreview(Uri.base);
+  SpotLight? _trialRim;
+  TrialStudioTime? _trialRimTime;
+  RenderBudget? _trialBudget;
+  bool _trialAdaptive = false;
+  int _slowTrialWindows = 0;
   final _trialReaction = TrialReaction();
   NarrationTiming? _narrationTiming;
   int _captionCharacters = -1;
@@ -477,6 +486,7 @@ class SceneRuntime extends ChangeNotifier {
         shadowDepthBias: .00008,
         shadowNormalBias: .001,
       );
+      if (centeredTrial) _setTrialLighting();
       scene.renderQuality
         ..adaptive = true
         ..targetFrameRate = 60
@@ -515,7 +525,12 @@ class SceneRuntime extends ChangeNotifier {
       final rig = jsonDecode(
         await rootBundle.loadString('assets/avatar/models/storm-rig.json'),
       ) as Map<String, dynamic>;
-      secondary = SecondaryMotion(model!, rig, centeredTrial: centeredTrial);
+      secondary = SecondaryMotion(
+        model!,
+        rig,
+        centeredTrial: centeredTrial,
+        trialRestPose: !centeredTrial || _trialLook.pose,
+      );
       model!.addComponent(RestoreSecondaryMotion(secondary!));
       final teaching = model!.findAnimationByName('Teaching_Apple_10s'),
           emotions = model!.findAnimationByName('Emotion_Reel');
@@ -529,6 +544,7 @@ class SceneRuntime extends ChangeNotifier {
         ..pause()
         ..weight = 0;
       meshes = descendants(model!).where((n) => n.mesh != null).toList();
+      final trialMaterials = Set<PhysicallyBasedMaterial>.identity();
       for (final node in meshes) {
         for (final primitive in node.mesh!.primitives) {
           final geometry = primitive.geometry;
@@ -554,6 +570,8 @@ class SceneRuntime extends ChangeNotifier {
               mat
                 ..roughnessFactor = .32
                 ..metallicFactor = 0;
+            } else if (centeredTrial && trialMaterials.add(mat)) {
+              _trialLook.tuneMaterial(node.name, mat);
             }
           }
         }
@@ -607,17 +625,71 @@ class SceneRuntime extends ChangeNotifier {
     }
   }
 
+  void _setTrialLighting() {
+    if (_trialLook.studio) {
+      scene.environmentIntensity = .46;
+      // The camera is on -Z. Direction points from the light toward Leo.
+      scene.directionalLight = DirectionalLight(
+        direction: vm.Vector3(-1.6, -2.4, 1.2),
+        color: vm.Vector3(1, .94, .86),
+        intensity: 2.9,
+        castsShadow: true,
+        shadowCascadeCount: 1,
+        shadowMapResolution: 1024,
+        shadowMaxDistance: 2.6,
+        shadowFadeRange: .35,
+        shadowDepthBias: .00012,
+        shadowNormalBias: .0018,
+      );
+    }
+    _trialRim = null;
+    _trialRimTime = null;
+    if (!_trialLook.rim) return;
+    final position = vm.Vector3(.55, 2.05, .85);
+    final rim = _trialRim = SpotLight(
+      direction: vm.Vector3(0, 1.58, 0) - position,
+      range: 4.0,
+      innerConeAngle: .35,
+      outerConeAngle: .62,
+    );
+    scene.add(
+      Node(name: 'Trial studio rim')
+        ..position = position
+        ..addComponent(SpotLightComponent(rim)),
+    );
+    _updateTrialRim();
+  }
+
+  void _updateTrialRim() {
+    final rim = _trialRim;
+    if (rim == null) return;
+    final period = trialStudioTime(
+      DateTime.now().hour,
+      preview: _studioTimePreview,
+    );
+    if (period == _trialRimTime) return;
+    _trialRimTime = period;
+    final (r, g, b, strength) = switch (period) {
+      TrialStudioTime.evening => (1.0, .84, .68, 4.6),
+      TrialStudioTime.night => (.72, .84, 1.0, 3.4),
+      _ => (.86, .92, 1.0, 4.0),
+    };
+    rim.color.setValues(r, g, b);
+    rim.intensity = strength;
+  }
+
   void _applyRenderSettings(String value, bool adaptive) {
     quality = value;
     final budget = RenderBudget.resolve(
       quality,
       mobileBrowser: isMobileBrowser,
       idle: _renderIdle,
+      centeredTrial: centeredTrial,
+      desktopTaa: Uri.base.queryParameters['trialAa'] == 'taa',
     );
     targetFps = budget.fps;
-    scene.renderScale = budget.scale;
     scene.renderQuality
-      ..adaptive = adaptive
+      ..adaptive = !centeredTrial && adaptive
       ..targetFrameRate = math.min(targetFps, 60)
       ..minRenderScale = budget.minScale
       ..tier = quality == 'high'
@@ -625,11 +697,52 @@ class SceneRuntime extends ChangeNotifier {
           : quality == 'low'
           ? RenderQualityTier.low
           : RenderQualityTier.medium;
-    scene.directionalLight?.castsShadow = budget.shadows;
-    scene.antiAliasingMode =
-        quality == 'low' || (isMobileBrowser && quality != 'high')
-        ? AntiAliasingMode.none
-        : AntiAliasingMode.fxaa;
+    if (centeredTrial) {
+      _trialAdaptive = adaptive;
+      _slowTrialWindows = 0;
+      _applyTrialBudget(budget);
+    } else {
+      scene.renderScale = budget.scale;
+      scene.directionalLight?.castsShadow = budget.shadows;
+      scene.antiAliasingMode = budget.antiAliasing;
+    }
+  }
+
+  void _applyTrialBudget(RenderBudget budget) {
+    _trialBudget = budget;
+    scene.renderScale = budget.scale;
+    final light = scene.directionalLight;
+    if (light != null) {
+      light.castsShadow = budget.shadows && _trialLook.shadows;
+      if (light.castsShadow)
+        light.shadowMapResolution = budget.shadowMapResolution;
+    }
+    scene.ambientOcclusion
+      ..enabled = budget.ambientOcclusion && _trialLook.ao
+      ..radius = .10
+      ..intensity = .9
+      ..halfResolution = budget.ambientOcclusionHalfResolution;
+    scene.antiAliasingMode = budget.antiAliasing;
+    final resolved = trialAntiAliasingFallback(
+      budget.antiAliasing,
+      scene.effectiveAntiAliasingMode,
+      smaaSupported: Scene.isAntiAliasingModeSupported(AntiAliasingMode.smaa),
+    );
+    if (resolved != budget.antiAliasing) scene.antiAliasingMode = resolved;
+  }
+
+  void _stepTrialRenderBudget(double? medianFps) {
+    final budget = _trialBudget;
+    if (!_trialAdaptive ||
+        budget == null ||
+        medianFps == null ||
+        targetFps <= 30)
+      return;
+    _slowTrialWindows = medianFps < 55 ? _slowTrialWindows + 1 : 0;
+    if (_slowTrialWindows < 2) return;
+    _slowTrialWindows = 0;
+    final next = budget.nextTrialBudget();
+    if (next != null) _applyTrialBudget(next);
   }
 
   void _applyRenderActivity(bool idle) {
@@ -639,6 +752,7 @@ class SceneRuntime extends ChangeNotifier {
       quality,
       mobileBrowser: isMobileBrowser,
       idle: idle,
+      centeredTrial: centeredTrial,
     ).fps;
     if (targetFps == fps) return;
     targetFps = fps;
@@ -1392,6 +1506,11 @@ class SceneRuntime extends ChangeNotifier {
     }
     if (at - lastStats > 3) {
       final fps = frameMeter.fps(at);
+      final medianFps = centeredTrial ? frameMeter.medianFps(at) : null;
+      if (centeredTrial) {
+        _updateTrialRim();
+        _stepTrialRenderBudget(medianFps);
+      }
       emit('stats', {
         'fps': double.parse(fps.toStringAsFixed(1)),
         'runtime': kIsWeb
@@ -1405,6 +1524,14 @@ class SceneRuntime extends ChangeNotifier {
         'targetFps': targetFps,
         'renderIdle': _renderIdle,
         'renderScale': scene.renderScale * scene.adaptiveRenderScale,
+        if (centeredTrial) ...{
+          'medianFps': medianFps,
+          'effectiveAntiAliasingMode': scene.effectiveAntiAliasingMode.name,
+          'ambientOcclusion': scene.ambientOcclusion.enabled,
+          'shadowMapResolution': scene.directionalLight?.castsShadow == true
+              ? scene.directionalLight?.shadowMapResolution
+              : 0,
+        },
         'frameImagesHeld': scene.heldFrameImages,
         'sourceClock': 'audio playback position',
         'fpsSource': 'new scene draws, excluding held GPU frames',

@@ -118,6 +118,7 @@ class SecondaryMotion {
     this.model,
     Map<String, dynamic> rig, {
     this.centeredTrial = false,
+    this.trialRestPose = true,
   }) : yaw = centeredTrial ? 0 : .30 {
     final nodes = descendants(model),
         byName = {for (final n in nodes) n.name: n};
@@ -202,6 +203,10 @@ class SecondaryMotion {
   }
   final Node model;
   final bool centeredTrial;
+  final bool trialRestPose;
+  final _poseRandom = math.Random();
+  late double _nextRestTurn = 25 + 15 * _poseRandom.nextDouble();
+  double _restSide = 1, _restTurnStarted = -2;
   Node? head, chest;
   late final List<Node> chestJoints;
   late List<Node> eyes;
@@ -338,9 +343,20 @@ class SecondaryMotion {
             [18.8, math.pi * 2],
             [24, math.pi * 2],
           ], storyTime);
+    var trialRestYaw = 0.0;
+    if (centeredTrial && trialRestPose && storyTime == null) {
+      if (time >= _nextRestTurn) {
+        _restSide = -_restSide;
+        _restTurnStarted = time;
+        _nextRestTurn = time + 25 + 15 * _poseRandom.nextDouble();
+      }
+      final p = ((time - _restTurnStarted) / 1.6).clamp(0.0, 1.0);
+      final side = _restSide * (2 * p * p * (3 - 2 * p) - 1);
+      trialRestYaw = side * (listening ? .08 : .17);
+    }
     var bodyTarget = storyTime != null
         ? track('turn', math.max(0, t - .10)) * .35
-        : (intent.body + follow.bodyYaw).clamp(-.38, .38);
+        : (intent.body + follow.bodyYaw + trialRestYaw).clamp(-.38, .38);
     if (emoting) bodyTarget = centeredTrial ? 0 : .04;
     bodyTarget += spin;
     yaw +=
@@ -353,7 +369,8 @@ class SecondaryMotion {
           : storyTime != null
           ? (track('turn', t) - .30) * .20
           : (intent.head +
-                    (trialPose?.headYaw ?? 0) +
+                    (trialPose?.headYaw ?? 0) -
+                    trialRestYaw * (.07 / .17) +
                     follow.headYaw * (1 - boardAttention * .80) +
                     boardAttention * .16)
                 .clamp(-.55, .55),

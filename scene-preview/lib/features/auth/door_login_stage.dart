@@ -136,6 +136,8 @@ class _DoorLoginStageState extends State<DoorLoginStage>
   double _hoverAge = 0;
   double _curX = 0, _curY = 0, _rotZ = 0;
   bool _portalNotified = false;
+  DoorLoginStep? _assembledStep;
+  int _transitionSerial = 0;
 
   @override
   void initState() {
@@ -229,15 +231,11 @@ class _DoorLoginStageState extends State<DoorLoginStage>
       _jet = 1.55;
       _jetTarget = 1.25;
     });
-    _after(const Duration(milliseconds: 2100), () {
-      if (widget.step == DoorLoginStep.phone ||
-          widget.step == DoorLoginStep.opening) {
-        _startShardAssembly(DoorLoginStep.phone);
-      }
-    });
   }
 
   void _handleStepTransition(DoorLoginStep from, DoorLoginStep to) {
+    final serial = ++_transitionSerial;
+    _assembledStep = null;
     final prevText = switch (from) {
       DoorLoginStep.phone => widget.phoneController.text.trim(),
       DoorLoginStep.code => widget.codeController.text.trim(),
@@ -281,7 +279,7 @@ class _DoorLoginStageState extends State<DoorLoginStage>
         to == DoorLoginStep.code ||
         to == DoorLoginStep.nickname) {
       _after(const Duration(milliseconds: 260), () {
-        if (widget.step == to) _startShardAssembly(to);
+        if (serial == _transitionSerial) _startShardAssembly(to);
       });
     }
   }
@@ -294,6 +292,8 @@ class _DoorLoginStageState extends State<DoorLoginStage>
       };
 
   void _startShardAssembly(DoorLoginStep step) {
+    if (widget.step != step || _assembledStep == step) return;
+    _assembledStep = step;
     _assembleShards.clear();
     _assembleChars.clear();
     _boxReady = false;

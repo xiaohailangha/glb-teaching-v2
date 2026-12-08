@@ -880,7 +880,7 @@ class _AuthGateState extends State<AuthGate> {
   void _back() {
     if (busy) return;
     if (step == 1) {
-      _go(3, backwards: true);
+      _go(_stepTrial && challenge.isEmpty ? 2 : 3, backwards: true);
     } else if (step == 3) {
       _go(2, backwards: true);
     }
