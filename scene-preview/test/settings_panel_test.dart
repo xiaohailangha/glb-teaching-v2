@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:snow_speaks/core/avatar/trial_studio_light.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snow_speaks/features/settings/application/app_settings.dart';
 import 'package:snow_speaks/features/settings/presentation/settings_panel.dart';
@@ -103,6 +104,31 @@ void main() {
       expect(store.getBool('lesson.soundEffects'), false);
       expect(store.getBool('lesson.haptics'), false);
       expect(store.containsKey('lesson.snowfall'), false);
+      expect(store.containsKey('trial.stageTheme'), false);
+      final themeHeading = find.text('舞台背景');
+      if (const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
+        expect(themeHeading, findsOneWidget);
+        await tester.ensureVisible(themeHeading);
+        await tester.pumpAndSettle();
+        Finder card(TrialStageTheme theme) =>
+            find.byKey(ValueKey('stage-theme-${theme.name}'));
+        final nordic = tester.getTopLeft(card(TrialStageTheme.nordic));
+        final cinema = tester.getTopLeft(card(TrialStageTheme.cinemaKlein));
+        final pure = tester.getTopLeft(card(TrialStageTheme.pureKlein));
+        final classic = tester.getTopLeft(card(TrialStageTheme.classic));
+        expect(nordic.dy, cinema.dy);
+        expect(pure.dy, classic.dy);
+        expect(nordic.dx, pure.dx);
+        expect(cinema.dx, classic.dx);
+        expect(pure.dy, greaterThan(nordic.dy));
+        await tester.ensureVisible(card(TrialStageTheme.cinemaKlein));
+        await tester.tap(card(TrialStageTheme.cinemaKlein));
+        await tester.pumpAndSettle();
+        expect(settings.stageTheme, TrialStageTheme.cinemaKlein);
+        expect(store.getString('trial.stageTheme'), 'cinemaKlein');
+      } else {
+        expect(themeHeading, findsNothing);
+      }
       expect(find.textContaining('Flutter Scene'), findsNothing);
       expect(find.text('重新连接麦克风'), findsNothing);
       expect(find.text('学习'), findsNothing);

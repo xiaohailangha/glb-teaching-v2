@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/avatar/scene/render_budget.dart';
+import '../../../core/avatar/trial_studio_light.dart'
+    show TrialStageTheme, parseTrialStageTheme;
 
 enum RenderPreset { high, medium, low }
 
@@ -71,6 +73,7 @@ class AppSettings extends ChangeNotifier {
       ? RenderPreset.medium
       : RenderPreset.high;
   bool adaptive = true;
+  TrialStageTheme stageTheme = TrialStageTheme.nordic;
   bool showCaptions = true;
   bool soundEffects = true;
   bool haptics = true;
@@ -85,6 +88,7 @@ class AppSettings extends ChangeNotifier {
     'type': 'render-settings',
     'quality': preset.name,
     'adaptive': adaptive,
+    'stageTheme': stageTheme.name,
   };
 
   Future<void> load() async {
@@ -100,6 +104,7 @@ class AppSettings extends ChangeNotifier {
           RenderPreset.values.where((p) => p.name == saved).firstOrNull ??
           (isMobileBrowser ? RenderPreset.medium : RenderPreset.high);
       adaptive = store.getBool('render.adaptive') ?? true;
+      stageTheme = parseTrialStageTheme(store.getString('trial.stageTheme'));
       showCaptions = store.getBool('lesson.showCaptions') ?? true;
       soundEffects = store.getBool('lesson.soundEffects') ?? true;
       haptics = store.getBool('lesson.haptics') ?? true;
@@ -114,6 +119,7 @@ class AppSettings extends ChangeNotifier {
   Future<void> update({
     RenderPreset? quality,
     bool? automatic,
+    TrialStageTheme? stageTheme,
     bool? captions,
     bool? soundEffects,
     bool? haptics,
@@ -123,6 +129,7 @@ class AppSettings extends ChangeNotifier {
   }) async {
     preset = quality ?? preset;
     adaptive = automatic ?? adaptive;
+    this.stageTheme = stageTheme ?? this.stageTheme;
     showCaptions = captions ?? showCaptions;
     this.soundEffects = soundEffects ?? this.soundEffects;
     this.haptics = haptics ?? this.haptics;
@@ -154,13 +161,17 @@ class AppSettings extends ChangeNotifier {
             spatial == null ||
             requestSpatialPermission == null ||
             await store.setBool('lesson.spatialView', spatial);
+        final savedTheme =
+            stageTheme == null ||
+            await store.setString('trial.stageTheme', stageTheme.name);
         if (!saved ||
             !savedAuto ||
             !savedCaptions ||
             !savedSounds ||
             !savedHaptics ||
             !savedWake ||
-            !savedSpatial) {
+            !savedSpatial ||
+            !savedTheme) {
           throw StateError('save failed');
         }
       } catch (_) {
@@ -170,7 +181,7 @@ class AppSettings extends ChangeNotifier {
         }
       }
     });
-    await _requestPlatformRate();
+    if (stageTheme == null || quality != null) await _requestPlatformRate();
     await _saveQueue;
   }
 

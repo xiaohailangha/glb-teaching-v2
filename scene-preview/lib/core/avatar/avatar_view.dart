@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../frame_builder.dart';
-import '../snow_eggs/gallery_page.dart'
-    show isRomanticEggAtmosphere, kSnowEggsNightGradient;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_scene/scene.dart';
@@ -52,7 +50,7 @@ class _AvatarViewState extends State<AvatarView>
       : null;
   bool _foreground = true, _graphicsLost = false;
   Timer? _studioChange;
-  LinearGradient _studioGradient = neutralTrialStudioGradient;
+  Gradient _studioGradient = neutralTrialStudioGradient;
 
   void _scheduleStudioLight() {
     _studioChange?.cancel();
@@ -282,21 +280,26 @@ class _AvatarViewState extends State<AvatarView>
         child: stage,
       );
     }
+    final urlTheme = kIsWeb ? trialStageThemePreview(Uri.base) : null;
     return ListenableBuilder(
-      listenable: weather,
+      listenable: Listenable.merge([weather, widget.controller.stageTheme]),
       child: stage,
-      builder: (context, child) => AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 550),
-        curve: Curves.easeInOut,
-        decoration: BoxDecoration(
-          gradient: isRomanticEggAtmosphere(weather.value)
-              ? kSnowEggsNightGradient
-              : _studioGradient,
-        ),
-        child: child,
-      ),
+      builder: (context, child) {
+        final theme = urlTheme ?? widget.controller.stageTheme.value;
+        final gradient = resolveTrialStageGradient(
+          theme: theme,
+          classicStudioGradient: _studioGradient,
+          atmosphere: weather.value,
+        );
+        return AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 480),
+          curve: Curves.easeInOut,
+          decoration: BoxDecoration(gradient: gradient),
+          child: child,
+        );
+      },
     );
   }
 

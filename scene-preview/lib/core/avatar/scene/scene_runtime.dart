@@ -44,6 +44,10 @@ class SceneRuntime extends ChangeNotifier {
   late final _trialLook = TrialLookTuning();
   late final _trialRenderPreview = Uri.base.queryParameters;
   late final _studioTimePreview = trialStudioPreview(Uri.base);
+  late final _stageThemePreview = kIsWeb
+      ? trialStageThemePreview(Uri.base)
+      : null;
+  TrialStageTheme _trialStageTheme = TrialStageTheme.nordic;
   SpotLight? _trialRim;
   TrialStudioTime? _trialRimTime;
   RenderBudget? _trialBudget;
@@ -662,6 +666,7 @@ class SceneRuntime extends ChangeNotifier {
         shadowDepthBias: .00010,
         shadowNormalBias: .0014,
       );
+      _applyTrialStageLightingTheme();
     }
     _trialRim = null;
     _trialRimTime = null;
@@ -679,6 +684,21 @@ class SceneRuntime extends ChangeNotifier {
         ..addComponent(SpotLightComponent(rim)),
     );
     _updateTrialRim();
+  }
+
+  void _applyTrialStageLightingTheme() {
+    if (!centeredTrial || !_trialLook.studio) return;
+    final klein = (_stageThemePreview ?? _trialStageTheme).usesKleinLighting;
+    scene.environmentIntensity = klein ? .76 : .74;
+    final light = scene.directionalLight;
+    if (light == null) return;
+    if (klein) {
+      light.color.setValues(.97, .96, .95);
+      light.intensity = 2.00;
+    } else {
+      light.color.setValues(1.0, .96, .91);
+      light.intensity = 2.05;
+    }
   }
 
   void _updateTrialRim() {
@@ -929,6 +949,12 @@ class SceneRuntime extends ChangeNotifier {
             done?.call(e);
           }
         case 'render-settings':
+          if (centeredTrial) {
+            if (c['stageTheme'] case final String raw) {
+              _trialStageTheme = parseTrialStageTheme(raw);
+              _applyTrialStageLightingTheme();
+            }
+          }
           _applyRenderSettings(
             c['quality']?.toString() ?? 'medium',
             c['adaptive'] == true,

@@ -561,7 +561,8 @@ class _StepTrialPageState extends State<StepTrialPage>
       soundEffects: _settings.soundEffects,
       haptics: _settings.haptics,
     );
-    final signature = '${_settings.preset}/${_settings.adaptive}';
+    final signature =
+        '${_settings.preset}/${_settings.adaptive}/${_settings.stageTheme.name}';
     if (signature == _renderSettings) return;
     _renderSettings = signature;
     _avatar.setRenderSettings(_settings.command);

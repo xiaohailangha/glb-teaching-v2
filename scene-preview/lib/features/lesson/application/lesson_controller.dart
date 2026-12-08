@@ -2,6 +2,9 @@ import '../../../core/avatar/scene/teaching_math.dart';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/avatar/trial_studio_light.dart'
+    show TrialStageTheme, parseTrialStageTheme;
+
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:convert';
@@ -484,6 +487,7 @@ class LessonController extends ChangeNotifier {
   String? error;
   Map<String, dynamic> diagnostics = {};
   AvatarCommand? _send;
+  final stageTheme = ValueNotifier<TrialStageTheme>(TrialStageTheme.nordic);
   Map<String, Object?> _renderSettings = {
     'type': 'render-settings',
     'quality': isMobileBrowser ? 'medium' : 'high',
@@ -491,6 +495,13 @@ class LessonController extends ChangeNotifier {
   };
   void setRenderSettings(Map<String, Object?> value) {
     _renderSettings = Map.of(value);
+    if (const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
+      if (value['stageTheme'] case final String raw) {
+        stageTheme.value = parseTrialStageTheme(raw);
+      }
+    } else {
+      _renderSettings.remove('stageTheme');
+    }
     if (ready) _send?.call(_renderSettings);
   }
 
@@ -1081,6 +1092,7 @@ class LessonController extends ChangeNotifier {
   @override
   void dispose() {
     guidedCelebration.dispose();
+    stageTheme.dispose();
     _disposed = true;
     _send?.call({'type': 'stop'});
     playbackTick.dispose();

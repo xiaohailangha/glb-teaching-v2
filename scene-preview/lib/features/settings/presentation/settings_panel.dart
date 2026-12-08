@@ -7,6 +7,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/avatar/trial_studio_light.dart' show TrialStageTheme;
 import '../application/app_settings.dart';
 import '../../lesson/application/lesson_controller.dart';
 import '../../auth/auth_api.dart';
@@ -131,6 +132,114 @@ class _DisplayPreferences extends StatelessWidget {
             ),
           ],
         ),
+        if (showClassroomFeedback &&
+            const bool.fromEnvironment('SNOW_STEP_TRIAL')) ...[
+          const SizedBox(height: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text(
+                    '舞台背景',
+                    style: TextStyle(color: _ink, fontSize: 16),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      settings.stageTheme.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final pair in const [
+                (
+                  (TrialStageTheme.nordic, Color(0xFF4A566A)),
+                  (TrialStageTheme.cinemaKlein, Color(0xFF1845B8)),
+                ),
+                (
+                  (TrialStageTheme.pureKlein, Color(0xFF1F64F0)),
+                  (TrialStageTheme.classic, Color(0xFF6E6E6E)),
+                ),
+              ]) ...[
+                if (pair.$1.$1 == TrialStageTheme.pureKlein)
+                  const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (final (idx, item) in [pair.$1, pair.$2].indexed) ...[
+                      if (idx > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: Semantics(
+                          selected: settings.stageTheme == item.$1,
+                          button: true,
+                          child: InkWell(
+                            key: ValueKey('stage-theme-${item.$1.name}'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => settings.update(stageTheme: item.$1),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              height: 42,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: settings.stageTheme == item.$1
+                                    ? Colors.white.withValues(alpha: .11)
+                                    : Colors.white.withValues(alpha: .03),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: settings.stageTheme == item.$1
+                                      ? const Color(0x99BDE5DD)
+                                      : Colors.white12,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: item.$2,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white38,
+                                        width: .8,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Flexible(
+                                    child: Text(
+                                      item.$1.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: settings.stageTheme == item.$1
+                                            ? _ink
+                                            : _muted,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ],
         SizedBox(height: 12),
         Row(
           children: [
