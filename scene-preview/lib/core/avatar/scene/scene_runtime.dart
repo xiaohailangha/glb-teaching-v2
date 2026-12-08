@@ -42,6 +42,7 @@ import 'trial_vad_warmup.dart';
 class SceneRuntime extends ChangeNotifier {
   final bool centeredTrial;
   late final _trialLook = TrialLookTuning();
+  late final _trialRenderPreview = Uri.base.queryParameters;
   late final _studioTimePreview = trialStudioPreview(Uri.base);
   SpotLight? _trialRim;
   TrialStudioTime? _trialRimTime;
@@ -685,7 +686,15 @@ class SceneRuntime extends ChangeNotifier {
       mobileBrowser: isMobileBrowser,
       idle: _renderIdle,
       centeredTrial: centeredTrial,
-      desktopTaa: Uri.base.queryParameters['trialAa'] == 'taa',
+      desktopAntiAliasing: switch (centeredTrial
+          ? _trialRenderPreview['trialAa']
+          : null) {
+        'taa' when quality == 'high' => AntiAliasingMode.taa,
+        'smaa' => AntiAliasingMode.smaa,
+        _ => AntiAliasingMode.msaa,
+      },
+      trialAmbientOcclusion:
+          centeredTrial && _trialRenderPreview['trialAo'] == '1',
     );
     targetFps = budget.fps;
     scene.renderQuality
@@ -1511,7 +1520,7 @@ class SceneRuntime extends ChangeNotifier {
         _updateTrialRim();
         _stepTrialRenderBudget(medianFps);
       }
-      emit('stats', {
+      final stats = <String, dynamic>{
         'fps': double.parse(fps.toStringAsFixed(1)),
         'runtime': kIsWeb
             ? 'flutter_scene · WebGL2'
@@ -1536,7 +1545,11 @@ class SceneRuntime extends ChangeNotifier {
         'sourceClock': 'audio playback position',
         'fpsSource': 'new scene draws, excluding held GPU frames',
         'modelBytes': 153334024,
-      });
+      };
+      emit('stats', stats);
+      if (centeredTrial && _trialRenderPreview['trialRenderProbe'] == '1') {
+        debugPrint('Snow Speaks render: ${jsonEncode(stats)}');
+      }
       lastStats = at;
     }
   }

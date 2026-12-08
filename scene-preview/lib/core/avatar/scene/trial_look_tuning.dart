@@ -40,6 +40,8 @@ class TrialLookTuning {
         !name.contains('teeth')) {
       if (_disabled.contains('skin')) return;
       material
+        ..roughnessFactor = math.max(.62, material.roughnessFactor)
+        ..specular = math.min(.55, material.specular)
         ..diffuseTransmission = .18
         ..diffuseTransmissionColor = vm.Vector4(1, .45, .32, 1)
         ..thickness = .25

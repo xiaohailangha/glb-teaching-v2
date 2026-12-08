@@ -28,7 +28,8 @@ class RenderBudget {
     required bool mobileBrowser,
     bool idle = false,
     bool centeredTrial = false,
-    bool desktopTaa = false,
+    AntiAliasingMode desktopAntiAliasing = AntiAliasingMode.msaa,
+    bool trialAmbientOcclusion = false,
   }) {
     final low = quality == 'low', high = quality == 'high';
     if (centeredTrial) {
@@ -47,15 +48,15 @@ class RenderBudget {
         shadows: !low,
         antiAliasing: low
             ? AntiAliasingMode.smaa
-            : high && !mobileBrowser && desktopTaa
-            ? AntiAliasingMode.taa
+            : !mobileBrowser
+            ? desktopAntiAliasing
             : AntiAliasingMode.msaa,
         shadowMapResolution: low
             ? 0
             : mobileBrowser
             ? 1024
             : 2048,
-        ambientOcclusion: !low,
+        ambientOcclusion: trialAmbientOcclusion && !low,
         ambientOcclusionHalfResolution: mobileBrowser || !high,
       );
     }

@@ -278,7 +278,8 @@ def main(upload):
                 manifest['nginxOriginal'].replace(MARKERS[1], weather_location + MARKERS[1], 1),
                 'Weather routing must only append the exact isolated trial location')
     if wake_routing:
-        require(revision == base['trialRelease']['revision'] == 'step-trial-20261201-v43'
+        require(revision == 'step-trial-20261201-v43'
+                and base['trialRelease']['revision'] in ('step-trial-20261201-v42', 'step-trial-20261201-v43')
                 and upgrade and not frontend_only and not weather_routing
                 and backend['contentSha256'] != upgrade['backendContentSha256']
                 and any(item['path'] == 'services/trial-wake-http.mjs' for item in backend['files']),

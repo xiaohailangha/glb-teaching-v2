@@ -13,12 +13,12 @@ void main() {
       RenderBudget trial(
         String value, {
         bool mobile = true,
-        bool taa = false,
+        AntiAliasingMode desktopAa = AntiAliasingMode.msaa,
       }) => RenderBudget.resolve(
         value,
         mobileBrowser: mobile,
         centeredTrial: true,
-        desktopTaa: taa,
+        desktopAntiAliasing: desktopAa,
       );
       for (final quality in ['high', 'medium']) {
         final mobile = trial(quality);
@@ -26,12 +26,8 @@ void main() {
           [mobile.scale, mobile.minScale, mobile.shadowMapResolution],
           [1, .85, 1024],
         );
-        expect(
-          mobile.shadows &&
-              mobile.ambientOcclusion &&
-              mobile.ambientOcclusionHalfResolution,
-          isTrue,
-        );
+        expect(mobile.shadows, isTrue);
+        expect(mobile.ambientOcclusion, isFalse);
         expect(mobile.antiAliasing, AntiAliasingMode.msaa);
       }
       final low = trial('low');
@@ -43,10 +39,18 @@ void main() {
         [desktop.scale, desktop.minScale, desktop.shadowMapResolution],
         [1, .8, 2048],
       );
-      expect(desktop.ambientOcclusionHalfResolution, isTrue);
+      expect(desktop.ambientOcclusion, isFalse);
       expect(
-        trial('high', mobile: false, taa: true).antiAliasing,
+        trial(
+          'high',
+          mobile: false,
+          desktopAa: AntiAliasingMode.taa,
+        ).antiAliasing,
         AntiAliasingMode.taa,
+      );
+      expect(
+        trial('high', desktopAa: AntiAliasingMode.taa).antiAliasing,
+        AntiAliasingMode.msaa,
       );
       expect(
         RenderBudget.resolve('medium', mobileBrowser: true).antiAliasing,
@@ -55,7 +59,7 @@ void main() {
     },
   );
 
-  test('trial quality falls through scale, AO, shadow size, SMAA and FXAA', () {
+  test('trial quality falls through scale, shadow size, SMAA and FXAA', () {
     var budget = RenderBudget.resolve(
       'high',
       mobileBrowser: false,
@@ -64,14 +68,12 @@ void main() {
     expect(budget.scale, 1);
     while (budget.scale > budget.minScale + .001) {
       budget = budget.nextTrialBudget()!;
-      expect(budget.ambientOcclusion, isTrue);
+      expect(budget.ambientOcclusion, isFalse);
       expect(budget.shadowMapResolution, 2048);
     }
     expect(budget.scale, closeTo(budget.minScale, .001));
     budget = budget.nextTrialBudget()!;
     expect(budget.ambientOcclusion, isFalse);
-    expect(budget.shadowMapResolution, 2048);
-    budget = budget.nextTrialBudget()!;
     expect(budget.shadowMapResolution, 1024);
     budget = budget.nextTrialBudget()!;
     expect(budget.antiAliasing, AntiAliasingMode.smaa);
@@ -79,6 +81,22 @@ void main() {
     expect(budget.antiAliasing, AntiAliasingMode.fxaa);
     expect(budget.shadows, isTrue);
     expect(budget.nextTrialBudget(), isNull);
+  });
+
+  test('trial AO comparison lowers AO before changing shadows', () {
+    var budget = RenderBudget.resolve(
+      'high',
+      mobileBrowser: false,
+      centeredTrial: true,
+      trialAmbientOcclusion: true,
+    );
+    while (budget.scale > budget.minScale + .001) {
+      budget = budget.nextTrialBudget()!;
+    }
+    expect(budget.ambientOcclusion, isTrue);
+    final cheaper = budget.nextTrialBudget()!;
+    expect(cheaper.ambientOcclusion, isFalse);
+    expect(cheaper.shadowMapResolution, budget.shadowMapResolution);
   });
 
   test('unavailable offscreen MSAA selects SMAA before FXAA', () {

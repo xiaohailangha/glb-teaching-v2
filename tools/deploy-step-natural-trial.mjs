@@ -65,7 +65,8 @@ if(options.frontendOnly&&baseline.trialUpgrade?.backendContentSha256!==backend.c
 const sameRevision=baseline.trialRelease.revision===release.revision;
 const legacy=baseline.protection??baseline;
 const snippet='/etc/nginx/snippets/pillrill-glb-teaching.conf';
-const wakeRouting=sameRevision&&release.revision==='step-trial-20261201-v43'&&
+const wakeRouting=release.revision==='step-trial-20261201-v43'&&
+  ['step-trial-20261201-v42','step-trial-20261201-v43'].includes(baseline.trialRelease.revision)&&
   !options.frontendOnly&&!!baseline.trialUpgrade&&
   baseline.trialUpgrade.backendContentSha256!==backend.contentSha256&&
   backend.files.some(row=>row.path==='services/trial-wake-http.mjs')&&
