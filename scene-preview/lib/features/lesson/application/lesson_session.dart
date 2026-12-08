@@ -135,7 +135,10 @@ class LessonSession extends LessonController {
     speaking.voiceDetected.addListener(_voice);
     speaking.active.addListener(_scheduleIdleNudge);
     speaking.micLevel.addListener(_micChanged);
-    _player.onPlaybackChanged = speaking.setTeacherPlaying;
+    _player.onPlaybackChanged = (playing) {
+      speaking.setTeacherPlaying(playing);
+      if (playing) avatar.stopTrialIdle();
+    };
     _player.onClipStarted = _clipStarted;
   }
   final LessonController avatar;
@@ -156,9 +159,9 @@ class LessonSession extends LessonController {
   final TrialClassroomEffects? classroomEffects;
   final Duration idleNudgeDelay, wordPlaybackGap;
   final _nudgesByStep = <String, int>{};
-  Timer? _idleNudge, _idleAliveTimer, _pokeThrottle;
+  Timer? _idleNudge, _idleBeatTimer, _pokeThrottle;
   final _idleRandom = math.Random();
-  bool _idleAlivePlaying = false, _micRaised = false, _scrubbingLeo = false;
+  bool _micRaised = false, _scrubbingLeo = false;
   double _leoFocusProgress = 0;
   bool _heardInWindow = false;
   bool _soundEffectsEnabled = true, _hapticsEnabled = true;
@@ -599,46 +602,37 @@ class LessonSession extends LessonController {
     _micRaised = raised;
     if (raised) {
       _resetLeoCloseUp();
-      _stopIdleAlive();
+      avatar.stopTrialIdle();
     } else if (waiting && (_nudgesByStep[currentStep['id']] ?? 0) >= 2) {
       _scheduleIdleNudge();
     }
   }
 
-  void _stopIdleAlive() {
-    _idleAliveTimer?.cancel();
-    _idleAliveTimer = null;
-    if (_idleAlivePlaying) {
-      _idleAlivePlaying = false;
-      avatar.stopTrialIdle();
-    }
-  }
-
-  void _scheduleIdleAlive(int generation, String id, Duration delay) {
-    if (_micRaised) return;
-    _idleAliveTimer = Timer(delay, () {
-      _idleAliveTimer = null;
-      if (!_current(generation) ||
-          !waiting ||
-          _pauseReasons.isNotEmpty ||
-          _heardInWindow ||
-          _micRaised ||
-          _activeClip != null ||
-          !speaking.canIdleNudge ||
-          id != currentStep['id'])
-        return;
-      _idleAlivePlaying = true;
-      avatar.trialReact('idle-alive', motion: _motions.nextIdleAlive());
-      _scheduleIdleAlive(
-        generation,
-        id,
-        Duration(milliseconds: 10000 + _idleRandom.nextInt(4001)),
-      );
-    });
+  void _scheduleIdleBeat() {
+    if (_idleBeatTimer != null) return;
+    _idleBeatTimer = Timer(
+      Duration(milliseconds: 4500 + _idleRandom.nextInt(3501)),
+      () {
+        _idleBeatTimer = null;
+        if (_closed) return;
+        if (phase != LessonPhase.preparing &&
+            phase != LessonPhase.failed &&
+            _pauseReasons.isEmpty &&
+            !_micRaised &&
+            !_scrubbingLeo &&
+            _activeClip == null &&
+            !_player.playing &&
+            _pendingReaction == null &&
+            (!speaking.active.value || speaking.canIdleNudge)) {
+          avatar.trialReact('idle-alive', motion: _motions.nextIdleAlive());
+        }
+        _scheduleIdleBeat();
+      },
+    );
   }
 
   void _cancelIdleNudge() {
-    _stopIdleAlive();
+    avatar.stopTrialIdle();
     _idleNudge?.cancel();
     _idleNudge = null;
     _snowMomentTimer?.cancel();
@@ -661,7 +655,6 @@ class LessonSession extends LessonController {
     final id = currentStep['id'] as String;
     final generation = _generation;
     if ((_nudgesByStep[id] ?? 0) >= 2) {
-      _scheduleIdleAlive(generation, id, const Duration(seconds: 12));
       return;
     }
     _idleNudge = Timer(idleNudgeDelay, () => unawaited(_nudge(generation, id)));
@@ -1024,6 +1017,8 @@ class LessonSession extends LessonController {
       lessonReview.reset();
     }
     if (nextIndex >= steps.length) {
+      _idleBeatTimer?.cancel();
+      _idleBeatTimer = null;
       phase = LessonPhase.complete;
       reviewPage = 0;
       boardState.board.value = {'en': 'Thank you.', 'zh': '本次练习结束'};
@@ -1034,6 +1029,7 @@ class LessonSession extends LessonController {
       unawaited(_finishSummary(generation, ready));
       return;
     }
+    _scheduleIdleBeat();
     _stepIndex = nextIndex.clamp(0, steps.length - 1);
     if (_classroomPrepared && _stepIndex > _lastPracticeIndex) {
       unawaited(_requestReview());
@@ -2211,6 +2207,7 @@ class LessonSession extends LessonController {
   @override
   void dispose() {
     _pokeThrottle?.cancel();
+    _idleBeatTimer?.cancel();
     bestPostcard = null;
     voiceComparison = null;
     _capsuleEpoch++;

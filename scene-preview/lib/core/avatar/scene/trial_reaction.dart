@@ -36,6 +36,10 @@ class TrialReaction {
   };
   void trigger(String next, double now, [TrialMotion? choreography]) {
     if (!kinds.contains(next) && choreography == null) return;
+    if (next == 'idle-alive' &&
+        kind != 'idle-alive' &&
+        (pose(now) != null || strength(now) > 0))
+      return;
     motion = choreography;
     _idleRelease = null;
     if (next == 'neutral') _boardGlance = null;

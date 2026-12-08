@@ -58,6 +58,10 @@ enum _AmbientGesture {
   lookAround,
   tiltBlink,
   exhale,
+  glanceSmile,
+  curiousTilt,
+  shoulderRoll,
+  weightShift,
   closeUpShy,
   leanEarListen,
   confidentCheer,
@@ -73,6 +77,8 @@ typedef TrialPose = ({
   double headRoll,
   double chest,
   double gaze,
+  double weightYaw,
+  double bodyRoll,
   ArmPose left,
   ArmPose right,
   double expression,
@@ -104,6 +110,10 @@ class TrialMotion {
     TrialMotion._poke((_AmbientGesture.lookAround, 'curious', 2.35, .40)),
     TrialMotion._poke((_AmbientGesture.tiltBlink, 'happy', 2.25, .32)),
     TrialMotion._poke((_AmbientGesture.exhale, 'relieved', 2.65, .35)),
+    TrialMotion._poke((_AmbientGesture.glanceSmile, 'happy', 2.10, .55)),
+    TrialMotion._poke((_AmbientGesture.curiousTilt, 'curious', 2.30, .60)),
+    TrialMotion._poke((_AmbientGesture.shoulderRoll, 'relieved', 2.45, .35)),
+    TrialMotion._poke((_AmbientGesture.weightShift, 'curious', 2.50, .35)),
   ];
   static const closeUpShy = TrialMotion._poke((
     _AmbientGesture.closeUpShy,
@@ -167,6 +177,7 @@ class TrialMotion {
     final center = switch (_variation.$1) {
       _PokeGesture.headGiggle => .16,
       _AmbientGesture.tiltBlink => .62,
+      _AmbientGesture.glanceSmile => duration - .28,
       _AmbientGesture.closeUpShy => .30,
       _ => null,
     };
@@ -272,6 +283,8 @@ class TrialMotion {
       headRoll: tilt * envelope,
       chest: chest * envelope,
       gaze: look ? (.28 + .10 * vigor) * lead : .07 * tilt.sign * envelope,
+      weightYaw: 0,
+      bodyRoll: 0,
       left: (
         upper: _clamp(-1.32 + (left ? shoulder : 0), leftUpper),
         forearm: _clamp(-.08 + (left ? bend : 0), leftForearm),
@@ -290,22 +303,26 @@ class TrialMotion {
     final t = (age / duration).clamp(0.0, 1.0);
     final blend = _smooth(t / .22) * _smooth((1 - t) / .31) * release;
     final (pitch, yaw, roll, chest, gaze) = switch (gesture) {
-      _AmbientGesture.lookUp => (-.085, .018, -.025, .012, .045),
+      _AmbientGesture.lookUp => (-.12, .09, -.05, .012, .11),
       _AmbientGesture.lookAround => (
         -.02,
-        .10 * math.sin(2 * math.pi * t),
+        .22 * math.sin(2 * math.pi * t),
         -.035,
         .01,
-        .16 * math.sin(2 * math.pi * t),
+        .30 * math.sin(2 * math.pi * t),
       ),
-      _AmbientGesture.tiltBlink => (.018, -.012, -.088, -.01, -.035),
+      _AmbientGesture.tiltBlink => (.018, -.06, -.16, -.01, -.09),
       _AmbientGesture.exhale => (
         .035,
         .01,
         .023 * math.sin(2 * math.pi * t),
-        .052,
-        0.0,
+        .08,
+        .035,
       ),
+      _AmbientGesture.glanceSmile => (-.035, .20, -.035, .015, .26),
+      _AmbientGesture.curiousTilt => (.015, .07, .18, -.05, .13),
+      _AmbientGesture.shoulderRoll => (-.02, -.045, -.09, .022, -.08),
+      _AmbientGesture.weightShift => (.012, -.075, .045, .014, -.12),
       _AmbientGesture.closeUpShy => (-.025, -.045, .068, .012, -.075),
       _AmbientGesture.leanEarListen => (.02, .045, .20, -.10, -.10),
       _AmbientGesture.confidentCheer => (
@@ -334,15 +351,28 @@ class TrialMotion {
         gesture == _AmbientGesture.closeUpShy ||
         gesture == _AmbientGesture.snowMoment ||
         gesture == _AmbientGesture.leanEarListen ||
-        gesture == _AmbientGesture.confidentCheer;
+        gesture == _AmbientGesture.confidentCheer ||
+        gesture == _AmbientGesture.glanceSmile ||
+        gesture == _AmbientGesture.curiousTilt;
+    final idle = gesture.index <= _AmbientGesture.weightShift.index;
+    final remaining = duration - age;
+    final decay = (remaining / .48).clamp(0.0, 1.0);
+    final tail = decay * decay * (3 - 2 * decay) * release;
+    double cue(double delay) => _smooth((age - delay) / .25) * tail;
+    final eyes = idle ? cue(0) : blend;
+    final head = idle ? cue(.12) : blend;
+    final body = idle ? cue(.22) : blend;
+    final shoulder = gesture == _AmbientGesture.shoulderRoll ? .12 * body : 0.0;
     return (
-      headPitch: pitch * blend,
-      headYaw: yaw * blend,
-      headRoll: roll * blend,
-      chest: chest * blend,
-      gaze: gaze * blend,
+      headPitch: pitch * head,
+      headYaw: yaw * head,
+      headRoll: roll * head,
+      chest: chest * body,
+      gaze: gaze * eyes,
+      weightYaw: gesture == _AmbientGesture.weightShift ? -.22 * body : 0,
+      bodyRoll: gesture == _AmbientGesture.weightShift ? .03 * body : 0,
       left: (
-        upper: -1.32 + .36 * streak,
+        upper: -1.32 + .36 * streak + shoulder,
         forearm: -.08 + 1.68 * streak,
         wrist: wave,
       ),
@@ -351,7 +381,7 @@ class TrialMotion {
         forearm: -.08 + 1.27 * cheer + 1.64 * streak,
         wrist: .20 * cheer - wave,
       ),
-      expression: intensity * blend * (expressive ? 1 : .56),
+      expression: intensity * head * (expressive ? 1 : .56),
     );
   }
 
@@ -427,6 +457,8 @@ class TrialMotion {
       headRoll: roll,
       chest: chest,
       gaze: gaze,
+      weightYaw: 0,
+      bodyRoll: 0,
       left: (
         upper: _clamp(-1.32 + leftLift, leftUpper),
         forearm: _clamp(-.08 + leftBend, leftForearm),

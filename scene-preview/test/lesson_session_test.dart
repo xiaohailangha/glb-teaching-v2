@@ -3183,7 +3183,7 @@ void main() {
   );
 
   testWidgets(
-    'idle after two finished nudges repeats silently and stops as soon as the mic rises',
+    'idle repeats silently before any nudge and stops as soon as the mic rises',
     (tester) async {
       final bank = _testBank({
         'idleNudge': [_audio('nudge1'), _audio('nudge2')],
@@ -3193,6 +3193,7 @@ void main() {
         [_practice('turn')],
         feedbackBank: bank,
         classroomEffects: effects,
+        idleNudgeDelay: const Duration(seconds: 25),
       );
       addTearDown(bank.reader.dispose);
       addTearDown(bank.dispose);
@@ -3205,30 +3206,22 @@ void main() {
           commands.where((c) => c['kind'] == 'idle-alive');
       try {
         await rig.session.start();
-        for (var i = 0; i < 2; i++) {
-          await tester.pump(const Duration(milliseconds: 7500));
-          expect(rig.player.plays, hasLength(i + 1));
-          expect(rig.speaking.active.value, isFalse);
-          expect(idle(), isEmpty);
-          rig.player.plays.last.finish();
-          await tester.pump();
-          expect(rig.speaking.active.value, isTrue);
-        }
-        await tester.pump(const Duration(milliseconds: 11999));
+        await tester.pump(const Duration(milliseconds: 4499));
         expect(idle(), isEmpty);
-        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump(const Duration(milliseconds: 3501));
         expect(idle(), hasLength(1));
-        await tester.pump(const Duration(seconds: 14));
-        expect(idle(), hasLength(2));
+        await tester.pump(const Duration(seconds: 8));
+        final silentBeats = idle().length;
+        expect(silentBeats, greaterThanOrEqualTo(2));
         expect(idle().last['motion'], isNot(idle().first['motion']));
-        expect(rig.player.plays, hasLength(2));
+        expect(rig.player.plays, isEmpty);
         expect(rig.speaking.active.value, isTrue);
         rig.speaking.micLevel.value = .23;
         expect(commands.last['type'], 'trial-idle-stop');
         expect(rig.speaking.active.value, isTrue);
         rig.speaking.voiceDetected.value = true;
         await tester.pump(const Duration(seconds: 15));
-        expect(idle(), hasLength(2));
+        expect(idle(), hasLength(silentBeats));
         expect(rig.session.passed, isEmpty);
       } finally {
         rig.closeSession();

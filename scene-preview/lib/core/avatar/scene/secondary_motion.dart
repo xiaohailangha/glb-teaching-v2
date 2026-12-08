@@ -7,6 +7,7 @@ import 'authored_tracks.dart';
 import 'teaching_math.dart';
 import 'intent_motion.dart';
 import 'trial_motion.dart';
+import 'trial_micro_motion.dart';
 
 // Mirror the authored Three.js XYZ rotations into Scene's left-handed basis.
 vm.Quaternion authoredRotation(double x, double y, double z) {
@@ -204,6 +205,7 @@ class SecondaryMotion {
   final Node model;
   final bool centeredTrial;
   final bool trialRestPose;
+  late final _micro = TrialMicroMotion();
   final _poseRandom = math.Random();
   late double _nextRestTurn = 25 + 15 * _poseRandom.nextDouble();
   double _restSide = 1, _restTurnStarted = -2;
@@ -354,36 +356,52 @@ class SecondaryMotion {
       final side = _restSide * (2 * p * p * (3 - 2 * p) - 1);
       trialRestYaw = side * (listening ? .08 : .17);
     }
+    final liveTrial = centeredTrial && storyTime == null;
+    final breath = liveTrial ? math.sin(time * 1.35) : 0.0;
+    double drift(double offset) =>
+        .68 * math.sin(time * .19 * 2 * math.pi + offset) +
+        .32 * math.sin(time * .37 * 2 * math.pi + offset * 2);
+    final weightShift = (trialPose?.weightYaw ?? 0) * _restSide;
     var bodyTarget = storyTime != null
         ? track('turn', math.max(0, t - .10)) * .35
-        : (intent.body + follow.bodyYaw + trialRestYaw).clamp(-.38, .38);
+        : (intent.body + follow.bodyYaw + trialRestYaw + weightShift).clamp(
+            -.38,
+            .38,
+          );
     if (emoting) bodyTarget = centeredTrial ? 0 : .04;
     bodyTarget += spin;
     yaw +=
         math.atan2(math.sin(bodyTarget - yaw), math.cos(bodyTarget - yaw)) *
         (1 - math.exp(-dt * 11));
-    headYaw = damp(
-      headYaw,
-      emoting
-          ? 0
-          : storyTime != null
-          ? (track('turn', t) - .30) * .20
-          : (intent.head +
-                    (trialPose?.headYaw ?? 0) -
-                    trialRestYaw * (.07 / .17) +
-                    follow.headYaw * (1 - boardAttention * .80) +
-                    boardAttention * .16)
-                .clamp(-.55, .55),
-      20,
-      dt,
-    );
+    final desiredHeadYaw = emoting
+        ? 0
+        : storyTime != null
+        ? (track('turn', t) - .30) * .20
+        : (intent.head +
+                  (trialPose?.headYaw ?? 0) -
+                  trialRestYaw * (.07 / .17) +
+                  follow.headYaw * (1 - boardAttention * .80) +
+                  boardAttention * .16 +
+                  (liveTrial ? drift(.50) * .045 : 0))
+              .clamp(-.55, .55);
+    if (liveTrial) {
+      _micro.update(
+        dt,
+        speaking: speaking,
+        listening: listening,
+        yawDelta: desiredHeadYaw - headYaw,
+      );
+    }
+    headYaw = damp(headYaw, desiredHeadYaw.toDouble(), 20, dt);
     roll = damp(
       roll,
       emoting
           ? 0
           : storyTime != null
           ? track('lean', t) * .5
-          : intent.roll + (trialPose?.headRoll ?? 0),
+          : intent.roll +
+                (trialPose?.headRoll ?? 0) +
+                (liveTrial ? drift(1.75) * .030 : 0),
       18,
       dt,
     );
@@ -393,7 +411,10 @@ class SecondaryMotion {
           ? 0
           : storyTime != null
           ? track('nod', t)
-          : intent.pitch + reactionNod + (trialPose?.headPitch ?? 0),
+          : intent.pitch +
+                reactionNod +
+                (trialPose?.headPitch ?? 0) +
+                (liveTrial ? drift(3.40) * .025 : 0),
       24,
       dt,
     );
@@ -401,16 +422,21 @@ class SecondaryMotion {
     final bodyRoll = trialPose == null
         ? roll * .32
         : (roll * .22).clamp(-.04, .04);
-    model.rotation = authoredRotation(0, yaw, bodyRoll);
+    model.rotation = authoredRotation(
+      0,
+      yaw,
+      bodyRoll + (trialPose?.bodyRoll ?? 0),
+    );
     model.position = vm.Vector3(
       .006 * math.sin(spin),
-      breathingOffset(time) - .004 * math.pow(math.sin(spin * .5), 2),
+      (liveTrial ? .0026 * breath : breathingOffset(time)) -
+          .004 * math.pow(math.sin(spin * .5), 2),
       0,
     );
-    if (chest case final center?
-        when trialPose != null && trialPose.chest.abs() > .0001) {
+    final chestPitch = (trialPose?.chest ?? 0) + .010 * breath;
+    if (chest case final center? when chestPitch.abs() > .0001) {
       final pivot = center.position.clone();
-      final q = authoredRotation(trialPose.chest, 0, 0);
+      final q = authoredRotation(chestPitch, 0, 0);
       for (final joint in chestJoints) {
         _turnJoint(joint, pivot, q);
       }
@@ -426,6 +452,12 @@ class SecondaryMotion {
       }
     }
     for (final arm in arms) {
+      if (liveTrial && breath > 0) {
+        for (final joint in arm.upperJoints) {
+          remember(joint);
+          joint.position = joint.position + vm.Vector3(0, .002 * breath, 0);
+        }
+      }
       if (trialPose != null) {
         final left = arm.side == 'L';
         final angles = left ? trialPose.left : trialPose.right;
@@ -541,9 +573,14 @@ class SecondaryMotion {
         45,
         dt,
       );
-      w['GazeRight'] = math.max(0, gaze);
-      w['GazeLeft'] = math.max(0, -gaze);
-      w['GazeDown'] = centeredTrial ? 0 : .025 + .025 * interest;
+      final eyeGaze = gaze + (liveTrial ? _micro.gaze : 0);
+      w['GazeRight'] = math.max(0, eyeGaze);
+      w['GazeLeft'] = math.max(0, -eyeGaze);
+      w['GazeDown'] = liveTrial
+          ? .012 + .012 * interest
+          : centeredTrial
+          ? 0
+          : .025 + .025 * interest;
       w['GazeUp'] = 0;
       double pulse(double a, double b, double c, double d) => curve([
         [0, 0],
@@ -569,7 +606,8 @@ class SecondaryMotion {
         w['Emotion_${e.key}'] = affect[e.key]! * (1 - a);
         w['EmotionBlink_${e.key}'] = (w['Blink'] ?? 0) * w['Emotion_${e.key}']!;
       }
-      for (final start in [2, 5.6, 9, 12.5, 16.6]) {
+      for (final start
+          in liveTrial ? const <double>[] : const [2.0, 5.6, 9.0, 12.5, 16.6]) {
         final d = t - start;
         if (d >= 0 && d < .23) {
           w['Blink'] = math.max(
@@ -584,6 +622,7 @@ class SecondaryMotion {
         }
       }
     }
+    if (liveTrial) w['Blink'] = math.max(w['Blink'] ?? 0, _micro.blink);
     // Use the same baked gaze corrections on eyes, corners and lids. Rotating
     // the globe separately while moving the lid morphs exposes the inner shell.
     if (head != null) {
@@ -592,15 +631,10 @@ class SecondaryMotion {
         eye.rotation = head!.rotation * eyeBindRotations[eye]!;
       }
     }
-    for (final key in [
-      'HeadNod',
-      'LookLeft',
-      'LookRight',
-      'Gesture',
-      'Breathe',
-    ]) {
+    for (final key in ['HeadNod', 'LookLeft', 'LookRight', 'Gesture']) {
       w[key] = 0;
     }
+    w['Breathe'] = liveTrial ? .35 * (breath + 1) / 2 : 0;
     _hair(dt);
   }
 

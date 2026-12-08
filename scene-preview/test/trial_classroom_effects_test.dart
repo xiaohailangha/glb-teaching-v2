@@ -76,13 +76,17 @@ void main() {
   test('board attention is an independent arc and idle reactions ease out before resuming', () {
     final reaction = TrialReaction();
     final deck = MotionDeck();
-    final round = List.generate(4, (_) => deck.nextIdleAlive());
-    final second = List.generate(4, (_) => deck.nextIdleAlive());
+    final round = List.generate(8, (_) => deck.nextIdleAlive());
+    final second = List.generate(8, (_) => deck.nextIdleAlive());
     expect(round.map((m) => m.id).toSet(), {
       'lookUp',
       'lookAround',
       'tiltBlink',
       'exhale',
+      'glanceSmile',
+      'curiousTilt',
+      'shoulderRoll',
+      'weightShift',
     });
     expect(second.toSet(), round.toSet());
     expect(second.first, isNot(round.last));
@@ -98,6 +102,19 @@ void main() {
     expect(reaction.pose(10.7)!.expression, previous);
     expect(reaction.pose(10.82)!.expression, lessThan(previous));
     expect(reaction.pose(10.96), isNull);
+    final glance = round.singleWhere((motion) => motion.id == 'glanceSmile');
+    expect(glance.at(.10).gaze, isPositive);
+    expect(glance.at(.10).headYaw, 0);
+    expect(glance.at(.18).headYaw, isPositive);
+    expect(glance.at(.18).chest, 0);
+    expect(glance.at(.31).chest, isPositive);
+    reaction.trigger(
+      'listening',
+      11,
+      MotionDeck.variants[MotionMoment.listen]!.first,
+    );
+    reaction.trigger('idle-alive', 11.1, glance);
+    expect(reaction.kind, 'listening');
   });
 
   test('trial camera takes 350 ms in both directions and preserves continuity when reversed', () {
