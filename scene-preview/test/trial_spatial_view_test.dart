@@ -411,7 +411,7 @@ void main() {
     },
   );
 
-  test('trial gaze adds bounded micro motion while formal defaults are preserved', () {
+  test('trial gaze compensates the rest turn and still follows the board', () {
     final rig = {'head': 'head', 'eyes': <String>[], 'hair': <Map>[]};
     final trial = SecondaryMotion(Node(), rig, centeredTrial: true);
     final legacy = SecondaryMotion(Node(), rig);
@@ -439,8 +439,8 @@ void main() {
     final weights = <String, double>{};
     trial.update(1 / 60, weights, phase: 'listen');
     expect(weights['GazeDown'], inInclusiveRange(.012, .024));
-    expect(weights['GazeLeft'], inInclusiveRange(0, .03));
-    expect(weights['GazeRight'], inInclusiveRange(0, .03));
+    expect(weights['GazeLeft'], inInclusiveRange(.01, .09));
+    expect(weights['GazeRight'], 0);
     final formalWeights = <String, double>{};
     legacy.update(1 / 60, formalWeights, phase: 'listen');
     expect(formalWeights['GazeDown'], greaterThanOrEqualTo(.025));
@@ -451,7 +451,8 @@ void main() {
     for (var i = 0; i < 120; i++) {
       trial.update(1 / 60, weights, phase: 'listen');
     }
-    expect(weights['GazeRight'], inInclusiveRange(0, .030001));
+    expect(weights['GazeRight'], 0);
+    expect(weights['GazeLeft'], closeTo(.19 * .48, .031));
   });
 
   test('default-on first entry asks synchronously once, denial stays centered and preserves preference', () async {

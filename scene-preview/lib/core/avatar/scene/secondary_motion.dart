@@ -354,7 +354,7 @@ class SecondaryMotion {
       }
       final p = ((time - _restTurnStarted) / 1.6).clamp(0.0, 1.0);
       final side = _restSide * (2 * p * p * (3 - 2 * p) - 1);
-      trialRestYaw = side * (listening ? .08 : .17);
+      trialRestYaw = side * (listening ? .19 : .23);
     }
     final liveTrial = centeredTrial && storyTime == null;
     final mutePose = emoting && !liveTrial;
@@ -384,8 +384,8 @@ class SecondaryMotion {
         ? (track('turn', t) - .30) * .20
         : (headIntent +
                   (trialPose?.headYaw ?? 0) -
-                  trialRestYaw * (.07 / .17) +
-                  (liveTrial ? drift(.50) * .045 : 0))
+                  trialRestYaw * .18 +
+                  (liveTrial ? drift(.50) * .048 : 0))
               .clamp(-.55, .55);
     if (liveTrial) {
       _micro.update(
@@ -563,7 +563,8 @@ class SecondaryMotion {
       w['SmileRight'] = math.min(w['SmileRight']!, 1 - .78 * a);
       final gazeTarget =
           intent.gaze +
-          (trialPose?.gaze ?? 0) +
+          (trialPose?.gaze ?? 0) -
+          (liveTrial ? trialRestYaw * .48 : 0) +
           follow.gaze * (1 - boardAttention * .80) +
           boardAttention * .30;
       gaze = damp(

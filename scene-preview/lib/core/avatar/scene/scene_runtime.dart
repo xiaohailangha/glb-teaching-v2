@@ -371,6 +371,7 @@ class SceneRuntime extends ChangeNotifier {
   final background = TeachingBackground();
   double welcomeMix = 0;
   int _presentedFrames = 0;
+  bool _trialPostReadyAo = false;
   Scene _measuredScene() => _MeasuredScene(() {
     if (loaded && !disposed) {
       frameMeter.record(now);
@@ -379,6 +380,18 @@ class SceneRuntime extends ChangeNotifier {
           !(kIsWeb && defaultTargetPlatform == TargetPlatform.iOS)) {
         scheduleMicrotask(() {
           if (!disposed) emit('scene-presented');
+        });
+      }
+      if (centeredTrial &&
+          !_trialPostReadyAo &&
+          _presentedFrames == 8 &&
+          _trialLook.ao &&
+          _trialRenderPreview['trialAo'] != '0') {
+        _trialPostReadyAo = true;
+        scheduleMicrotask(() {
+          if (!disposed && loaded) {
+            _applyRenderSettings(quality, _trialAdaptive);
+          }
         });
       }
     }
@@ -464,7 +477,7 @@ class SceneRuntime extends ChangeNotifier {
       // Attach an error handler immediately while the parallel model load runs.
       final lessonReady = Future.wait([lessonInit]);
       unawaited(lessonReady.then<void>((_) {}, onError: (Object _) {}));
-      await Scene.preload(physicalMaterials: true).timeout(
+      await Scene.preload(physicalMaterials: true, smaa: centeredTrial).timeout(
         const Duration(seconds: 45),
         onTimeout: () => throw StateError('图形资源准备超时，请重试'),
       );
@@ -553,7 +566,10 @@ class SceneRuntime extends ChangeNotifier {
             throw StateError('${node.name} 表情退回 CPU，停止加载以避免误报 GPU 适配成功');
           }
           final mat = primitive.material;
-          if (node.name.contains('eye')) primitive.castsShadow = false;
+          if (node.name.contains('eye') &&
+              (!centeredTrial || !node.name.contains('eyebrow'))) {
+            primitive.castsShadow = false;
+          }
           if (mat is PhysicallyBasedMaterial) {
             if (node.name.contains('cornea')) {
               // A zero-thickness cornea needs a clear surface, not a second
@@ -628,19 +644,23 @@ class SceneRuntime extends ChangeNotifier {
 
   void _setTrialLighting() {
     if (_trialLook.studio) {
-      scene.environmentIntensity = .46;
-      // The camera is on -Z. Direction points from the light toward Leo.
+      scene
+        ..environmentIntensity = .74
+        ..environmentTransform = vm.Matrix3.rotationY(math.pi);
+      // Camera sits on -Z; travel direction (+X, -Y, +Z) puts the studio key
+      // softbox at upper-front screen-left (-X, +Y, -Z), matching eye highlights
+      // and Blender Studio Storm's three-quarter beauty key.
       scene.directionalLight = DirectionalLight(
-        direction: vm.Vector3(-1.6, -2.4, 1.2),
-        color: vm.Vector3(1, .94, .86),
-        intensity: 2.9,
+        direction: vm.Vector3(1.15, -1.25, 2.25),
+        color: vm.Vector3(1, .96, .91),
+        intensity: 2.05,
         castsShadow: true,
         shadowCascadeCount: 1,
         shadowMapResolution: 1024,
-        shadowMaxDistance: 2.6,
+        shadowMaxDistance: 2.4,
         shadowFadeRange: .35,
-        shadowDepthBias: .00012,
-        shadowNormalBias: .0018,
+        shadowDepthBias: .00010,
+        shadowNormalBias: .0014,
       );
     }
     _trialRim = null;
@@ -694,7 +714,9 @@ class SceneRuntime extends ChangeNotifier {
         _ => AntiAliasingMode.msaa,
       },
       trialAmbientOcclusion:
-          centeredTrial && _trialRenderPreview['trialAo'] == '1',
+          centeredTrial &&
+          (_trialRenderPreview['trialAo'] == '1' ||
+              (_trialPostReadyAo && _trialRenderPreview['trialAo'] != '0')),
     );
     targetFps = budget.fps;
     scene.renderQuality
@@ -728,8 +750,11 @@ class SceneRuntime extends ChangeNotifier {
     }
     scene.ambientOcclusion
       ..enabled = budget.ambientOcclusion && _trialLook.ao
-      ..radius = .10
-      ..intensity = .9
+      ..radius = .09
+      ..intensity = .95
+      ..power = 1.35
+      ..multiBounce = .85
+      ..directLightAffect = .28
       ..halfResolution = budget.ambientOcclusionHalfResolution;
     scene.antiAliasingMode = budget.antiAliasing;
     final resolved = trialAntiAliasingFallback(
@@ -1128,6 +1153,10 @@ class SceneRuntime extends ChangeNotifier {
           if (presentStage == null) scene.dispose();
           scene = _measuredScene();
           frameMeter.reset();
+          if (centeredTrial) {
+            _presentedFrames = 0;
+            _trialPostReadyAo = false;
+          }
           loaded = false;
           notifyListeners();
           await init();
@@ -1597,7 +1626,7 @@ class SceneRuntime extends ChangeNotifier {
             name == 'Gesture' &&
             trialPose != null &&
             _trialReaction.motion?.isClassroomEmotion == true &&
-            node.name.toLowerCase().contains('storm-head');
+            RegExp(r'storm[_-]head').hasMatch(node.name.toLowerCase());
         node.setMorphWeight(
           i,
           gesture
