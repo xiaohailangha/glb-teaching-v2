@@ -225,6 +225,11 @@ mixin DoorMode on EggEngineBase {
   bool hostControlsSteps = false;
   int _hostDesiredBar = 0; // 0 = opening, 1 = phone, 2 = code, 3 = nick, 4 = entering
   String _hostPortalName = '';
+  bool _hostWaitingForInit = false;
+
+  /// True while the open door is continuously blowing letters outward as an
+  /// initialization progress visual before diving through the portal.
+  bool get isWaitingForInit => _hostWaitingForInit;
 
   /// Returns the live aerodynamic hover offset (px, px, deg) of bar [id] (1..3),
   /// or null while hidden / still assembling on Canvas.
@@ -1002,7 +1007,7 @@ mixin DoorMode on EggEngineBase {
       dPhase = 'step$id';
       dPhaseT = 0;
       launchDoorBar(id);
-    } else if (_hostDesiredBar == 4) {
+    } else if (_hostDesiredBar == 4 && !_hostWaitingForInit) {
       _hostBeginEntering(_hostPortalName, fromStep: 0);
     }
   }
@@ -1045,14 +1050,72 @@ mixin DoorMode on EggEngineBase {
 
   /// Drives the exact prototype transition when AuthGate's step changes.
   /// [target]: 0=opening, 1=phone, 2=code, 3=nickname, 4=entering.
-  void hostSetStep(int target, {String portalName = '', bool fastWelcome = false}) {
+  /// When [waitingForInit] is true on target 4, the glass doors stay wide open
+  /// continuously blowing colorful 3D letters outward until initialization
+  /// finishes, then immediately glide through the portal once [waitingForInit]
+  /// becomes false.
+  void hostSetStep(
+    int target, {
+    String portalName = '',
+    bool fastWelcome = false,
+    bool waitingForInit = false,
+  }) {
     hostControlsSteps = true;
     final prev = _hostDesiredBar;
+    final wasWaiting = _hostWaitingForInit;
     _hostDesiredBar = target;
     _hostPortalName = portalName;
+    _hostWaitingForInit = target == 4 && waitingForInit;
     if (mode != 'door') return;
 
     if (target == 0) return;
+
+    // Hold open-door letter streaming while initialization is still loading.
+    if (target == 4 && _hostWaitingForInit) {
+      if (prev >= 1 && prev <= 3 && dPhase == 'step$prev') {
+        final raw = switch (prev) {
+          1 => doorPhoneEl.value.trim(),
+          2 => doorCodeEl.value.trim(),
+          _ => doorNickEl.value.trim(),
+        };
+        final placeholder = switch (prev) {
+          1 => '手机号',
+          2 => '验证码',
+          _ => '昵称',
+        };
+        final kind = prev == 2 ? 'code' : 'blow';
+        releaseBoxAndTextToWind(
+          raw.isNotEmpty ? raw : placeholder,
+          kind,
+          prev > 1,
+          prev,
+          raw.isEmpty,
+        );
+        _hostHideAllBars();
+        dPhase = 'burst';
+        dPhaseT = 0;
+        dLatch = 3;
+        dCross = -1.1;
+        dJet = 1.48;
+        dJetTarget = 1.18;
+        dVelL += 1.45;
+        dVelR += 1.65;
+        emitDoorWave(68, 4.6, -1.8, -0.15, false);
+      }
+      return;
+    }
+
+    // Initialization just completed while holding target == 4: dive in now
+    // (unless still in the first 1.35s opening burst, which flushes at 1350ms).
+    if (target == 4 && wasWaiting && !_hostWaitingForInit) {
+      if (dPhase == 'push1' || (dPhase == 'burst' && dLatch < 3)) {
+        return;
+      }
+      if (dPhase != 'entering' && dPhase != 'done') {
+        _hostBeginEntering(portalName, fromStep: 0);
+      }
+      return;
+    }
 
     // Fast-welcome returning user: as soon as doors have burst open (1.35s corridor), glide in!
     if (target == 4 && (dPhase == 'push1' || (dPhase == 'burst' && dLatch < 3))) {
@@ -1481,6 +1544,9 @@ mixin DoorMode on EggEngineBase {
       rate = dLerp(95, 165, (dTotalT - 0.36) / 0.46);
     } else if (dTotalT < 3.40) {
       rate = dLerp(290, 235, (dTotalT - 0.82) / 2.58);
+    } else if (hostControlsSteps && _hostWaitingForInit) {
+      rate = 148;
+      dJetTarget = 1.18;
     } else if (dTotalT < 5.20) {
       final k = dSmooth((dTotalT - 3.40) / 1.80);
       rate = dLerp(235, 52, k);

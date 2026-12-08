@@ -10,11 +10,14 @@ import 'package:flutter/services.dart';
 
 import '../lesson/presentation/lesson_page.dart';
 import '../lesson/presentation/step_trial_page.dart';
+import '../lesson/presentation/weather_atmosphere.dart'
+    show WeatherAtmosphereMode;
 import '../../core/avatar/scene/trial_spatial_view.dart';
 import '../lesson/application/trial_atmosphere.dart';
 import 'auth_api.dart';
 import 'door_login_stage.dart';
 import '../../core/frame_builder.dart';
+import '../../core/snow_eggs/gallery_page.dart';
 import '../lesson/application/app_session_clock.dart';
 import 'entry_design.dart';
 import 'world_browser_stub.dart'
@@ -68,6 +71,14 @@ class _AuthGateState extends State<AuthGate> {
   LearnerAccount? user;
   Timer? timer, _doorOpening;
   bool _portalArrived = false, _fastWelcome = false;
+  late bool _standaloneEggsGallery =
+      _stepTrial &&
+      const {'1', 'true', 'yes'}.contains(
+        (Uri.base.queryParameters['eggs'] ??
+                Uri.base.queryParameters['gallery'])
+            ?.toLowerCase(),
+      );
+  WeatherAtmosphereMode? _standaloneAppliedEgg;
 
   @override
   void initState() {
@@ -84,7 +95,7 @@ class _AuthGateState extends State<AuthGate> {
     phoneFocus.addListener(_focusChanged);
     codeFocus.addListener(_focusChanged);
     nameFocus.addListener(_focusChanged);
-    _restore();
+    if (!_standaloneEggsGallery) unawaited(_restore());
   }
 
   Future<void> _restore() async {
@@ -480,7 +491,25 @@ class _AuthGateState extends State<AuthGate> {
       (phone.text.trim() != sentPhone || cooldown == 0 || challenge.isNotEmpty);
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    if (_standaloneEggsGallery) {
+      return SnowEggsGalleryPage(
+        initialMode: Uri.base.queryParameters['egg'] ?? 'ocean',
+        activeClassroomMode: _standaloneAppliedEgg ?? _trialWeather.value,
+        onApplyToClassroom: (mode) {
+          _trialWeather.activateAtmosphere(mode);
+          setState(() => _standaloneAppliedEgg = mode);
+        },
+        onClose: () {
+          setState(() => _standaloneEggsGallery = false);
+          unawaited(_restore());
+        },
+      );
+    }
+    return _buildAuthGate();
+  }
+
+  Widget _buildAuthGate() => Scaffold(
     resizeToAvoidBottomInset: _stepTrial && !inLesson,
     backgroundColor: entryPaper,
     body: Stack(
@@ -784,7 +813,6 @@ class _AuthGateState extends State<AuthGate> {
     fit: StackFit.expand,
     children: [
       FrameBuilder(
-        key: ValueKey(_fastWelcome),
         builder: (_) => DoorLoginStage(
           step: _fastWelcome
               ? DoorLoginStep.opening
@@ -819,6 +847,7 @@ class _AuthGateState extends State<AuthGate> {
           },
           returningNickname: user?.nickname,
           fastWelcome: _fastWelcome,
+          sceneReady: shared.scenePresented,
           busy: busy,
           errorText: step == 0 || step == 4 ? '' : error,
         ),

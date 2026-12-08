@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../frame_builder.dart';
+import '../snow_eggs/gallery_page.dart'
+    show isRomanticEggAtmosphere, kSnowEggsNightGradient;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_scene/scene.dart';
@@ -161,9 +163,9 @@ class _AvatarViewState extends State<AvatarView>
         if (!showScene && weather == null) {
           return const SizedBox.expand();
         }
-        return DecoratedBox(
-          decoration: BoxDecoration(gradient: _studioGradient),
-          child: Stack(
+        return _studioBackdrop(
+          weather,
+          Stack(
             children: [
               if (weather != null)
                 Positioned.fill(
@@ -269,6 +271,35 @@ class _AvatarViewState extends State<AvatarView>
       },
     ),
   );
+
+  Widget _studioBackdrop(
+    ValueListenable<WeatherAtmosphereMode>? weather,
+    Widget stage,
+  ) {
+    if (weather == null || !const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
+      return DecoratedBox(
+        decoration: BoxDecoration(gradient: _studioGradient),
+        child: stage,
+      );
+    }
+    return ListenableBuilder(
+      listenable: weather,
+      child: stage,
+      builder: (context, child) => AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 550),
+        curve: Curves.easeInOut,
+        decoration: BoxDecoration(
+          gradient: isRomanticEggAtmosphere(weather.value)
+              ? kSnowEggsNightGradient
+              : _studioGradient,
+        ),
+        child: child,
+      ),
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);

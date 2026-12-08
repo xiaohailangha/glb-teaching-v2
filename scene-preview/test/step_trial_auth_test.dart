@@ -125,7 +125,11 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(home: AuthGate(api: api, prepareScene: false)),
         );
-        for (var i = 0; i < 8; i++) {
+        for (
+          var i = 0;
+          i < 20 && find.byType(StepTrialPage).evaluate().isEmpty;
+          i++
+        ) {
           await tester.pump(const Duration(milliseconds: 250));
         }
         expect(find.byType(StepTrialPage), findsOneWidget);

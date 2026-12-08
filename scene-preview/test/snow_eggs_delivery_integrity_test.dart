@@ -6,9 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const expected = {
     'lib/core/snow_eggs/snow_eggs.dart':
-        'd1491c2234ab8e620b00d8b55649999424651ea34b72c82261517ca44a607312',
+        '58b942ac194a4d118e3dbea718a172d9942bad0e3270bd925bd784ad10c4c06d',
     'lib/core/snow_eggs/door_stage.dart':
-        '4fb0b539bc0f1b35f3ad4849dd7f359f12616149b8ead88faf4a30044dd30845',
+        'fd8b61c942b275ac66ad3de7f3fb3e4bd44412ed0dc78d29a225d90dd910e218',
+    'lib/core/snow_eggs/gallery_page.dart':
+        '3b22ba3898bef08d69be4e4009592586cc825e0ec8f3afa9ccce6eaa25e94e24',
+    'lib/core/snow_eggs/src/modes/door.dart':
+        'd18fc9ba6acae8c5724c6ee04cd46ec64545c84d802d7abb0783f81ebeea29a5',
     'lib/core/snow_eggs/fireworks_stage.dart':
         'd4b882d3febd9ead599e619dc522dd7f19ec53b824dd249092728b96df47b39a',
     'lib/core/snow_eggs/weather_atmosphere_stage.dart':
@@ -37,8 +41,6 @@ void main() {
         'de7ed759bba8536bcc3759236b5f50fa90303e7b8f931b3dd42390fc34963e75',
     'lib/core/snow_eggs/src/modes/puppy.dart':
         '740df7a170cf6496dd12daad079142c8e0fd2a53e8fa3a824c1c3ab8f4fe0d0b',
-    'lib/core/snow_eggs/src/modes/door.dart':
-        '89f4bd4d3239caaf596e70ec716d51b32aebc11f74e0a0baa3018772c76fabcc',
     'lib/features/auth/door_login_stage.dart':
         'cad4e8262212d9f71af418afc293dafec0796959753e9b5284f21934abc8bf4f',
     'lib/features/lesson/presentation/weather_atmosphere.dart':
@@ -48,7 +50,7 @@ void main() {
   };
 
   for (final entry in expected.entries) {
-    test('V44 delivery preserves ${entry.key} byte for byte', () async {
+    test('V46 delivery preserves ${entry.key} byte for byte', () async {
       final bytes = await File(entry.key).readAsBytes();
       expect(sha256.convert(bytes).toString(), entry.value);
     });

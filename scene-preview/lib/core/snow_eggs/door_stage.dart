@@ -46,6 +46,7 @@ class DoorLoginStage extends StatefulWidget {
     required this.onPortalArrived,
     this.returningNickname,
     this.fastWelcome = false,
+    this.sceneReady = true,
     this.errorText = '',
     this.busy = false,
   });
@@ -65,6 +66,11 @@ class DoorLoginStage extends StatefulWidget {
   final VoidCallback onPortalArrived;
   final String? returningNickname;
   final bool fastWelcome;
+
+  /// Whether background scene/model initialization is ready. While false, the
+  /// open doorway keeps blowing colorful 3D letters outward as a living
+  /// progress effect, and dives through the door immediately once true.
+  final bool sceneReady;
   final String errorText;
   final bool busy;
 
@@ -140,12 +146,16 @@ class _DoorLoginStageState extends State<DoorLoginStage>
     return nick;
   }
 
+  bool get _wantsPortalEntry =>
+      widget.fastWelcome || widget.step == DoorLoginStep.entering;
+
   void _pushStepToEngine() {
     _syncControllersToEngine();
     _engine.hostSetStep(
       _barForStep(widget.step, fastWelcome: widget.fastWelcome),
       portalName: _portalName(),
       fastWelcome: widget.fastWelcome,
+      waitingForInit: _wantsPortalEntry && !widget.sceneReady,
     );
   }
 
@@ -155,7 +165,7 @@ class _DoorLoginStageState extends State<DoorLoginStage>
     final disabled = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (disabled) {
       if (_ticker.isActive) _ticker.stop();
-      if (widget.fastWelcome || widget.step == DoorLoginStep.entering) {
+      if (_wantsPortalEntry && widget.sceneReady) {
         SchedulerBinding.instance.addPostFrameCallback((_) => _fireArrived());
       }
     } else if (!_ticker.isActive) {
@@ -181,10 +191,12 @@ class _DoorLoginStageState extends State<DoorLoginStage>
     }
     if (oldWidget.step != widget.step ||
         oldWidget.fastWelcome != widget.fastWelcome ||
+        oldWidget.sceneReady != widget.sceneReady ||
         oldWidget.returningNickname != widget.returningNickname) {
       _pushStepToEngine();
       if ((MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
-          (widget.fastWelcome || widget.step == DoorLoginStep.entering)) {
+          _wantsPortalEntry &&
+          widget.sceneReady) {
         SchedulerBinding.instance.addPostFrameCallback((_) => _fireArrived());
       }
     }
@@ -424,7 +436,7 @@ class _DoorLoginStageState extends State<DoorLoginStage>
         );
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onTap: widget.fastWelcome ? _fireArrived : null,
+          onTap: widget.fastWelcome && widget.sceneReady ? _fireArrived : null,
           child: ListenableBuilder(
             listenable: _repaint,
             builder: (context, _) {
@@ -544,8 +556,11 @@ class _DoorStagePainter extends CustomPainter {
   int _painted = -1;
   ui.Picture? _last;
 
-  /// White-box test hook used by step_trial_auth_test.dart.
+  /// White-box test hooks used by step_trial_auth_test.dart & widgets_contract_test.dart.
   List<Object> get assembleShards => engine.dRibbons;
+  String get doorPhase => engine.dPhase;
+  bool get waitingForInit => engine.isWaitingForInit;
+  int get airLetterCount => engine.dAir.length;
 
   void disposePicture() {
     _last?.dispose();

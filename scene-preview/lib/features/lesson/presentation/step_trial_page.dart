@@ -12,6 +12,7 @@ import '../../../core/avatar/avatar_view.dart';
 import '../../../core/avatar/scene/step_audio.dart';
 import '../../../core/avatar/scene/trial_motion.dart';
 import '../../../core/avatar/scene/trial_spatial_view.dart';
+import '../../../core/snow_eggs/gallery_page.dart';
 import '../../auth/auth_api.dart';
 import '../../settings/application/app_settings.dart';
 import '../../settings/presentation/settings_panel.dart';
@@ -612,9 +613,42 @@ class _StepTrialPageState extends State<StepTrialPage>
     }
   }
 
+  Future<void> _showEggsGallery() => _withOverlay(() async {
+    await Navigator.of(context).push<void>(
+      PageRouteBuilder<void>(
+        transitionDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        pageBuilder: (routeContext, _, _) =>
+            ValueListenableBuilder<WeatherAtmosphereMode>(
+              valueListenable: _weather,
+              builder: (_, activeMode, _) => SnowEggsGalleryPage(
+                initialMode: activeMode == WeatherAtmosphereMode.none
+                    ? 'ocean'
+                    : activeMode.name,
+                activeClassroomMode: activeMode,
+                onApplyToClassroom: _weather.activateAtmosphere,
+                onClose: () => Navigator.of(routeContext).pop(),
+              ),
+            ),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    );
+  }, reason: 'eggs');
+
   Widget _actions() => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
+      IconButton(
+        tooltip: '彩蛋',
+        onPressed: _showEggsGallery,
+        icon: const Icon(Icons.auto_awesome_outlined, color: Colors.white70),
+      ),
+      const SizedBox(width: 8),
       IconButton(
         tooltip: '课程',
         onPressed: _courses,

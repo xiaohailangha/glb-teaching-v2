@@ -19,6 +19,12 @@ import 'src/modes/rain.dart';
 
 export 'door_stage.dart' show DoorLoginStage, DoorLoginStep;
 export 'fireworks_stage.dart' show LessonFireworks;
+export 'gallery_page.dart'
+    show
+        SnowEggStageBackdrop,
+        SnowEggsGalleryPage,
+        isRomanticEggAtmosphere,
+        kSnowEggsNightGradient;
 export 'src/canvas2d.dart' show Canvas2DFonts;
 export 'src/modes/door.dart' show DomEl;
 export 'weather_atmosphere_stage.dart' show WeatherAtmosphere, WeatherAtmosphereMode;
@@ -159,7 +165,9 @@ class SnowEggsEngine extends EggEngineBase
       elapsed += dt;
       modeTime += dt;
       ctx.globalCompositeOperation = 'source-over';
-      ctx.clearRect(0, 0, W, H);
+      // Every frame records into a fresh empty ui.PictureRecorder; emitting
+      // BlendMode.clear here would punch a transparent hole through parent
+      // Flutter gradients down to the white HTML/Scaffold root surface.
       dispatch(elapsed, dt);
       if (mode == 'firework' && _fireworkOnce && fwAutoTimer > 3.0) {
         fwAutoTimer = double.infinity;
