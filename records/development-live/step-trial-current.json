@@ -1,40 +1,39 @@
 {
   "schema": "snow-speaks.step-trial-status/1",
-  "verifiedAt": "2026-12-06T01:53:36.550Z",
-  "status": "v41-live-needlepoint-fireworks-and-eight-atmospheres",
+  "verifiedAt": "2026-12-08T02:25:58.295Z",
+  "status": "v42-live-nine-atmospheres-kamuro-door-and-intent-fallback",
   "url": "https://www.pillrill.com/scene/step-trial/",
   "release": {
     "schema": "snow-speaks.web-release/1",
-    "revision": "step-trial-20261201-v41",
-    "mainSha256": "147725f17203f5ba2e513ab2ae5fb2727df87ff08f580e1660fc66f59f89b001",
-    "mainFile": "main.147725f17203f5ba.dart.js",
-    "bootstrapFile": "flutter_bootstrap.8c0625212f692a93.js",
-    "indexFile": "index.1b2136c8eb742def.html"
+    "revision": "step-trial-20261201-v42",
+    "mainSha256": "b8b6b37b707424f5101da0b4c7a1991fe0aa99e71c7e558a2f9e859500b2c7f8",
+    "mainFile": "main.b8b6b37b707424f5.dart.js",
+    "bootstrapFile": "flutter_bootstrap.09f24438e87b1cad.js",
+    "indexFile": "index.00bb517d1a3162ea.html"
   },
   "engine": "Step Engine V11",
   "appBranch": "main",
   "serverBranch": "main",
   "source": {
-    "app": "3936a25573316b19c3c45fc4a90c2ef770fdcaf5",
+    "app": "668e430dfc3721b3282ff77049a13fc871ad72d2",
     "server": "44772c8ab8fb19b181cff963b978c700051833e7",
-    "commandCheckout": "06d7a222262e1add13b99b877e2bb11dad820474",
-    "includesWorkingTreeChanges": true
+    "commandCheckout": "44a2cc91871f2f102e696b1166d94ab4680b8040"
   },
   "previousTrial": {
     "release": {
       "schema": "snow-speaks.web-release/1",
-      "revision": "step-trial-20261201-v40",
-      "mainSha256": "9b038b30c09a8edf627189a11ba4ed3b7569fbc4f3b21a694fb72e2629a89131",
-      "mainFile": "main.9b038b30c09a8edf.dart.js",
-      "bootstrapFile": "flutter_bootstrap.0c5ea278a20bbdc2.js",
-      "indexFile": "index.6f616b95e8902287.html"
+      "revision": "step-trial-20261201-v41",
+      "mainSha256": "147725f17203f5ba2e513ab2ae5fb2727df87ff08f580e1660fc66f59f89b001",
+      "mainFile": "main.147725f17203f5ba.dart.js",
+      "bootstrapFile": "flutter_bootstrap.8c0625212f692a93.js",
+      "indexFile": "index.1b2136c8eb742def.html"
     },
-    "backendContentSha256": "8e4b785e814d9bd13d878cc9c5b3e2fb808575f00ac41a4b19430d10ec1a9e08",
+    "backendContentSha256": "d2a61a550e45200210cc83d307c407adbebbf9716221d79494f5872b4b3d4120",
     "evidence": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/evidence/previous-v40-status.json",
-      "sha256": "ad14109d02f82de13516015c3e2233d456c1056cf2a66c9b9be67915210e9269"
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/previous-v41-status.json",
+      "sha256": "7f86452ec8b4900c292bba279f5cd9f88d4ff5ebb13c9a7f301b3aec589b1b56"
     },
-    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v41-d2a61a550e45"
+    "rollbackDirectory": "/opt/snow-step-trial/rollback/step-trial-20261201-v42-dd40ea19bb23"
   },
   "lessons": [
     {
@@ -100,7 +99,7 @@
     "publicFiles": 1394,
     "unchangedTeachingMp3": 79,
     "publicFeedbackCount": 1232,
-    "combinedManifestSha256": "57f735df2172e7e12fbb660802005f142b000dacba9d5067733c5dd1882bfd2a",
+    "combinedManifestSha256": "98493b10e8aafe83410a0253e3332259e61197f544d0b972b38a3145efce1559",
     "voice": 403008,
     "feedbackPools": {
       "path": "feedback-pools.json",
@@ -141,8 +140,8 @@
       "closingWarmNight": 50
     },
     "teachingProof": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/media-assembly.json",
-      "sha256": "bba27616e57e26c470c254e1cdc1fb11b31f9e9f165e4f54945bc1f8b10aa6e2"
+      "path": "../media/trial-releases/step-trial-20261201-v42/media-assembly.json",
+      "sha256": "6524bdaa17c5ef6213a0b4c8482ae2f1b96ef486a9bc066f378141d141eb177e"
     },
     "legacyPoolsSynthesized": 0,
     "unchangedFeedbackMp3": 422,
@@ -158,7 +157,7 @@
       "path": "../media/trial-releases/step-trial-20261201-v26/evidence/feedback-audio.json",
       "sha256": "3a190b175aa0a1cb2b4352e0fc60b21b7db31a98b8997bb4ddb30d6014aa9bc7"
     },
-    "unchangedMp3": 1317,
+    "unchangedMp3": 1367,
     "unchangedIdleNudgeMp3": 50,
     "snowResponses": {
       "path": "../media/trial-releases/step-trial-20261201-v28/evidence/feedback-audio.json",
@@ -168,7 +167,7 @@
       "path": "../media/trial-releases/step-trial-20261201-v30/evidence/feedback-audio.json",
       "sha256": "a0ce2e0b9411ee11f4187e3c30c98ecea7401e76bb3d2fb20201601d9b7d9f6f"
     },
-    "newMp3": 50,
+    "newMp3": 0,
     "totalPublicFiles": 1394
   },
   "asr": {
@@ -200,7 +199,7 @@
     }
   },
   "backend": {
-    "contentSha256": "d2a61a550e45200210cc83d307c407adbebbf9716221d79494f5872b4b3d4120",
+    "contentSha256": "dd40ea19bb2338124e6950d85129ff2eef06e33b8d0cadb0484d9c5c5234d910",
     "listen": "127.0.0.1:5298",
     "exactRegistryVersions": {
       "U01-01": "61ba31eb3c3dc3604d70407551a57018e9098ce35200ad2d097babd11e2fd418",
@@ -210,14 +209,14 @@
     "loginDatabaseReadOnly": true,
     "productionLearningWrites": 0,
     "trialArtifact": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/evidence/backend-artifact.json",
-      "sha256": "24906dbd1288ce9c8022517321971757fbbfa8562174e2f84bde92917c582b84"
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/backend-artifact.json",
+      "sha256": "c4b5d8e7d612272032774ff061cfc99931a795d53c9d76b67439193c9ef62c03"
     },
     "overlay": {
-      "baseContentSha256": "8e4b785e814d9bd13d878cc9c5b3e2fb808575f00ac41a4b19430d10ec1a9e08",
+      "baseContentSha256": "d2a61a550e45200210cc83d307c407adbebbf9716221d79494f5872b4b3d4120",
       "file": "services/trial-snow-command.mjs",
-      "sha256": "5141dfc4f9e1faa0d6deef774168b2a65387fa747f4b16ec692a0137d52c7546",
-      "commandSourceRevision": "06d7a222262e1add13b99b877e2bb11dad820474"
+      "sha256": "13e4330ffc291ff5301cf028b9c15708903dd3fcb6c67242fde103b2f07219e1",
+      "commandSourceRevision": "44a2cc91871f2f102e696b1166d94ab4680b8040"
     }
   },
   "nickname": {
@@ -402,38 +401,49 @@
     "keepsDistinctAudioAcrossDeckCycles": true
   },
   "localVerification": {
-    "app": 7,
-    "tools": 86,
     "analyze": {
       "errors": 0,
       "warnings": 0,
-      "infos": 204
+      "infos": 208
     },
-    "flutter": 428,
-    "flutterSkipped": 2,
-    "flutterFailed": 1,
-    "legacyFireworksExpectation": {
-      "description": "physical cold fireworks rise, burst, trail and hide with reduced motion",
-      "oldParticleCount": 78,
-      "newParticleCount": 104
+    "flutter": {
+      "passed": 434,
+      "skipped": 7,
+      "failed": 0
     },
-    "flutterTargeted": 159,
-    "flutterTrial": 3,
+    "flutterTargeted": 42,
     "server": {
-      "passed": 212,
+      "passed": 214,
       "failed": 0
     },
     "verification": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/evidence/verification.json",
-      "sha256": "c2dc5f6939ced13b22ca5c87bf3bc9a6bdb77a9b541800a34f4da12448a462f0"
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/verification.json",
+      "sha256": "197091a909f8b7b518bee8a70527e9d1fbd16406d22b1a0e68933b3f97fd1369"
     },
     "browserRecovery": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/evidence/browser-v41-recovery.json",
-      "sha256": "691b622b133f6e99f7a9785b7d3825fe9c995cd829e39e6de15a427a16d7c7ae"
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/browser-v42-recovery.json",
+      "sha256": "cf00cf6452b17ff9e155f5bf3a86e55461d731b2015be17619e44155fe85baeb"
     },
     "backendIsolation": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/evidence/backend-artifact.json",
-      "sha256": "24906dbd1288ce9c8022517321971757fbbfa8562174e2f84bde92917c582b84"
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/backend-artifact.json",
+      "sha256": "c4b5d8e7d612272032774ff061cfc99931a795d53c9d76b67439193c9ef62c03"
+    },
+    "fireworksAnswerBrowser": {
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/browser-v42-fireworks.json",
+      "sha256": "cdda4cc227b8e56d31bc43509cfa2f5c6ba4d9f3cf2c4cfb23ab143c90acef0e"
+    },
+    "hardwareFireworks": {
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti (0x00001C82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "baselineSceneFps": 54.375,
+      "windowMs": 1310.9000000119195,
+      "browserFrames": 77,
+      "presentedSceneFrames": 75,
+      "browserFps": 57.72444174388583,
+      "sceneFps": 57.212602028620076,
+      "evidence": {
+        "path": "../media/trial-releases/step-trial-20261201-v42/evidence/browser-v42-gpu-fireworks.json",
+        "sha256": "5db69bddb5c1f29742d05048a138d6c00377876aab714404c2591cd2bdae80c8"
+      }
     }
   },
   "publicVerification": {
@@ -458,7 +468,7 @@
     "formalAdminRestarts": 0,
     "continuity": {
       "intervalMs": 500,
-      "probes": 30,
+      "probes": 26,
       "routes": [
         "/scene/",
         "/api/auth/status"
@@ -468,34 +478,42 @@
     "modelParts": 89,
     "modelContractUnchanged": true,
     "publication": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/deploy/published.json",
-      "sha256": "1f94cf2c0f77a40323d303efb69e5f93f39b9a621e651941c8ae800dfc30b121"
+      "path": "../media/trial-releases/step-trial-20261201-v42/deploy/published.json",
+      "sha256": "15fc726146d7611095a60ceab5e27bf21ab071527073474a3492e8a6e179a556"
     },
     "releaseProbe": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/evidence/probes/release-post.json",
-      "sha256": "b339a7bc14c0acff7be7547d1790b07902d1bf142572f755bf82d8ba9ce9f187"
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/probes/release-post.json",
+      "sha256": "abe79e02c6ab87ccb50dac3a62e7ac6346693c33ee8e1c157c12f6b4788144be"
     },
     "finalProtection": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/evidence/formal-final.json",
-      "sha256": "dd2e679418835cbf173a0d45b36e6d707bd8fb11647874e51fcdfe641b5989db"
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/formal-final.json",
+      "sha256": "7ec9a08c16a787ef38a501e32d5800f621c0788a03ee67a0df69ef60385f206b"
     },
     "frontendOnly": false,
     "trialBackendRestarts": 1,
     "trialBackendProcess": {
       "5298": {
+        "pid": 334702,
+        "startTicks": "337380353"
+      }
+    },
+    "auditedCertbotBaselineRefresh": {
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/certificate-baseline-delta.json",
+      "sha256": "70aefe3d376a984ace7dddba5883b22cf9adbce1cdbac4b70a38b1538972aa1e"
+    },
+    "previousTrialBackendProcess": {
+      "5298": {
         "pid": 3862167,
         "startTicks": "319925882"
       }
     },
-    "auditedCertbotBaselineRefresh": {
-      "path": "../media/trial-releases/step-trial-20261201-v41/evidence/certificate-baseline-delta.json",
-      "sha256": "d7cf8e45710688060732428d87c322a197186000387f260c48099a2be836455b"
+    "previewRoutes": {
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/live-previews.json",
+      "sha256": "e07fd6b327292e90f2820e7dff09ffe5b0c22677164d42e498dbc06d07862890"
     },
-    "previousTrialBackendProcess": {
-      "5298": {
-        "pid": 3584542,
-        "startTicks": "312769580"
-      }
+    "browserLoginFixtures": {
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/browser-v42-live-auth.json",
+      "sha256": "5c78a60399990b7fb210ef2e4444019ef228e1e32c91b6756953f9154f9594c2"
     }
   },
   "rollout": {
@@ -511,7 +529,7 @@
     "formalPilotRealPhoneAcceptance": false,
     "iphoneAcceptancePending": true,
     "realIphoneV22Verified": false,
-    "next": "Physical iPhone and Android acceptance for V41 fireworks and atmosphere effects is pending.",
+    "next": "Physical-device acceptance is pending for V42 login, atmospheres and frame rate.",
     "realIphoneV23Verified": false,
     "realIphoneV24Verified": false,
     "realIphoneV25Verified": false,
@@ -539,7 +557,9 @@
     "realIphoneV40Verified": false,
     "realAndroidV40Verified": false,
     "realIphoneV41Verified": false,
-    "realAndroidV41Verified": false
+    "realAndroidV41Verified": false,
+    "realIphoneV42Verified": false,
+    "realAndroidV42Verified": false
   },
   "audioSession": {
     "completeSequence": [
@@ -702,7 +722,7 @@
     }
   },
   "weather": {
-    "sourceSha256": "90ff65e6c296206d0e3353b54ff12f9843e9e08d17be460dd9fc9571a60da1e5",
+    "sourceSha256": "6ddcdd387572d5a694c1d0ae2993a29986f2e64b8dfc3511c95b8f95538e32ac",
     "layer": "between studio background and 3D scene, with fireworks",
     "manualToggle": false,
     "pausedWhenBackgroundOrOverlay": true,
@@ -734,11 +754,12 @@
       "snow",
       "rain",
       "meteor",
-      "sakura",
       "autumn",
       "lantern",
       "ocean",
-      "jellyfish"
+      "bloom",
+      "fish",
+      "puppy"
     ],
     "browser": {
       "path": "../media/trial-releases/step-trial-20261201-v34/evidence/browser-spatial.json",
@@ -752,8 +773,8 @@
       "path": "../media/trial-releases/step-trial-20261201-v27/evidence/weather-installed-probe.json",
       "sha256": "92a68131528272ed15deef2e13b250b5f3636f98362c0447cead37aa60157958"
     },
-    "compiledSha256": "d7482061eddf73c22f9bf981c8ef2fdbe77b79aa40db60755a9e73dab714e397",
-    "rainNeutralProfilePreserved": true,
+    "compiledSha256": "da1bac095c8f86f0bded75fd75c1094df1fac9df83396a7656e0d897b058955d",
+    "rainNeutralProfilePreserved": false,
     "compilationFix": "_RainDrop.vx made writable",
     "tiltX": true,
     "layeredSnowbanks": true,
@@ -770,7 +791,15 @@
       "path": "../media/trial-releases/step-trial-20261201-v34/evidence/weather-baseline.json",
       "sha256": "b5ccd9b3468405010091ebe10fd272bac609a878e3ee8410081c5bb09894584c"
     },
-    "naturalSnowAndRain": true
+    "naturalSnowAndRain": true,
+    "snowComparison": {
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/snow-compatibility.json",
+      "sha256": "21767aaff1f5d36041c8db6e03389721088d0adff3a4c5658741edb8625f8124"
+    },
+    "compatibility": {
+      "path": "../media/trial-releases/step-trial-20261201-v42/evidence/weather-source-compatibility.json",
+      "sha256": "b02ed49db771c4eb3cffffc40a01517b193e6bce22c59c7335de98c4f6d81cf6"
+    }
   },
   "snowVoice": {
     "englishModel": "16k_en_large",
@@ -1178,7 +1207,7 @@
     }
   },
   "stagePolish": {
-    "fireworksSha256": "5147accc9034927f6320a9f217078a1da0c8c21b23112855a1ea92f473fa1657",
+    "fireworksSha256": "e6409bc67f898050c32d947a333f1aa8bf2bcd4181518171a95299051aa47908",
     "progressTrack": {
       "layoutPixels": 2,
       "maxVisualPixels": 3.5,
@@ -1201,7 +1230,8 @@
     "passHighFiveRemoved": true,
     "priorAudioAssetsRetained": true,
     "waitingPokeAndSlowReplayPreserved": true,
-    "weatherSha256": "90ff65e6c296206d0e3353b54ff12f9843e9e08d17be460dd9fc9571a60da1e5"
+    "weatherSha256": "da1bac095c8f86f0bded75fd75c1094df1fac9df83396a7656e0d897b058955d",
+    "doorLoginSha256": "e3533c8e0052d3f42d4afc24de2de3db6167b64dcbdc40b6572f6ecd6f9a809f"
   },
   "resilience": {
     "independentCourseLoads": true,
@@ -1219,16 +1249,40 @@
     "geolocationPermission": false,
     "voiceCommands": {
       "snow": "snow",
+      "rain": "rain",
       "wish": "meteor",
-      "sakura": "sakura",
       "autumn": "autumn",
       "lantern": "lantern",
       "ocean": "ocean",
-      "jellyfish": "jellyfish"
+      "bloom": "bloom",
+      "fish": "fish",
+      "puppy": "puppy"
     },
     "wishVoiceClips": 50,
     "romanticVoiceClips": 50,
     "romanticFeedbackBudgetMs": 1200,
-    "additionalAsrCalls": 0
+    "additionalAsrCalls": 0,
+    "semanticFallback": {
+      "mandarinMin": 2,
+      "mandarinMax": 14,
+      "maxMs": 500,
+      "model": "configured lightweight judge deployment",
+      "temperature": 0,
+      "afterFailedGrade": true,
+      "regexFirst": true,
+      "strictJson": true
+    },
+    "independentMicrophoneWakeEnabled": false
+  },
+  "doorLogin": {
+    "trialOnly": true,
+    "returningSkipsNickname": true,
+    "restoredIntroMs": 1550,
+    "restoredTapToSkip": true,
+    "phoneStatuses": [
+      "need_code",
+      "need_nickname",
+      "direct_enter"
+    ]
   }
 }
