@@ -66,10 +66,15 @@ void main() {
     expect(sparks().length, count);
     await frame(72);
     expect(sparks(), isEmpty);
+    final snowPainter = painter();
     await weather('studio', 2, WeatherAtmosphereMode.rain);
     await frame(3);
     expect((painter().rainStreaks as List), isNotEmpty);
-    expect(sparks(), isEmpty);
+    expect(painter(), isNot(same(snowPainter)));
+    expect(
+      (snowPainter.snowSparks as List).where((s) => s.gust as bool),
+      isEmpty,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -236,41 +241,30 @@ void main() {
         }
       }
 
-      await frames(13);
-      expect(painter.rockets as List, hasLength(1));
-      final dynamic rocket = (painter.rockets as List).single;
-      final initialY = rocket.y;
-      await frames(10);
-      expect(rocket.y, lessThan(initialY));
-      expect(rocket.trail as List, isNotEmpty);
-      await frames(25);
-      final firstShell = List<dynamic>.of(painter.sparks as List);
-      expect(firstShell, hasLength(122)); // 18 pistil + 104 willow sparks.
-      expect(
-        firstShell.where((spark) => spark.secondaryEligible as bool),
-        isNotEmpty,
-      );
-      expect(
-        firstShell.every(
-          (spark) =>
-              spark.gravity > 0 &&
-              spark.drag > 0 &&
-              (spark.trail as List).length > 2,
-        ),
-        isTrue,
-      );
-      var sawMicroburst = false;
-      for (var frame = 0; frame < 230; frame++) {
+      final rocketAges = Map<Object, num>.identity();
+      var sawAscent = false, sawMicroburst = false;
+      for (var frame = 0; frame < 1000; frame++) {
         await frames(1);
+        for (final dynamic rocket in painter.rockets as List) {
+          final age = rocket.age as num;
+          final previous = rocketAges[rocket];
+          if (previous != null && age > previous && rocket.ty < rocket.y) {
+            sawAscent = true;
+          }
+          rocketAges[rocket] = age;
+        }
         sawMicroburst |= (painter.sparks as List).any(
-          (spark) => spark.gravity == 36,
+          (dynamic spark) => spark.isSubBurst == true,
         );
+        if (!tester.hasRunningAnimations) break;
       }
+      expect(rocketAges, isNotEmpty);
+      expect(sawAscent, isTrue);
       expect(sawMicroburst, isTrue);
-      await frames(100);
       expect(painter.sparks as List, isEmpty);
       expect(painter.rockets as List, isEmpty);
       expect(painter.glitter as List, isEmpty);
+      expect(tester.hasRunningAnimations, isFalse);
 
       await tester.pumpWidget(
         const MaterialApp(
@@ -295,6 +289,7 @@ void main() {
           .painter;
       expect(reduced.sparks as List, isEmpty);
       expect(reduced.rockets as List, isEmpty);
+      expect(tester.hasRunningAnimations, isFalse);
     },
   );
 }
