@@ -412,7 +412,7 @@ void main() {
       expect(tester.hasRunningAnimations, false);
       await render(reduced: true);
       await tester.pumpAndSettle();
-      expect(paint, findsNothing);
+      expect(paint, findsOneWidget);
       expect(tester.hasRunningAnimations, false);
       await render(mode: WeatherAtmosphereMode.rain);
       await tester.pump(const Duration(milliseconds: 16));

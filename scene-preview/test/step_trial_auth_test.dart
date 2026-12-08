@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snow_speaks/core/avatar/scene/course_resources.dart';
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/auth/auth_gate.dart';
+import 'package:snow_speaks/features/auth/door_login_stage.dart';
 import 'package:snow_speaks/features/lesson/domain/course_catalog.dart';
 import 'package:snow_speaks/features/lesson/presentation/lesson_page.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
@@ -152,5 +153,147 @@ void main() {
       },
       skip: !const bool.fromEnvironment('SNOW_STEP_TRIAL'),
     );
+  }
+
+  const trial = bool.fromEnvironment('SNOW_STEP_TRIAL');
+  const account = {
+    'id': 'fixture-v42',
+    'nickname': '老朋友',
+    'phoneMasked': '138****0001',
+  };
+
+  for (final route in [
+    'register',
+    'returning',
+    'need_nickname',
+    'direct_enter',
+    'restored',
+  ]) {
+    testWidgets('V42 door flow $route', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (_) async => null,
+      );
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final requests = <String>[];
+      final api = AuthApi(
+        origin: Uri.parse('https://example.test'),
+        client: MockClient((request) async {
+          final path = request.url.path;
+          requests.add(path);
+          final response = switch (path) {
+            '/api/auth/status' => {'smsReady': true, 'testMode': true},
+            '/api/auth/me' => {'user': route == 'restored' ? account : null},
+            '/api/auth/code' => switch (route) {
+              'need_nickname' => {
+                'status': 'need_nickname',
+                'registrationToken': 'proof',
+              },
+              'direct_enter' => {'status': 'direct_enter', 'user': account},
+              _ => {
+                'status': 'need_code',
+                'challengeId': 'challenge',
+                'retryAfter': 60,
+              },
+            },
+            '/api/auth/verify' =>
+              route == 'returning'
+                  ? {'user': account}
+                  : {'registrationToken': 'proof'},
+            '/api/auth/register' => {
+              'user': {
+                ...account,
+                'nickname': (jsonDecode(request.body) as Map)['nickname'],
+              },
+            },
+            _ => {},
+          };
+          return http.Response(
+            jsonEncode(response),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      addTearDown(api.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: AuthGate(api: api, prepareScene: false)),
+      );
+      final door = find.byType(DoorLoginStage);
+      DoorLoginStage stage() => tester.widget<DoorLoginStage>(door);
+      Future<void> frames(int count) async {
+        for (var i = 0; i < count; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      Future<void> text(String value) async {
+        await frames(127);
+        final field = find.descendant(
+          of: door,
+          matching: find.byType(TextField),
+        );
+        expect(field, findsOneWidget);
+        await tester.enterText(field, value);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await frames(2);
+      }
+
+      if (route == 'restored') {
+        await frames(6);
+        expect(stage().fastWelcome, isTrue);
+        expect(find.byType(StepTrialPage), findsNothing);
+        await tester.tapAt(const Offset(24, 24));
+        await frames(3);
+      } else {
+        await frames(130);
+        expect(stage().step, DoorLoginStep.phone);
+        await text('13800000001');
+        if (!['direct_enter', 'need_nickname'].contains(route)) {
+          expect(stage().step, DoorLoginStep.code);
+          if (route == 'register') {
+            stage().onBackFromCode();
+            await frames(2);
+            expect(stage().step, DoorLoginStep.phone);
+            expect(stage().phoneController.text, '13800000001');
+            await text('13800000001');
+          }
+          await text('8888');
+        }
+        if (['register', 'need_nickname'].contains(route)) {
+          expect(stage().step, DoorLoginStep.nickname);
+          if (route == 'register') {
+            stage().onBackFromNickname();
+            await frames(2);
+            expect(stage().step, DoorLoginStep.code);
+            await text('8888');
+          }
+          await text('新朋友');
+        }
+        expect(stage().step, DoorLoginStep.entering);
+        expect(
+          stage().returningNickname,
+          route == 'register' || route == 'need_nickname' ? '新朋友' : '老朋友',
+        );
+        expect(find.byType(StepTrialPage), findsNothing);
+        await frames(125);
+      }
+      expect(find.byType(StepTrialPage), findsOneWidget);
+      expect(door, findsNothing);
+      expect(
+        requests.where((path) => path == '/api/auth/code').length,
+        route == 'restored' ? 0 : 1,
+      );
+      expect(
+        requests.contains('/api/auth/verify'),
+        route == 'register' || route == 'returning',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, skip: !trial);
   }
 }

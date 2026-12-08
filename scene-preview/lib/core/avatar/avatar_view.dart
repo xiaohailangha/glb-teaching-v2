@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../frame_builder.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_scene/scene.dart';
 
@@ -179,12 +182,25 @@ class _AvatarViewState extends State<AvatarView>
                           spatial,
                           snow?.gustPulse,
                         ]),
-                        builder: (_, _) => WeatherAtmosphere(
-                          mode: mode,
-                          paused: (paused?.value ?? false) || !_foreground,
-                          tiltX: spatial?.value.x ?? 0,
-                          gustPulse: snow?.gustPulse.value ?? 0,
-                        ),
+                        builder: (context, _) {
+                          if (MediaQuery.disableAnimationsOf(context)) {
+                            return const SizedBox.shrink();
+                          }
+                          final weatherPaused =
+                              (paused?.value ?? false) || !_foreground;
+                          return FrameBuilder(
+                            enabled:
+                                !weatherPaused &&
+                                mode != WeatherAtmosphereMode.none &&
+                                mode != WeatherAtmosphereMode.snow,
+                            builder: (_) => WeatherAtmosphere(
+                              mode: mode,
+                              paused: weatherPaused,
+                              tiltX: spatial?.value.x ?? 0,
+                              gustPulse: snow?.gustPulse.value ?? 0,
+                            ),
+                          );
+                        },
                       );
                     },
                   ),

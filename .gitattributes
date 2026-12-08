@@ -3,3 +3,5 @@
 *.glb filter=lfs diff=lfs merge=lfs -text
 scene-preview/vendor/flutter_scene/test/fixtures/**/*.glb -filter -diff -merge -text
 scene-preview/lib/features/lesson/presentation/lesson_fireworks.dart text eol=lf
+scene-preview/lib/features/lesson/presentation/weather_atmosphere.dart text eol=lf
+scene-preview/lib/features/auth/door_login_stage.dart text eol=lf

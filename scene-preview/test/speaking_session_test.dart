@@ -1628,11 +1628,13 @@ void main() {
     (false, 'comfort'),
     for (final egg in [
       'wish',
-      'sakura',
+      'rain',
       'autumn',
       'lantern',
       'ocean',
-      'jellyfish',
+      'bloom',
+      'fish',
+      'puppy',
     ])
       (false, egg),
   ]) {

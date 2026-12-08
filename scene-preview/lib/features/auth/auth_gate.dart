@@ -13,6 +13,8 @@ import '../lesson/presentation/step_trial_page.dart';
 import '../../core/avatar/scene/trial_spatial_view.dart';
 import '../lesson/application/trial_atmosphere.dart';
 import 'auth_api.dart';
+import 'door_login_stage.dart';
+import '../../core/frame_builder.dart';
 import '../lesson/application/app_session_clock.dart';
 import 'entry_design.dart';
 import 'world_browser_stub.dart'
@@ -64,7 +66,9 @@ class _AuthGateState extends State<AuthGate> {
   bool authReady = false;
   String error = '', challenge = '', registrationToken = '';
   LearnerAccount? user;
-  Timer? timer;
+  Timer? timer, _doorOpening;
+  bool _portalArrived = false, _fastWelcome = false;
+
   @override
   void initState() {
     super.initState();
@@ -95,7 +99,11 @@ class _AuthGateState extends State<AuthGate> {
       authReady = true;
       if (results[1]['user'] is Map) {
         user = LearnerAccount.fromJson(results[1]['user'] as Map);
-        if (!_stepTrial) AppSessionClock.begin(user!.id);
+        if (_stepTrial) {
+          _fastWelcome = true;
+        } else {
+          AppSessionClock.begin(user!.id);
+        }
         unawaited(_prepareContent());
       }
     } catch (_) {
@@ -140,6 +148,7 @@ class _AuthGateState extends State<AuthGate> {
     if (!_stepTrial && value == 4 && user != null)
       AppSessionClock.begin(user!.id);
     final transferFocus =
+        !_stepTrial &&
         value != 4 &&
         (phoneFocus.hasFocus || codeFocus.hasFocus || nameFocus.hasFocus);
     if (value == 4) FocusManager.instance.primaryFocus?.unfocus();
@@ -183,6 +192,7 @@ class _AuthGateState extends State<AuthGate> {
         });
         _sceneChanged();
         if (step == 4 &&
+            (!_stepTrial || _portalArrived) &&
             user != null &&
             !inLesson &&
             !waitingForScene &&
@@ -227,6 +237,21 @@ class _AuthGateState extends State<AuthGate> {
       data: {'phone': phone.text.trim()},
     );
     if (!mounted) return;
+    if (_stepTrial) {
+      switch (result['status']) {
+        case 'need_nickname':
+          _stageRegistration(result);
+          return;
+        case 'direct_enter':
+          _stageReturningAccount(result);
+          return;
+        case null:
+        case 'need_code':
+          break;
+        default:
+          throw const AuthFailure('登录状态暂时无法确认，请重试');
+      }
+    }
     challenge = result['challengeId'] as String;
     sentPhone = phone.text.trim();
     challengeUntil = DateTime.now().add(
@@ -257,16 +282,32 @@ class _AuthGateState extends State<AuthGate> {
     );
     if (!mounted) return;
     if (result['user'] is Map) {
-      user = LearnerAccount.fromJson(result['user'] as Map);
-      _go(4);
+      _stageReturningAccount(result);
       return;
     }
-    registrationToken = result['registrationToken'] as String;
+    _stageRegistration(result);
+  });
+
+  void _stageReturningAccount(Map<String, dynamic> result) {
+    if (result['user'] is! Map) {
+      throw const AuthFailure('登录状态暂时无法确认，请重试');
+    }
+    user = LearnerAccount.fromJson(result['user'] as Map);
+    _go(4);
+  }
+
+  void _stageRegistration(Map<String, dynamic> result) {
+    final token = result['registrationToken'];
+    if (token is! String || token.isEmpty) {
+      throw const AuthFailure('注册状态暂时无法确认，请重试');
+    }
+    registrationToken = token;
     verifiedCode = code.text;
     proofUntil = DateTime.now().add(const Duration(minutes: 5));
     nickname.clear();
     _go(1);
-  });
+  }
+
   Future<void> _register() async {
     final result = await api.request(
       'register',
@@ -338,7 +379,15 @@ class _AuthGateState extends State<AuthGate> {
         return;
       }
       if (step == 0 && authReady && !busy) {
-        if (user != null) {
+        if (_stepTrial) {
+          if (user != null) {
+            _go(4);
+          } else {
+            _doorOpening ??= Timer(const Duration(milliseconds: 1840), () {
+              if (mounted && step == 0 && authReady && user == null) _go(2);
+            });
+          }
+        } else if (user != null) {
           if (!shared.scenePresented) return;
           _go(4);
           _enterLesson();
@@ -385,6 +434,10 @@ class _AuthGateState extends State<AuthGate> {
       timer?.cancel();
       cooldown = 0;
       step = 0;
+      _doorOpening?.cancel();
+      _doorOpening = null;
+      _portalArrived = false;
+      _fastWelcome = false;
       error = '';
       nickname.clear();
       phone.clear();
@@ -405,6 +458,7 @@ class _AuthGateState extends State<AuthGate> {
       _trialEffects.dispose();
     }
     timer?.cancel();
+    _doorOpening?.cancel();
     shared.resourceTick.removeListener(_sceneChanged);
     if (widget.controller == null) shared.dispose();
     phoneFocus.dispose();
@@ -427,7 +481,7 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    resizeToAvoidBottomInset: false,
+    resizeToAvoidBottomInset: _stepTrial && !inLesson,
     backgroundColor: entryPaper,
     body: Stack(
       fit: StackFit.expand,
@@ -487,228 +541,233 @@ class _AuthGateState extends State<AuthGate> {
             ),
           ),
         ),
-        IgnorePointer(
-          ignoring: inLesson,
-          child: ExcludeSemantics(
-            excluding: inLesson,
-            child: _pageSlide(
-              incoming: false,
-              child: TickerMode(
-                enabled: !inLesson,
-                child: ColoredBox(
-                  color: entryPaper,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      SafeArea(
-                        maintainBottomViewPadding: true,
-                        child: LayoutBuilder(
-                          builder: (context, box) {
-                            final guided =
-                                step != 0 && (step != 4 || lastInputStep != 0);
-                            final h = box.maxHeight;
-                            final compact = h < 600;
-                            final gap = compact ? 32.0 : 48.0;
-                            const identityHeight = 104.0;
-                            const formCoreHeight = 24.0 + 12 + 48 + 20 + 48;
-                            final panelHeight = formCoreHeight + 48;
-                            final groupHeight =
-                                identityHeight + gap + formCoreHeight;
-                            final groupTop = math.max(
-                              8.0,
-                              (h - groupHeight) / 2,
-                            );
-                            final keyboard = MediaQuery.viewInsetsOf(context)
-                                .bottom;
-                            final keyboardCompact =
-                                keyboard > 0 &&
-                                box.maxWidth < 500 &&
-                                groupTop +
-                                        identityHeight +
-                                        gap +
-                                        formCoreHeight >
-                                    h - keyboard;
-                            final panelTop = keyboardCompact
-                                ? h - keyboard - 56
-                                : groupTop + identityHeight + gap;
-                            final identityTop = step == 0
-                                ? (h - 120) / 2
-                                : groupTop;
-                            return ClipRect(
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  AnimatedPositioned(
-                                    duration: _duration(750),
-                                    curve: Curves.easeInOutCubic,
-                                    top: identityTop,
-                                    left: (box.maxWidth - 240) / 2,
-                                    width: 240,
-                                    height: step == 0 ? 120 : identityHeight,
-                                    child: EntryIdentity(
-                                      key: const ValueKey('guide-identity'),
-                                      compact: step != 0,
+        if (_stepTrial && !inLesson) _trialEntry(),
+        if (!_stepTrial)
+          IgnorePointer(
+            ignoring: inLesson,
+            child: ExcludeSemantics(
+              excluding: inLesson,
+              child: _pageSlide(
+                incoming: false,
+                child: TickerMode(
+                  enabled: !inLesson,
+                  child: ColoredBox(
+                    color: entryPaper,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        SafeArea(
+                          maintainBottomViewPadding: true,
+                          child: LayoutBuilder(
+                            builder: (context, box) {
+                              final guided =
+                                  step != 0 &&
+                                  (step != 4 || lastInputStep != 0);
+                              final h = box.maxHeight;
+                              final compact = h < 600;
+                              final gap = compact ? 32.0 : 48.0;
+                              const identityHeight = 104.0;
+                              const formCoreHeight = 24.0 + 12 + 48 + 20 + 48;
+                              final panelHeight = formCoreHeight + 48;
+                              final groupHeight =
+                                  identityHeight + gap + formCoreHeight;
+                              final groupTop = math.max(
+                                8.0,
+                                (h - groupHeight) / 2,
+                              );
+                              final keyboard = MediaQuery.viewInsetsOf(context)
+                                  .bottom;
+                              final keyboardCompact =
+                                  keyboard > 0 &&
+                                  box.maxWidth < 500 &&
+                                  groupTop +
+                                          identityHeight +
+                                          gap +
+                                          formCoreHeight >
+                                      h - keyboard;
+                              final panelTop = keyboardCompact
+                                  ? h - keyboard - 56
+                                  : groupTop + identityHeight + gap;
+                              final identityTop = step == 0
+                                  ? (h - 120) / 2
+                                  : groupTop;
+                              return ClipRect(
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    AnimatedPositioned(
+                                      duration: _duration(750),
+                                      curve: Curves.easeInOutCubic,
+                                      top: identityTop,
+                                      left: (box.maxWidth - 240) / 2,
+                                      width: 240,
+                                      height: step == 0 ? 120 : identityHeight,
+                                      child: EntryIdentity(
+                                        key: const ValueKey('guide-identity'),
+                                        compact: step != 0,
+                                      ),
                                     ),
-                                  ),
-                                  AnimatedPositioned(
-                                    duration: _duration(750),
-                                    curve: Curves.easeInOutCubic,
-                                    top: step == 0 ? h + 24 : panelTop,
-                                    left: 24,
-                                    right: 24,
-                                    height: panelHeight,
-                                    child: IgnorePointer(
-                                      ignoring: !guided,
-                                      child: AnimatedOpacity(
-                                        opacity: guided ? 1 : 0,
-                                        duration: _duration(750),
-                                        curve: Curves.easeOutCubic,
-                                        child: Align(
-                                          alignment: Alignment.topCenter,
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                              maxWidth: 340,
-                                            ),
-                                            child: AnimatedSwitcher(
-                                              duration: _duration(720),
-                                              reverseDuration: _duration(720),
-                                              layoutBuilder:
-                                                  (
-                                                    current,
-                                                    previous,
-                                                  ) => ClipRect(
-                                                    child: Stack(
-                                                      alignment:
-                                                          Alignment.topCenter,
-                                                      children: [
-                                                        for (final child
-                                                            in previous)
-                                                          IgnorePointer(
-                                                            child:
-                                                                ExcludeSemantics(
-                                                                  child: child,
-                                                                ),
-                                                          ),
-                                                        ?current,
-                                                      ],
-                                                    ),
-                                                  ),
-                                              transitionBuilder:
-                                                  (
-                                                    child,
-                                                    animation,
-                                                  ) => AnimatedBuilder(
-                                                    animation: animation,
-                                                    child: child,
-                                                    builder: (_, child) {
-                                                      if (revealingPhone) {
-                                                        return child!;
-                                                      }
-                                                      final exiting =
-                                                          animation.status ==
-                                                          AnimationStatus
-                                                              .reverse;
-                                                      final t = Curves
-                                                          .easeInOutCubic
-                                                          .transform(
-                                                            animation.value,
-                                                          );
-                                                      return Transform.translate(
-                                                        offset: Offset(
-                                                          0,
-                                                          slideDirection *
-                                                              (exiting
-                                                                  ? -panelHeight
-                                                                  : panelHeight) *
-                                                              (1 - t),
-                                                        ),
-                                                        child: Opacity(
-                                                          opacity: Curves
-                                                              .easeInOut
-                                                              .transform(
-                                                                animation.value,
-                                                              ),
-                                                          child: child,
-                                                        ),
-                                                      );
-                                                    },
-                                                  ),
-                                              child: guided
-                                                  ? _form(
-                                                      compact,
-                                                      keyboardCompact:
-                                                          keyboardCompact,
-                                                    )
-                                                  : const SizedBox(
-                                                      key: ValueKey(
-                                                        'empty-guide',
+                                    AnimatedPositioned(
+                                      duration: _duration(750),
+                                      curve: Curves.easeInOutCubic,
+                                      top: step == 0 ? h + 24 : panelTop,
+                                      left: 24,
+                                      right: 24,
+                                      height: panelHeight,
+                                      child: IgnorePointer(
+                                        ignoring: !guided,
+                                        child: AnimatedOpacity(
+                                          opacity: guided ? 1 : 0,
+                                          duration: _duration(750),
+                                          curve: Curves.easeOutCubic,
+                                          child: Align(
+                                            alignment: Alignment.topCenter,
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                maxWidth: 340,
+                                              ),
+                                              child: AnimatedSwitcher(
+                                                duration: _duration(720),
+                                                reverseDuration: _duration(720),
+                                                layoutBuilder:
+                                                    (
+                                                      current,
+                                                      previous,
+                                                    ) => ClipRect(
+                                                      child: Stack(
+                                                        alignment:
+                                                            Alignment.topCenter,
+                                                        children: [
+                                                          for (final child
+                                                              in previous)
+                                                            IgnorePointer(
+                                                              child:
+                                                                  ExcludeSemantics(
+                                                                    child:
+                                                                        child,
+                                                                  ),
+                                                            ),
+                                                          ?current,
+                                                        ],
                                                       ),
                                                     ),
+                                                transitionBuilder:
+                                                    (
+                                                      child,
+                                                      animation,
+                                                    ) => AnimatedBuilder(
+                                                      animation: animation,
+                                                      child: child,
+                                                      builder: (_, child) {
+                                                        if (revealingPhone) {
+                                                          return child!;
+                                                        }
+                                                        final exiting =
+                                                            animation.status ==
+                                                            AnimationStatus
+                                                                .reverse;
+                                                        final t = Curves
+                                                            .easeInOutCubic
+                                                            .transform(
+                                                              animation.value,
+                                                            );
+                                                        return Transform.translate(
+                                                          offset: Offset(
+                                                            0,
+                                                            slideDirection *
+                                                                (exiting
+                                                                    ? -panelHeight
+                                                                    : panelHeight) *
+                                                                (1 - t),
+                                                          ),
+                                                          child: Opacity(
+                                                            opacity: Curves
+                                                                .easeInOut
+                                                                .transform(
+                                                                  animation
+                                                                      .value,
+                                                                ),
+                                                            child: child,
+                                                          ),
+                                                        );
+                                                      },
+                                                    ),
+                                                child: guided
+                                                    ? _form(
+                                                        compact,
+                                                        keyboardCompact:
+                                                            keyboardCompact,
+                                                      )
+                                                    : const SizedBox(
+                                                        key: ValueKey(
+                                                          'empty-guide',
+                                                        ),
+                                                      ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                      if (step == 0 || step == 4 || busy)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child:
-                              (shared.error != null || error.isNotEmpty) &&
-                                  (step == 0 || step == 4)
-                              ? Semantics(
-                                  label: '加载中断，点击重试',
-                                  button: true,
-                                  child: GestureDetector(
-                                    key: const ValueKey('loading-retry'),
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: busy ? null : _retryScene,
-                                    child: SafeArea(
-                                      top: false,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(16),
-                                        color: entryPaper,
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              error.isNotEmpty
-                                                  ? error
-                                                  : shared.error!,
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(
-                                                color: Color(0xFFAD4F38),
+                        if (step == 0 || step == 4 || busy)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child:
+                                (shared.error != null || error.isNotEmpty) &&
+                                    (step == 0 || step == 4)
+                                ? Semantics(
+                                    label: '加载中断，点击重试',
+                                    button: true,
+                                    child: GestureDetector(
+                                      key: const ValueKey('loading-retry'),
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: busy ? null : _retryScene,
+                                      child: SafeArea(
+                                        top: false,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(16),
+                                          color: entryPaper,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                error.isNotEmpty
+                                                    ? error
+                                                    : shared.error!,
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  color: Color(0xFFAD4F38),
+                                                ),
                                               ),
-                                            ),
-                                            const SizedBox(height: 8),
-                                            const Text('点击重新加载'),
-                                          ],
+                                              const SizedBox(height: 8),
+                                              const Text('点击重新加载'),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
+                                  )
+                                : EntryProgress(
+                                    value: step == 0 && !loading
+                                        ? shared.resourceProgress
+                                        : null,
                                   ),
-                                )
-                              : EntryProgress(
-                                  value: step == 0 && !loading
-                                      ? shared.resourceProgress
-                                      : null,
-                                ),
-                        ),
-                    ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
         if (shared.graphicsLost)
           GraphicsRecoveryPanel(
             reason: shared.graphicsFailureReason,
@@ -721,21 +780,99 @@ class _AuthGateState extends State<AuthGate> {
     ),
   );
 
-  Widget _pageSlide({required bool incoming, required Widget child}) =>
-      TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: inLesson ? 1 : 0),
-        duration: _duration(750),
-        curve: Curves.easeInOutCubic,
-        child: child,
-        builder: (context, progress, child) => FractionalTranslation(
-          key: ValueKey(incoming ? 'lesson-page-slide' : 'entry-page-slide'),
-          translation: Offset(
-            0,
-            incoming ? (inLesson ? 1 - progress : 0) : -progress,
-          ),
-          child: child,
+  Widget _trialEntry() => Stack(
+    fit: StackFit.expand,
+    children: [
+      FrameBuilder(
+        key: ValueKey(_fastWelcome),
+        builder: (_) => DoorLoginStage(
+          step: _fastWelcome
+              ? DoorLoginStep.opening
+              : switch (step) {
+                  1 => DoorLoginStep.nickname,
+                  2 => DoorLoginStep.phone,
+                  3 => DoorLoginStep.code,
+                  4 => DoorLoginStep.entering,
+                  _ => DoorLoginStep.opening,
+                },
+          phoneController: phone,
+          codeController: code,
+          nicknameController: nickname,
+          phoneFocus: phoneFocus,
+          codeFocus: codeFocus,
+          nicknameFocus: nameFocus,
+          onSubmitPhone: () {
+            if (canSend) {
+              _send();
+            } else if (!smsReady && !testMode) {
+              setState(() => error = '短信服务暂时不可用，请稍后再试');
+            }
+          },
+          onSubmitCode: _verify,
+          onSubmitNickname: _nextName,
+          onBackFromCode: _back,
+          onBackFromNickname: _back,
+          onPortalArrived: () {
+            if (step != 4 || _portalArrived) return;
+            _portalArrived = true;
+            _enterLesson();
+          },
+          returningNickname: user?.nickname,
+          fastWelcome: _fastWelcome,
+          busy: busy,
+          errorText: step == 0 || step == 4 ? '' : error,
         ),
-      );
+      ),
+      if ((step == 0 || step == 4) &&
+          (error.isNotEmpty || shared.error != null))
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 8,
+          child: SafeArea(
+            child: TextButton(
+              key: const ValueKey('loading-retry'),
+              onPressed: busy ? null : _retryScene,
+              child: Text(error.isNotEmpty ? error : shared.error!),
+            ),
+          ),
+        ),
+      if (step == 3)
+        Positioned(
+          bottom: 46,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            child: Center(
+              child: TextButton(
+                onPressed: busy || cooldown > 0
+                    ? null
+                    : () => _send(resend: true),
+                child: Text(cooldown == 0 ? '重新发送验证码' : '${cooldown}s 后可重发'),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _pageSlide({required bool incoming, required Widget child}) =>
+      _stepTrial
+      ? child
+      : TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: inLesson ? 1 : 0),
+          duration: _duration(750),
+          curve: Curves.easeInOutCubic,
+          child: child,
+          builder: (context, progress, child) => FractionalTranslation(
+            key: ValueKey(incoming ? 'lesson-page-slide' : 'entry-page-slide'),
+            translation: Offset(
+              0,
+              incoming ? (inLesson ? 1 - progress : 0) : -progress,
+            ),
+            child: child,
+          ),
+        );
 
   Duration _duration(int ms) => MediaQuery.disableAnimationsOf(context)
       ? Duration.zero

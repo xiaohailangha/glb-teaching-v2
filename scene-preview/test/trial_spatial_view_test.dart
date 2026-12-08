@@ -554,12 +554,22 @@ void main() {
       final left = await snowX(-1, 'left');
       final right = await snowX(1, 'right');
       expect(right - left, greaterThan(2));
-      await render('rain', WeatherAtmosphereMode.rain, 0);
-      expect(painter().windRatio, closeTo(.08, 1e-5));
-      await render('rain', WeatherAtmosphereMode.rain, 1);
-      expect(painter().windRatio, closeTo(.30, 1e-5));
-      await render('rain', WeatherAtmosphereMode.rain, -1);
-      expect(painter().windRatio, closeTo(-.14, 1e-5));
+      Future<double> rainX(double tilt, String key) async {
+        await render(key, WeatherAtmosphereMode.rain, tilt);
+        for (var frame = 0; frame < 5; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        final dynamic drop = (painter().rainStreaks as List).first;
+        final x = drop.x as double;
+        for (var frame = 0; frame < 5; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        return drop.x - x as double;
+      }
+
+      expect(await rainX(-1, 'rain-left'), lessThan(0));
+      expect(await rainX(0, 'rain-center'), greaterThan(0));
+      expect(await rainX(1, 'rain-right'), greaterThan(2));
       await tester.pumpWidget(const SizedBox());
     },
   );

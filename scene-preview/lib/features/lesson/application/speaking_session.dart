@@ -471,7 +471,7 @@ class SpeakingSession {
       Future<bool> handleEasterEgg(Map<String, dynamic> response) async {
         final egg = response['easterEgg'];
         final atmosphere = TrialWeather.modeForEasterEgg(egg);
-        final magic = atmosphere != null || egg == 'cheers';
+        final magic = (atmosphere != null && egg != 'snow') || egg == 'cheers';
         if (!enableSnowEasterEgg ||
             receipt == null ||
             !(magic || egg == 'snow' || egg == 'comfort')) {

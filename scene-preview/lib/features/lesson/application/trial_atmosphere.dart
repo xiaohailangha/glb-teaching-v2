@@ -42,12 +42,15 @@ class TrialWeather extends ValueNotifier<WeatherAtmosphereMode> {
       );
 
   static WeatherAtmosphereMode? modeForEasterEgg(Object? egg) => switch (egg) {
+    'snow' => WeatherAtmosphereMode.snow,
+    'rain' => WeatherAtmosphereMode.rain,
     'wish' => WeatherAtmosphereMode.meteor,
-    'sakura' => WeatherAtmosphereMode.sakura,
     'autumn' => WeatherAtmosphereMode.autumn,
     'lantern' => WeatherAtmosphereMode.lantern,
     'ocean' => WeatherAtmosphereMode.ocean,
-    'jellyfish' => WeatherAtmosphereMode.jellyfish,
+    'bloom' => WeatherAtmosphereMode.bloom,
+    'fish' => WeatherAtmosphereMode.fish,
+    'puppy' => WeatherAtmosphereMode.puppy,
     _ => null,
   };
 

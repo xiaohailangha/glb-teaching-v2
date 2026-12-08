@@ -3450,11 +3450,13 @@ void main() {
       await rig.session.start();
       for (final (egg, mode, clip, kind) in [
         ('wish', WeatherAtmosphereMode.meteor, 'wish', TrialMagic.wish),
-        ('sakura', WeatherAtmosphereMode.sakura, 'romantic', null),
+        ('rain', WeatherAtmosphereMode.rain, 'romantic', null),
         ('autumn', WeatherAtmosphereMode.autumn, 'romantic', null),
         ('lantern', WeatherAtmosphereMode.lantern, 'romantic', null),
         ('ocean', WeatherAtmosphereMode.ocean, 'romantic', null),
-        ('jellyfish', WeatherAtmosphereMode.jellyfish, 'romantic', null),
+        ('bloom', WeatherAtmosphereMode.bloom, 'romantic', null),
+        ('fish', WeatherAtmosphereMode.fish, 'romantic', null),
+        ('puppy', WeatherAtmosphereMode.puppy, 'romantic', null),
         ('cheers', null, 'cheers', TrialMagic.cheers),
       ]) {
         final prior = activations.length;

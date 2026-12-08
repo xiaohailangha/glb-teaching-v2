@@ -1218,7 +1218,7 @@ class LessonSession extends LessonController {
           null,
           _generation,
           category: magic == null
-              ? 'romanticAtmosphere'
+              ? TrialFeedbackBank.romanticCategory
               : '${magic.name}EasterEgg',
           purpose: 'magic-easter-egg',
         ),

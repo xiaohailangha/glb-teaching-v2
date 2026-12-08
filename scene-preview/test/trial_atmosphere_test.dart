@@ -57,7 +57,7 @@ void main() {
   });
 
   test(
-    'URL previews accept all eight atmospheres and Christmas still shows snow',
+    'URL previews accept all nine atmospheres and Christmas still shows snow',
     () async {
       SharedPreferences.setMockInitialValues({});
       final api = AuthApi(
@@ -133,7 +133,7 @@ void main() {
     },
   );
 
-  for (final mode in WeatherAtmosphereMode.values.skip(3)) {
+  for (final mode in WeatherAtmosphereMode.values.skip(1)) {
     testWidgets('${mode.name} paints and animates the classroom background', (
       tester,
     ) async {
@@ -169,10 +169,24 @@ void main() {
       await render(none);
       final empty = await pixels();
       await render(mode);
-      for (var frame = 0; frame < 34; frame++) {
+      final warmup =
+          mode == WeatherAtmosphereMode.fish ||
+              mode == WeatherAtmosphereMode.puppy
+          ? 190
+          : 34;
+      for (var frame = 0; frame < warmup; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      final first = await pixels();
+      var first = await pixels();
+      if (mode == WeatherAtmosphereMode.fish) {
+        // Pods start offscreen and enter at varying times during the first waves.
+        for (var sample = 0; sample < 24 && first == empty; sample++) {
+          for (var frame = 0; frame < 24; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          first = await pixels();
+        }
+      }
       expect(first, isNot(empty));
       for (var frame = 0; frame < 20; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -212,7 +226,7 @@ void main() {
       await render();
       await frames(26);
       final dynamic painter = tester.widget<CustomPaint>(paint).painter;
-      expect(painter.bgStars as List, isNotEmpty);
+      expect(painter.milkyStars as List, isNotEmpty);
       final dynamic streak = (painter.meteors as List).first;
       final age = streak.age;
       await frames(4);
@@ -222,7 +236,8 @@ void main() {
       await frames(20);
       expect(streak.age, pausedAge);
       await render(reduced: true);
-      expect(paint, findsNothing);
+      await frames(20);
+      expect(streak.age, pausedAge);
     },
   );
 

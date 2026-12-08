@@ -68,7 +68,7 @@ void main() {
     expect(sparks(), isEmpty);
     await weather('studio', 2, WeatherAtmosphereMode.rain);
     await frame(3);
-    expect((painter().drops as List), isNotEmpty);
+    expect((painter().rainStreaks as List), isNotEmpty);
     expect(sparks(), isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
@@ -171,7 +171,7 @@ void main() {
   );
 
   testWidgets(
-    'physical cold fireworks rise, burst, trail and hide with reduced motion',
+    'Kamuro fireworks rise, form a willow crown, spawn microbursts and settle',
     (tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: LessonFireworks(seed: 32, cold: true)),
@@ -203,40 +203,57 @@ void main() {
       expect(rocket.y, lessThan(initialY));
       expect(rocket.trail as List, isNotEmpty);
       await frames(25);
-      final sparks = painter.sparks as List;
-      expect(sparks, hasLength(78));
+      final firstShell = List<dynamic>.of(painter.sparks as List);
+      expect(firstShell, hasLength(122)); // 18 pistil + 104 willow sparks.
       expect(
-        sparks.every(
+        firstShell.where((spark) => spark.secondaryEligible as bool),
+        isNotEmpty,
+      );
+      expect(
+        firstShell.every(
           (spark) =>
-              LessonFireworks.coldColors.contains(spark.primary) &&
               spark.gravity > 0 &&
               spark.drag > 0 &&
               (spark.trail as List).length > 2,
         ),
         isTrue,
       );
-      expect(
-        sparks.map((spark) => spark.depth).toSet().length,
-        greaterThan(60),
-      );
-      await frames(273);
+      var sawMicroburst = false;
+      for (var frame = 0; frame < 230; frame++) {
+        await frames(1);
+        sawMicroburst |= (painter.sparks as List).any(
+          (spark) => spark.gravity == 36,
+        );
+      }
+      expect(sawMicroburst, isTrue);
+      await frames(100);
       expect(painter.sparks as List, isEmpty);
       expect(painter.rockets as List, isEmpty);
+      expect(painter.glitter as List, isEmpty);
+
       await tester.pumpWidget(
         const MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(disableAnimations: true),
-            child: LessonFireworks(seed: 32, cold: true),
+            child: LessonFireworks(
+              key: ValueKey('reduced'),
+              seed: 32,
+              cold: true,
+            ),
           ),
         ),
       );
-      expect(
-        find.descendant(
-          of: find.byType(LessonFireworks),
-          matching: find.byType(CustomPaint),
-        ),
-        findsNothing,
-      );
+      await frames(100);
+      final dynamic reduced = tester
+          .widget<CustomPaint>(
+            find.descendant(
+              of: find.byType(LessonFireworks),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .painter;
+      expect(reduced.sparks as List, isEmpty);
+      expect(reduced.rockets as List, isEmpty);
     },
   );
 }
