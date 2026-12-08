@@ -713,14 +713,30 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
   bool _pinched = false, _triedPinch = false, _longFired = false;
   Timer? _hold;
   Offset? _holdStart;
+  Duration? _holdTimestamp;
 
   void _cancelHold() {
     _hold?.cancel();
     _hold = null;
     _holdStart = null;
+    _holdTimestamp = null;
   }
 
   void _endPointer(PointerEvent event) {
+    final started = _holdTimestamp;
+    if (event is PointerUpEvent &&
+        started != null &&
+        !_pinched &&
+        !_longFired &&
+        event.timeStamp - started < const Duration(milliseconds: 250) &&
+        widget.avatar.contains(event.localPosition)) {
+      widget.session.pokeLeo(
+        LeoPokeZone.forCanvasTap(
+          event.localPosition.dy - widget.avatar.top,
+          widget.avatar.height,
+        ),
+      );
+    }
     _cancelHold();
     _pointers.remove(event.pointer);
   }
@@ -752,6 +768,7 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
         _pinched = _triedPinch = _longFired = false;
         if (widget.avatar.contains(event.localPosition)) {
           _holdStart = event.localPosition;
+          _holdTimestamp = event.timeStamp;
           _hold = Timer(const Duration(milliseconds: 800), () {
             _longFired = widget.session.startSlowDemo();
           });
@@ -772,22 +789,6 @@ class _LeoCanvasGesturesState extends State<_LeoCanvasGestures> {
     onPointerCancel: _endPointer,
     child: Stack(
       children: [
-        Positioned.fromRect(
-          rect: widget.avatar,
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.translucent,
-            onTapUp: (details) {
-              if (_pinched || _longFired || !widget.session.waiting) return;
-              widget.session.pokeLeo(
-                LeoPokeZone.forCanvasTap(
-                  details.localPosition.dy,
-                  widget.avatar.height,
-                ),
-              );
-            },
-          ),
-        ),
         Positioned(
           left: 0,
           top: 0,

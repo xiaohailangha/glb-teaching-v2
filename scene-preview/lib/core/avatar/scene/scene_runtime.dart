@@ -1543,7 +1543,7 @@ class SceneRuntime extends ChangeNotifier {
 
   void applyProceduralPose(double dt) {
     if (!loaded) return;
-    final trialPose = _trialReaction.pose(now);
+    final trialPose = _trialReaction.pose(now, centeredTrial: centeredTrial);
     final talking =
         playingAudio && !loadingAudio ||
         (mode == 'curriculum' &&
@@ -1570,12 +1570,27 @@ class SceneRuntime extends ChangeNotifier {
       now,
       pose: trialPose,
       speaking: talking,
+      centeredTrial: centeredTrial,
     );
     for (final node in meshes) {
       final names = node.morphTargetNames;
       if (names.isEmpty) continue;
       for (var i = 0; i < names.length; i++) {
-        node.setMorphWeight(i, motion.weights[names[i]] ?? 0);
+        final name = names[i];
+        // Gesture has a local facial correction on the head. Its separate
+        // arm and clothing deltas would stack on top of the FK choreography.
+        final gesture =
+            centeredTrial &&
+            name == 'Gesture' &&
+            trialPose != null &&
+            _trialReaction.motion?.isClassroomEmotion == true &&
+            node.name.toLowerCase().contains('storm-head');
+        node.setMorphWeight(
+          i,
+          gesture
+              ? (trialPose.expression * .32).clamp(0.0, .5)
+              : motion.weights[name] ?? 0,
+        );
       }
     }
     highlights?.update(camera(), motion.weights);

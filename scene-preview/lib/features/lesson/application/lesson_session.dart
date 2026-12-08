@@ -539,10 +539,7 @@ class LessonSession extends LessonController {
   }
 
   void _smileAtSnow() {
-    avatar.trialReact(
-      'snow',
-      motion: MotionDeck.variants[MotionMoment.celebrate]!.first,
-    );
+    avatar.trialReact('snow', motion: TrialMotion.atmosphericSurprise);
   }
 
   bool get _canFocusLeo =>
@@ -739,23 +736,32 @@ class LessonSession extends LessonController {
 
   void pokeLeo(LeoPokeZone zone) {
     if (_closed ||
-        !waiting ||
+        phase == LessonPhase.preparing ||
+        phase == LessonPhase.failed ||
         _pauseReasons.isNotEmpty ||
         _activeClip != null ||
+        _pendingReaction != null ||
+        _player.playing ||
+        _micRaised ||
         _pokeThrottle != null ||
-        !speaking.canIdleNudge)
+        (waiting ? !speaking.canIdleNudge : speaking.active.value))
       return;
-    _cancelIdleNudge();
     _pokeThrottle = Timer(const Duration(milliseconds: 1500), () {
       _pokeThrottle = null;
     });
+    final motion = _motions.nextPoke(zone);
+    if (!waiting) {
+      avatar.trialReact('leo-poke', motion: motion);
+      return;
+    }
+    _cancelIdleNudge();
     unawaited(
       _playSamePromptFeedback(
         null,
         _generation,
         category: 'leoPoke',
         purpose: 'leo-poke',
-        pokeMotion: _motions.nextPoke(zone),
+        pokeMotion: motion,
       ),
     );
   }
@@ -1207,7 +1213,7 @@ class LessonSession extends LessonController {
         magic?.name ?? 'wish',
         motion: magic == TrialMagic.cheers
             ? TrialMotion.confidentCheer
-            : TrialMotion.snowMoment,
+            : TrialMotion.atmosphericSurprise,
       );
       unawaited(
         _playSamePromptFeedback(

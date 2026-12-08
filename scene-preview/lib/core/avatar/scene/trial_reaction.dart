@@ -68,13 +68,13 @@ class TrialReaction {
     return (1 - (now - start) / .24).clamp(0.0, 1.0);
   }
 
-  TrialPose? pose(double now) {
+  TrialPose? pose(double now, {bool centeredTrial = false}) {
     final current = motion;
     final age = now - started;
     final release = _idleStrength(now);
     return current == null || age < 0 || age >= current.duration || release == 0
         ? null
-        : current.at(age, release: release);
+        : current.at(age, release: release, centeredTrial: centeredTrial);
   }
 
   double strength(double now) {
@@ -96,6 +96,7 @@ class TrialReaction {
     double now, {
     TrialPose? pose,
     bool speaking = false,
+    bool centeredTrial = false,
   }) {
     if (motion case final choreography?) {
       if (pose == null) return;
@@ -103,21 +104,42 @@ class TrialReaction {
       // The brow and eye shapes are independent of articulation. The full
       // emotion can include lips or jaw, so it yields on pronounced phonemes.
       final age = now - started;
-      final emotion = choreography.emotionAt(age);
+      final emotion = choreography.emotionAt(age, centeredTrial: centeredTrial);
       final (smile, curious, attentive, left, right) = _upperFace[emotion]!;
       final envelope = (value / choreography.intensity).clamp(0.0, 1.0);
+      final boost =
+          centeredTrial &&
+              const {'happy', 'proud', 'curious', 'surprised'}.contains(emotion)
+          ? 1.2
+          : 1.0;
       void upper(String name, double emphasis) {
-        weights[name] = math.max(weights[name] ?? 0, emphasis * envelope);
+        weights[name] = math.max(
+          weights[name] ?? 0,
+          (emphasis * envelope * boost).clamp(0.0, 1.0),
+        );
       }
 
-      final blink = choreography.blinkAt(age) * _idleStrength(now);
+      final blink =
+          choreography.blinkAt(age, centeredTrial: centeredTrial) *
+          _idleStrength(now);
       if (blink > 0) weights['Blink'] = math.max(weights['Blink'] ?? 0, blink);
       upper('SmileEyes', smile);
       upper('Curious', curious);
       upper('Attentive', attentive);
       upper('BrowLeft', left);
       upper('BrowRight', right);
-      _blend(weights, emotion, value, speaking);
+      if (centeredTrial &&
+          choreography.isClassroomEmotion &&
+          emotion == 'sad') {
+        upper('BrowInner', 1);
+      }
+      final affect =
+          centeredTrial &&
+              emotion == 'surprised' &&
+              choreography.isClassroomEmotion
+          ? .91 * envelope
+          : value;
+      _blend(weights, emotion, affect, speaking);
       return;
     }
     final value = strength(now);
@@ -128,10 +150,10 @@ class TrialReaction {
       _ => 'happy',
     };
     final intensity = kind == 'retry'
-        ? .16
+        ? (centeredTrial ? .28 : .16)
         : kind == 'listening'
-        ? .27
-        : .34;
+        ? (centeredTrial ? .38 : .27)
+        : (centeredTrial ? .50 : .34);
     _blend(weights, emotion, value * intensity, speaking);
   }
 

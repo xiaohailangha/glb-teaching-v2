@@ -117,6 +117,30 @@ void main() {
     expect(reaction.kind, 'listening');
   });
 
+  test('wider trial emotions preserve the legacy pose contract', () {
+    final laugh = MotionDeck.variants[MotionMoment.pass]!.first;
+    final encouragement = MotionDeck.variants[MotionMoment.support]!.first;
+    final reaction = TrialReaction()..trigger('correct', 0, laugh);
+    final pose = reaction.pose(.5, centeredTrial: true)!;
+    final weights = <String, double>{};
+    reaction.apply(weights, .5, pose: pose, centeredTrial: true);
+    expect(pose.headRoll.abs(), closeTo(.30, .01));
+    expect(pose.left.forearm, greaterThan(1.3));
+    expect(pose.right.forearm, greaterThan(1.3));
+    expect(weights['SmileEyes'], greaterThanOrEqualTo(.9));
+    expect(encouragement.emotionAt(.35, centeredTrial: true), 'sad');
+    expect(encouragement.emotionAt(.65, centeredTrial: true), 'proud');
+    expect(
+      TrialMotion.atmosphericSurprise.emotionAt(.59, centeredTrial: true),
+      'surprised',
+    );
+    expect(
+      TrialMotion.atmosphericSurprise.emotionAt(.60, centeredTrial: true),
+      'happy',
+    );
+    expect(laugh.at(.5).headRoll.abs(), lessThan(.25));
+  });
+
   test('trial camera takes 350 ms in both directions and preserves continuity when reversed', () {
     final focus = TrialCameraFocus();
     focus.retarget(true, 1);

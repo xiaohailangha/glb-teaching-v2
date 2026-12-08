@@ -357,31 +357,34 @@ class SecondaryMotion {
       trialRestYaw = side * (listening ? .08 : .17);
     }
     final liveTrial = centeredTrial && storyTime == null;
+    final mutePose = emoting && !liveTrial;
+    final muteIntent = emoting && liveTrial;
     final breath = liveTrial ? math.sin(time * 1.35) : 0.0;
     double drift(double offset) =>
         .68 * math.sin(time * .19 * 2 * math.pi + offset) +
         .32 * math.sin(time * .37 * 2 * math.pi + offset * 2);
     final weightShift = (trialPose?.weightYaw ?? 0) * _restSide;
+    final bodyIntent = muteIntent ? 0 : intent.body + follow.bodyYaw;
+    final headIntent = muteIntent
+        ? 0
+        : intent.head +
+              follow.headYaw * (1 - boardAttention * .80) +
+              boardAttention * .16;
     var bodyTarget = storyTime != null
         ? track('turn', math.max(0, t - .10)) * .35
-        : (intent.body + follow.bodyYaw + trialRestYaw + weightShift).clamp(
-            -.38,
-            .38,
-          );
-    if (emoting) bodyTarget = centeredTrial ? 0 : .04;
+        : (bodyIntent + trialRestYaw + weightShift).clamp(-.38, .38);
+    if (mutePose) bodyTarget = centeredTrial ? 0 : .04;
     bodyTarget += spin;
     yaw +=
         math.atan2(math.sin(bodyTarget - yaw), math.cos(bodyTarget - yaw)) *
         (1 - math.exp(-dt * 11));
-    final desiredHeadYaw = emoting
+    final desiredHeadYaw = mutePose
         ? 0
         : storyTime != null
         ? (track('turn', t) - .30) * .20
-        : (intent.head +
+        : (headIntent +
                   (trialPose?.headYaw ?? 0) -
                   trialRestYaw * (.07 / .17) +
-                  follow.headYaw * (1 - boardAttention * .80) +
-                  boardAttention * .16 +
                   (liveTrial ? drift(.50) * .045 : 0))
               .clamp(-.55, .55);
     if (liveTrial) {
@@ -395,11 +398,11 @@ class SecondaryMotion {
     headYaw = damp(headYaw, desiredHeadYaw.toDouble(), 20, dt);
     roll = damp(
       roll,
-      emoting
+      mutePose
           ? 0
           : storyTime != null
           ? track('lean', t) * .5
-          : intent.roll +
+          : (muteIntent ? 0 : intent.roll) +
                 (trialPose?.headRoll ?? 0) +
                 (liveTrial ? drift(1.75) * .030 : 0),
       18,
@@ -407,11 +410,11 @@ class SecondaryMotion {
     );
     pitch = damp(
       pitch,
-      emoting
+      mutePose
           ? 0
           : storyTime != null
           ? track('nod', t)
-          : intent.pitch +
+          : (muteIntent ? 0 : intent.pitch) +
                 reactionNod +
                 (trialPose?.headPitch ?? 0) +
                 (liveTrial ? drift(3.40) * .025 : 0),

@@ -66,6 +66,7 @@ enum _AmbientGesture {
   leanEarListen,
   confidentCheer,
   snowMoment,
+  atmosphericSurprise,
   streakFiveCheer,
 }
 
@@ -115,6 +116,12 @@ class TrialMotion {
     TrialMotion._poke((_AmbientGesture.shoulderRoll, 'relieved', 2.45, .35)),
     TrialMotion._poke((_AmbientGesture.weightShift, 'curious', 2.50, .35)),
   ];
+  static const atmosphericSurprise = TrialMotion._poke((
+    _AmbientGesture.atmosphericSurprise,
+    'surprised',
+    2.0,
+    1,
+  ));
   static const closeUpShy = TrialMotion._poke((
     _AmbientGesture.closeUpShy,
     'shy',
@@ -165,20 +172,46 @@ class TrialMotion {
   String get emotion => _variation.$2;
   double get duration => _variation.$3;
 
-  String emotionAt(double age) => switch (_poke) {
-    _PokeGesture.headPout when age >= .26 => 'angry',
-    _PokeGesture.bodyStartleBack when age >= .36 => 'proud',
-    _PokeGesture.bodyLookDown when age >= .7 => 'confused',
-    null when emotion == 'surprised' && age > duration * .42 => 'happy',
-    _ => emotion,
-  };
+  bool get isClassroomEmotion =>
+      _ambient == _AmbientGesture.atmosphericSurprise ||
+      (_ambient == null &&
+          _poke == null &&
+          switch (moment) {
+            MotionMoment.pass ||
+            MotionMoment.celebrate ||
+            MotionMoment.support ||
+            MotionMoment.listen => true,
+            _ => false,
+          });
 
-  double blinkAt(double age) {
+  String emotionAt(double age, {bool centeredTrial = false}) {
+    if (_ambient == _AmbientGesture.atmosphericSurprise) {
+      return age < .60 ? 'surprised' : 'happy';
+    }
+    if (centeredTrial && isClassroomEmotion) {
+      return switch (moment) {
+        MotionMoment.pass || MotionMoment.celebrate => 'happy',
+        MotionMoment.support => age < .50 ? 'sad' : 'proud',
+        MotionMoment.listen => 'curious',
+        _ => emotion,
+      };
+    }
+    return switch (_poke) {
+      _PokeGesture.headPout when age >= .26 => 'angry',
+      _PokeGesture.bodyStartleBack when age >= .36 => 'proud',
+      _PokeGesture.bodyLookDown when age >= .7 => 'confused',
+      null when emotion == 'surprised' && age > duration * .42 => 'happy',
+      _ => emotion,
+    };
+  }
+
+  double blinkAt(double age, {bool centeredTrial = false}) {
     final center = switch (_variation.$1) {
       _PokeGesture.headGiggle => .16,
       _AmbientGesture.tiltBlink => .62,
       _AmbientGesture.glanceSmile => duration - .28,
       _AmbientGesture.closeUpShy => .30,
+      _PokeGesture() when centeredTrial => .095,
       _ => null,
     };
     return center == null
@@ -206,10 +239,11 @@ class TrialMotion {
     return x * x * (3 - 2 * x);
   }
 
-  TrialPose at(double age, {double release = 1}) {
+  TrialPose at(double age, {double release = 1, bool centeredTrial = false}) {
+    if (centeredTrial && isClassroomEmotion) return _emotionPose(age, release);
     if (_ambient case final gesture?)
       return _ambientPose(gesture, age, release);
-    if (_poke case final poke?) return _pokePose(poke, age);
+    if (_poke case final poke?) return _pokePose(poke, age, centeredTrial);
     final gesture = _variation.$1, vigor = _variation.$4;
     final t = (age / duration).clamp(0.0, 1.0);
     final envelope = _smooth(t / .22) * _smooth((1 - t) / .36);
@@ -299,6 +333,76 @@ class TrialMotion {
     );
   }
 
+  TrialPose _emotionPose(double age, double release) {
+    final tail = _smooth((duration - age) / .55) * release;
+    final lift = _smooth(age / .16) * tail;
+    final rising = _smooth((age - .50) / .26) * tail;
+    final decaying = lift * (1 - _smooth((age - .50) / .26));
+    final side = index.isEven ? 1.0 : -1.0;
+    final (
+      pitch,
+      roll,
+      chest,
+      left,
+      right,
+      expression,
+    ) = _ambient == _AmbientGesture.atmosphericSurprise
+        ? (
+            -.14 * lift * (1 - _smooth((age - .48) / .32)),
+            -.045 * lift,
+            .045 * lift,
+            1.15 * lift,
+            0.0,
+            .88 * lift,
+          )
+        : switch (moment) {
+            MotionMoment.pass || MotionMoment.celebrate => (
+              .14 * math.sin(math.pi * _smooth(age / 1.05)) * tail,
+              .30 * side * lift,
+              .045 * lift,
+              1.4 * lift,
+              1.4 * lift,
+              lift,
+            ),
+            MotionMoment.support => (
+              .08 * decaying - .07 * rising,
+              .10 * side * rising,
+              -.045 * decaying + .045 * rising,
+              side < 0 ? 1.5 * rising : 0.0,
+              side > 0 ? 1.5 * rising : 0.0,
+              .40 * decaying + .75 * rising,
+            ),
+            _ => (
+              .035 * lift,
+              .14 * side * lift,
+              -.06 * lift,
+              0.0,
+              0.0,
+              .55 * lift,
+            ),
+          };
+    return (
+      headPitch: pitch,
+      headYaw: .05 * side * lift,
+      headRoll: roll,
+      chest: chest,
+      gaze: -.08 * side * lift,
+      weightYaw: 0,
+      bodyRoll: 0,
+      left: (
+        upper: -1.32 + .18 * left,
+        forearm: -.08 + left,
+        wrist: -.23 * left,
+      ),
+      right: (
+        upper: 1.32 - .18 * right,
+        forearm: -.08 + right,
+        wrist: .08 * right,
+      ),
+      expression: intensity * expression,
+    );
+  }
+
   TrialPose _ambientPose(_AmbientGesture gesture, double age, double release) {
     final t = (age / duration).clamp(0.0, 1.0);
     final blend = _smooth(t / .22) * _smooth((1 - t) / .31) * release;
@@ -342,6 +446,7 @@ class TrialMotion {
         .10,
       ),
       _AmbientGesture.snowMoment => (-.13, -.036, -.095, .025, .11),
+      _AmbientGesture.atmosphericSurprise => (0.0, 0.0, 0.0, 0.0, 0.0),
     };
     final cheer = gesture == _AmbientGesture.confidentCheer ? blend : 0.0;
     final streak = gesture == _AmbientGesture.streakFiveCheer ? blend : 0.0;
@@ -385,7 +490,7 @@ class TrialMotion {
     );
   }
 
-  TrialPose _pokePose(_PokeGesture gesture, double age) {
+  TrialPose _pokePose(_PokeGesture gesture, double age, bool centeredTrial) {
     final t = age.clamp(0.0, duration);
     final release = _smooth((duration - t) / .54);
     final hold = _smooth(t / .14) * release;
@@ -399,14 +504,14 @@ class TrialMotion {
     switch (gesture) {
       case _PokeGesture.headGiggle:
         pitch = -.15 * flinch;
-        roll = .24 * shake;
+        roll = (centeredTrial ? .30 : .24) * shake;
       case _PokeGesture.headDodgeLeft:
-        yaw = -.28 * fast;
+        yaw = (centeredTrial ? -.36 : -.28) * fast;
         roll = .22 * fast;
         chest = .10 * hold;
         gaze = -.42 * fast;
       case _PokeGesture.headDodgeRight:
-        yaw = .28 * fast;
+        yaw = (centeredTrial ? .36 : .28) * fast;
         roll = -.22 * fast;
         chest = .09 * hold;
         gaze = .42 * fast;
@@ -428,7 +533,7 @@ class TrialMotion {
         leftBend = rightBend = 1.38 * hold;
       case _PokeGesture.bodyStartleBack:
         pitch = -.12 * hold;
-        chest = .12 * hold;
+        chest = (centeredTrial ? .16 : .12) * hold;
         leftLift = rightLift = .35 * hold;
         leftBend = rightBend = 1.55 * hold;
       case _PokeGesture.bodyShrugDodge:
