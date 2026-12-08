@@ -307,15 +307,9 @@ void main() {
     const hours = [6, 11, 17, 21];
     const palettes = [
       [Color(0xFF364854), Color(0xFF637683), Color(0xFF697680)],
-      [Color(0xFF444444), Color(0xFF747474), Color(0xFF767676)],
-      [Color(0xFF564237), Color(0xFF826C5E), Color(0xFF786962)],
+      [Color(0xFF444444), Color(0xFF6B6B6B), Color(0xFF727272)],
+      [Color(0xFF564237), Color(0xFF7E685B), Color(0xFF76665E)],
       [Color(0xFF222026), Color(0xFF3B3639), Color(0xFF473E38)],
-    ];
-    const begins = [
-      Alignment.topLeft,
-      Alignment.topCenter,
-      Alignment(.72, -1),
-      Alignment.topCenter,
     ];
     final trial = Uri.parse(
       'https://example.test/scene/step-trial/?atmosphere=snow',
@@ -330,7 +324,8 @@ void main() {
       final paint = trialStudioGradient(hours[(i + 1) % 4], preview: preview);
       expect(paint, trialStudioGradient(hours[i]));
       expect(paint.colors, palettes[i]);
-      expect(paint.begin, begins[i]);
+      expect(paint.begin, Alignment.topCenter);
+      expect(paint.end, Alignment.bottomCenter);
       for (var step = 0; step <= 100; step++) {
         final t = step / 100;
         final background = t <= .72
@@ -359,7 +354,7 @@ void main() {
     expect(at(17), at(20));
     expect(at(21), at(0));
     expect({at(0), at(6), at(11), at(17)}, hasLength(4));
-    expect(at(17).begin, const Alignment(.72, -1));
+    expect(at(17).begin, Alignment.topCenter);
     for (final (endHour, hour) in [(6, 5), (11, 6), (17, 11), (21, 17)]) {
       expect(
         nextTrialStudioChange(DateTime(2026, 12, 4, hour, 59)),

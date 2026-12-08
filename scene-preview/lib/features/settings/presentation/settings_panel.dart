@@ -158,29 +158,23 @@ class _DisplayPreferences extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               for (final pair in const [
-                (
-                  (TrialStageTheme.nordic, Color(0xFF4A566A)),
-                  (TrialStageTheme.cinemaKlein, Color(0xFF1845B8)),
-                ),
-                (
-                  (TrialStageTheme.pureKlein, Color(0xFF1F64F0)),
-                  (TrialStageTheme.classic, Color(0xFF6E6E6E)),
-                ),
+                (TrialStageTheme.nordic, TrialStageTheme.cinemaKlein),
+                (TrialStageTheme.pureKlein, TrialStageTheme.classic),
               ]) ...[
-                if (pair.$1.$1 == TrialStageTheme.pureKlein)
+                if (pair.$1 == TrialStageTheme.pureKlein)
                   const SizedBox(height: 8),
                 Row(
                   children: [
-                    for (final (idx, item) in [pair.$1, pair.$2].indexed) ...[
+                    for (final (idx, theme) in [pair.$1, pair.$2].indexed) ...[
                       if (idx > 0) const SizedBox(width: 8),
                       Expanded(
                         child: Semantics(
-                          selected: settings.stageTheme == item.$1,
+                          selected: settings.stageTheme == theme,
                           button: true,
                           child: InkWell(
-                            key: ValueKey('stage-theme-${item.$1.name}'),
+                            key: ValueKey('stage-theme-${theme.name}'),
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () => settings.update(stageTheme: item.$1),
+                            onTap: () => settings.update(stageTheme: theme),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
                               height: 42,
@@ -188,12 +182,12 @@ class _DisplayPreferences extends StatelessWidget {
                                 horizontal: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: settings.stageTheme == item.$1
+                                color: settings.stageTheme == theme
                                     ? Colors.white.withValues(alpha: .11)
                                     : Colors.white.withValues(alpha: .03),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: settings.stageTheme == item.$1
+                                  color: settings.stageTheme == theme
                                       ? const Color(0x99BDE5DD)
                                       : Colors.white12,
                                 ),
@@ -205,7 +199,7 @@ class _DisplayPreferences extends StatelessWidget {
                                     width: 10,
                                     height: 10,
                                     decoration: BoxDecoration(
-                                      color: item.$2,
+                                      color: theme.swatchColor,
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                         color: Colors.white38,
@@ -216,11 +210,11 @@ class _DisplayPreferences extends StatelessWidget {
                                   const SizedBox(width: 7),
                                   Flexible(
                                     child: Text(
-                                      item.$1.label,
+                                      theme.label,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: settings.stageTheme == item.$1
+                                        color: settings.stageTheme == theme
                                             ? _ink
                                             : _muted,
                                         fontSize: 13.5,

@@ -55,4 +55,17 @@ void main() {
       expect(sha256.convert(bytes).toString(), entry.value);
     });
   }
+
+  const stageThemes = {
+    'lib/core/avatar/trial_studio_light.dart':
+        '776a57f511067ac72b8b867ae77b3645767463788c45c076266ab423f5cd13a7',
+    'test/trial_stage_theme_test.dart':
+        '1b074662d05d1045aa31483789ab703d7ba02e33e473e8cbcbe733e9fdebfe67',
+  };
+  for (final entry in stageThemes.entries) {
+    test('V48 delivery preserves ${entry.key} byte for byte', () async {
+      final bytes = await File(entry.key).readAsBytes();
+      expect(sha256.convert(bytes).toString(), entry.value);
+    });
+  }
 }

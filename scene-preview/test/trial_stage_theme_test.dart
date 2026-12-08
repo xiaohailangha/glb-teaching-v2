@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snow_speaks/core/avatar/trial_studio_light.dart';
@@ -5,103 +6,35 @@ import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart
 import 'package:snow_speaks/features/settings/application/app_settings.dart';
 
 void main() {
-  test('Option 1 (nordic) uses radial slate-blue daily and pairs warm eggs with Klein Blue', () {
+  test('All 4 themes are seamless vertical gradients with zero left/right split and distinct colors', () {
     final base = trialStudioGradient(14);
-    expect(
-      resolveTrialStageGradient(
-        theme: TrialStageTheme.nordic,
-        classicStudioGradient: base,
-        atmosphere: WeatherAtmosphereMode.none,
-      ),
-      same(nordicStudioRadialGradient),
-    );
-    expect(
-      resolveTrialStageGradient(
-        theme: TrialStageTheme.nordic,
-        classicStudioGradient: base,
-        atmosphere: WeatherAtmosphereMode.snow,
-      ),
-      same(nordicStudioRadialGradient),
-    );
-    // Warm golden easter eggs switch smoothly into velvet Klein Blue!
-    for (final warm in [
-      WeatherAtmosphereMode.fish,
-      WeatherAtmosphereMode.autumn,
-      WeatherAtmosphereMode.rain,
-      WeatherAtmosphereMode.puppy,
-    ]) {
-      expect(
-        resolveTrialStageGradient(
-          theme: TrialStageTheme.nordic,
+    final resolved = <Gradient>[];
+    for (final theme in TrialStageTheme.values) {
+      for (final mode in WeatherAtmosphereMode.values) {
+        final g = resolveTrialStageGradient(
+          theme: theme,
           classicStudioGradient: base,
-          atmosphere: warm,
+          atmosphere: mode,
+        );
+        expect(g, isA<LinearGradient>());
+        final lg = g as LinearGradient;
+        expect(lg.begin, Alignment.topCenter);
+        expect(lg.end, Alignment.bottomCenter);
+      }
+      resolved.add(
+        resolveTrialStageGradient(
+          theme: theme,
+          classicStudioGradient: base,
+          atmosphere: WeatherAtmosphereMode.puppy,
         ),
-        same(cinemaKleinRadialGradient),
       );
     }
-    // Night-sky / floral / bioluminescent ocean switch into deep midnight!
-    for (final night in [
-      WeatherAtmosphereMode.meteor,
-      WeatherAtmosphereMode.lantern,
-      WeatherAtmosphereMode.ocean,
-      WeatherAtmosphereMode.bloom,
-    ]) {
-      expect(
-        resolveTrialStageGradient(
-          theme: TrialStageTheme.nordic,
-          classicStudioGradient: base,
-          atmosphere: night,
-        ),
-        same(trialMidnightStageGradient),
-      );
-    }
+    // Switching between all 4 themes must produce 4 distinct gradients even when
+    // an easter egg (e.g. puppy/fish/meteor) is active!
+    expect(resolved.toSet().length, 4);
   });
 
-  test('Option 2 (cinemaKlein), pureKlein, and classic resolve expected stage gradients', () {
-    final base = trialStudioGradient(14);
-    expect(
-      resolveTrialStageGradient(
-        theme: TrialStageTheme.cinemaKlein,
-        classicStudioGradient: base,
-        atmosphere: WeatherAtmosphereMode.none,
-      ),
-      same(cinemaKleinRadialGradient),
-    );
-    expect(
-      resolveTrialStageGradient(
-        theme: TrialStageTheme.cinemaKlein,
-        classicStudioGradient: base,
-        atmosphere: WeatherAtmosphereMode.ocean,
-      ),
-      same(abyssalKleinRadialGradient),
-    );
-    expect(
-      resolveTrialStageGradient(
-        theme: TrialStageTheme.pureKlein,
-        classicStudioGradient: base,
-        atmosphere: WeatherAtmosphereMode.snow,
-      ),
-      same(pureKleinRadialGradient),
-    );
-    expect(
-      resolveTrialStageGradient(
-        theme: TrialStageTheme.classic,
-        classicStudioGradient: base,
-        atmosphere: WeatherAtmosphereMode.none,
-      ),
-      same(base),
-    );
-    expect(
-      resolveTrialStageGradient(
-        theme: TrialStageTheme.classic,
-        classicStudioGradient: base,
-        atmosphere: WeatherAtmosphereMode.meteor,
-      ),
-      same(trialMidnightStageGradient),
-    );
-  });
-
-  test('URL preview and AppSettings persist all 4 stage themes cleanly', () async {
+  test('URL preview and AppSettings persist all 4 themes cleanly', () async {
     expect(
       trialStageThemePreview(Uri.parse('https://www.pillrill.com/scene/step-trial/?stageTheme=cinemaKlein')),
       TrialStageTheme.cinemaKlein,
@@ -118,13 +51,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final settings = AppSettings();
     expect(settings.stageTheme, TrialStageTheme.nordic);
-    await settings.update(stageTheme: TrialStageTheme.cinemaKlein);
-    expect(settings.stageTheme, TrialStageTheme.cinemaKlein);
-    expect(settings.command['stageTheme'], 'cinemaKlein');
+    await settings.update(stageTheme: TrialStageTheme.pureKlein);
+    expect(settings.stageTheme, TrialStageTheme.pureKlein);
+    expect(settings.command['stageTheme'], 'pureKlein');
 
     final reloaded = AppSettings();
     await reloaded.load();
-    expect(reloaded.stageTheme, TrialStageTheme.cinemaKlein);
+    expect(reloaded.stageTheme, TrialStageTheme.pureKlein);
 
     settings.dispose();
     reloaded.dispose();
