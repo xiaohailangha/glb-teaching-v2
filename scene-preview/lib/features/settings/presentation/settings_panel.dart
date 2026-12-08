@@ -7,7 +7,8 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/avatar/trial_studio_light.dart' show TrialStageTheme;
+import '../../../core/avatar/trial_studio_light.dart'
+    show TrialStudioTimeMode, trialStudioPeriodLabel, trialStudioTime;
 import '../application/app_settings.dart';
 import '../../lesson/application/lesson_controller.dart';
 import '../../auth/auth_api.dart';
@@ -75,6 +76,57 @@ class _DisplayPreferences extends StatelessWidget {
       ),
     ],
   );
+  Widget _studioTimePill(TrialStudioTimeMode mode, String label) {
+    final selected = settings.studioTimeMode == mode;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        key: ValueKey('studio-time-${mode.name}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => settings.update(studioTimeMode: mode),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: selected ? .11 : .03),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? const Color(0x99BDE5DD) : Colors.white12,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: mode.swatchColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white38, width: .8),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? _ink : _muted,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: settings,
@@ -135,104 +187,48 @@ class _DisplayPreferences extends StatelessWidget {
         if (showClassroomFeedback &&
             const bool.fromEnvironment('SNOW_STEP_TRIAL')) ...[
           const SizedBox(height: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              Row(
-                children: [
-                  const Text(
-                    '舞台背景',
-                    style: TextStyle(color: _ink, fontSize: 16),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      settings.stageTheme.description,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(color: _muted, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              for (final pair in const [
-                (TrialStageTheme.nordic, TrialStageTheme.cinemaKlein),
-                (TrialStageTheme.pureKlein, TrialStageTheme.classic),
-              ]) ...[
-                if (pair.$1 == TrialStageTheme.pureKlein)
-                  const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (final (idx, theme) in [pair.$1, pair.$2].indexed) ...[
-                      if (idx > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: Semantics(
-                          selected: settings.stageTheme == theme,
-                          button: true,
-                          child: InkWell(
-                            key: ValueKey('stage-theme-${theme.name}'),
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => settings.update(stageTheme: theme),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              height: 42,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: settings.stageTheme == theme
-                                    ? Colors.white.withValues(alpha: .11)
-                                    : Colors.white.withValues(alpha: .03),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: settings.stageTheme == theme
-                                      ? const Color(0x99BDE5DD)
-                                      : Colors.white12,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: theme.swatchColor,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white38,
-                                        width: .8,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Flexible(
-                                    child: Text(
-                                      theme.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: settings.stageTheme == theme
-                                            ? _ink
-                                            : _muted,
-                                        fontSize: 13.5,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+              const Text('画室时段', style: TextStyle(color: _ink, fontSize: 16)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  settings.studioTimeMode == TrialStudioTimeMode.auto
+                      ? '随时间变化 · 当前：${trialStudioPeriodLabel(trialStudioTime(DateTime.now().hour))}'
+                      : settings.studioTimeMode.description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(color: _muted, fontSize: 12),
                 ),
-              ],
+              ),
             ],
           ),
+          const SizedBox(height: 10),
+          _studioTimePill(TrialStudioTimeMode.auto, '全天自动（随时间变化）'),
+          for (final pair in const [
+            (TrialStudioTimeMode.morning, TrialStudioTimeMode.day),
+            (TrialStudioTimeMode.evening, TrialStudioTimeMode.night),
+          ]) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _studioTimePill(
+                    pair.$1,
+                    '${pair.$1.label} ${pair.$1.shortRange}',
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _studioTimePill(
+                    pair.$2,
+                    '${pair.$2.label} ${pair.$2.shortRange}',
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
         SizedBox(height: 12),
         Row(

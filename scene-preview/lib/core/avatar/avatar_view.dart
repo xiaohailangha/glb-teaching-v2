@@ -280,17 +280,19 @@ class _AvatarViewState extends State<AvatarView>
         child: stage,
       );
     }
-    final urlTheme = kIsWeb ? trialStageThemePreview(Uri.base) : null;
+    final urlPreview = kIsWeb ? trialStudioPreview(Uri.base) : null;
     return ListenableBuilder(
-      listenable: Listenable.merge([weather, widget.controller.stageTheme]),
+      listenable: widget.controller.studioTimeMode,
       child: stage,
       builder: (context, child) {
-        final theme = urlTheme ?? widget.controller.stageTheme.value;
-        final gradient = resolveTrialStageGradient(
-          theme: theme,
-          classicStudioGradient: _studioGradient,
-          atmosphere: weather.value,
-        );
+        final effectivePreview =
+            urlPreview ?? widget.controller.studioTimeMode.value.fixedTime;
+        final gradient = effectivePreview == null
+            ? _studioGradient
+            : trialStudioGradient(
+                DateTime.now().hour,
+                preview: effectivePreview,
+              );
         return AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero

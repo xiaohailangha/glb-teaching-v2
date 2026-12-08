@@ -17,12 +17,16 @@ void main() {
     testWidgets('settings layout and persisted controls at $size', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
+      final hasLegacyTheme = size.width == 320;
+      SharedPreferences.setMockInitialValues({
+        if (hasLegacyTheme) 'trial.stageTheme': 'nordic',
+      });
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final settings = AppSettings();
+      await tester.runAsync(settings.load);
       final lesson = LessonController();
       await tester.pumpWidget(
         MaterialApp(
@@ -104,30 +108,48 @@ void main() {
       expect(store.getBool('lesson.soundEffects'), false);
       expect(store.getBool('lesson.haptics'), false);
       expect(store.containsKey('lesson.snowfall'), false);
-      expect(store.containsKey('trial.stageTheme'), false);
-      final themeHeading = find.text('舞台背景');
+      expect(
+        store.getString('trial.stageTheme'),
+        hasLegacyTheme ? 'nordic' : null,
+      );
+      expect(store.containsKey('trial.studioTimeMode'), false);
+      expect(settings.studioTimeMode, TrialStudioTimeMode.auto);
+      final studioHeading = find.text('画室时段');
       if (const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
-        expect(themeHeading, findsOneWidget);
-        await tester.ensureVisible(themeHeading);
+        expect(studioHeading, findsOneWidget);
+        await tester.ensureVisible(studioHeading);
         await tester.pumpAndSettle();
-        Finder card(TrialStageTheme theme) =>
-            find.byKey(ValueKey('stage-theme-${theme.name}'));
-        final nordic = tester.getTopLeft(card(TrialStageTheme.nordic));
-        final cinema = tester.getTopLeft(card(TrialStageTheme.cinemaKlein));
-        final pure = tester.getTopLeft(card(TrialStageTheme.pureKlein));
-        final classic = tester.getTopLeft(card(TrialStageTheme.classic));
-        expect(nordic.dy, cinema.dy);
-        expect(pure.dy, classic.dy);
-        expect(nordic.dx, pure.dx);
-        expect(cinema.dx, classic.dx);
-        expect(pure.dy, greaterThan(nordic.dy));
-        await tester.ensureVisible(card(TrialStageTheme.cinemaKlein));
-        await tester.tap(card(TrialStageTheme.cinemaKlein));
-        await tester.pumpAndSettle();
-        expect(settings.stageTheme, TrialStageTheme.cinemaKlein);
-        expect(store.getString('trial.stageTheme'), 'cinemaKlein');
+        Finder card(TrialStudioTimeMode mode) =>
+            find.byKey(ValueKey('studio-time-${mode.name}'));
+        for (final mode in TrialStudioTimeMode.values) {
+          expect(card(mode), findsOneWidget);
+          expect(tester.getSize(card(mode)).height, 40);
+        }
+        final auto = tester.getRect(card(TrialStudioTimeMode.auto));
+        final morning = tester.getRect(card(TrialStudioTimeMode.morning));
+        final day = tester.getRect(card(TrialStudioTimeMode.day));
+        final evening = tester.getRect(card(TrialStudioTimeMode.evening));
+        final night = tester.getRect(card(TrialStudioTimeMode.night));
+        expect(auto.left, morning.left);
+        expect(auto.right, day.right);
+        expect(auto.bottom, lessThan(morning.top));
+        expect(morning.top, day.top);
+        expect(evening.top, night.top);
+        expect(morning.left, evening.left);
+        expect(day.left, night.left);
+        expect(morning.bottom, lessThan(evening.top));
+        for (final mode in [
+          ...TrialStudioTimeMode.values.skip(1),
+          TrialStudioTimeMode.auto,
+        ]) {
+          await tester.ensureVisible(card(mode));
+          await tester.tap(card(mode));
+          await tester.pumpAndSettle();
+          expect(settings.studioTimeMode, mode);
+          expect(store.getString('trial.studioTimeMode'), mode.name);
+        }
       } else {
-        expect(themeHeading, findsNothing);
+        expect(studioHeading, findsNothing);
       }
       expect(find.textContaining('Flutter Scene'), findsNothing);
       expect(find.text('重新连接麦克风'), findsNothing);

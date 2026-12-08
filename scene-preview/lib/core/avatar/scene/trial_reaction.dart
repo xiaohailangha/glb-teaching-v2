@@ -139,7 +139,7 @@ class TrialReaction {
               choreography.isClassroomEmotion
           ? .91 * envelope
           : value;
-      _blend(weights, emotion, affect, speaking);
+      _blend(weights, emotion, affect, speaking, centeredTrial: centeredTrial);
       return;
     }
     final value = strength(now);
@@ -154,22 +154,48 @@ class TrialReaction {
         : kind == 'listening'
         ? (centeredTrial ? .38 : .27)
         : (centeredTrial ? .50 : .34);
-    _blend(weights, emotion, value * intensity, speaking);
+    _blend(
+      weights,
+      emotion,
+      value * intensity,
+      speaking,
+      centeredTrial: centeredTrial,
+    );
   }
 
   void _blend(
     Map<String, double> weights,
     String emotion,
     double value,
-    bool speaking,
-  ) {
-    final ducked = value * (1 - .85 * (speaking ? articulation(weights) : 0));
+    bool speaking, {
+    bool centeredTrial = false,
+  }) {
+    final ducked = (value * (1 - .85 * (speaking ? articulation(weights) : 0)))
+        .clamp(0.0, 1.0);
     final key = 'Emotion_$emotion';
-    weights[key] = math.max(weights[key] ?? 0, ducked);
-    final blink = 'EmotionBlink_$emotion';
-    weights[blink] = math.max(
-      weights[blink] ?? 0,
-      (weights['Blink'] ?? 0) * ducked,
-    );
+    final emotionStrength = math.max(weights[key] ?? 0, ducked).clamp(0.0, 1.0);
+    weights[key] = emotionStrength;
+
+    // Blink and EmotionBlink_<id> are both full-closure eyelid morphs (matching
+    // teaching_math.dart:applyEmotionFace). Partition the total blink budget so
+    // Blink + EmotionBlink_<id> never exceeds rawBlink <= 1.0; otherwise both
+    // stack additively (up to ~1.9x), pushing the upper eyelid down toward the
+    // nose and lifting the lower eyelid past the lash line.
+    final rawBlink = (weights['Blink'] ?? 0).clamp(0.0, 1.0);
+    final blinkKey = 'EmotionBlink_$emotion';
+    final emotionBlink = math
+        .max(weights[blinkKey] ?? 0, rawBlink * emotionStrength)
+        .clamp(0.0, rawBlink);
+    weights[blinkKey] = emotionBlink;
+    weights['Blink'] = (rawBlink - emotionBlink).clamp(0.0, 1.0);
+
+    // SmileEyes raises the lower eyelid; duck it gently during active blink
+    // closure in centeredTrial so the lower lid does not overshoot upward.
+    if (centeredTrial && rawBlink > 0) {
+      final smileEyes = weights['SmileEyes'];
+      if (smileEyes != null && smileEyes > 0) {
+        weights['SmileEyes'] = smileEyes * (1 - rawBlink * .50);
+      }
+    }
   }
 }

@@ -1,32 +1,49 @@
 import 'package:flutter/material.dart';
 
-import '../../features/lesson/presentation/weather_atmosphere.dart'
-    show WeatherAtmosphereMode;
-
 enum TrialStudioTime { morning, day, evening, night }
 
-/// Four unmistakably distinct, whole-screen seamless stage themes (zero
-/// left/right split, zero silent easter-egg override when switching in Settings).
-enum TrialStageTheme {
-  /// 档位 1：深邃午夜剧场黑灰（极衬烟花/流星/天灯/白雪与 Leo 暖肤色）。
-  nordic('暗夜星空', '深邃午夜幕布 · 零反光最衬彩蛋与人像', Color(0xFF222534)),
+/// Classic studio time-of-day display mode for the isolated trial classroom.
+///
+/// Defaults to [auto], which transitions smoothly across all four periods of
+/// the day (清晨 / 白天 / 傍晚 / 夜晚) using the device's local clock. The four
+/// fixed periods allow immediate previewing in Settings without waiting for the
+/// clock to cross a boundary.
+enum TrialStudioTimeMode {
+  auto('全天自动', '随真实时间流转（清晨 / 白天 / 傍晚 / 夜晚）', Color(0xFF7B8790), null),
+  morning(
+    '清晨',
+    '06:00-11:00 · 晨光灰蓝',
+    Color(0xFF637683),
+    TrialStudioTime.morning,
+  ),
+  day('白天', '11:00-17:00 · 经典画室灰', Color(0xFF6B6B6B), TrialStudioTime.day),
+  evening(
+    '傍晚',
+    '17:00-21:00 · 暖棕暮色',
+    Color(0xFF7E685B),
+    TrialStudioTime.evening,
+  ),
+  night('夜晚', '21:00-06:00 · 静谧夜灰', Color(0xFF3B3639), TrialStudioTime.night);
 
-  /// 档位 2：护眼深邃夜蓝（明显深于克莱因蓝，保留蓝调氛围且长时间阅读不刺眼）。
-  cinemaKlein('深海暮蓝', '沉静护眼深蓝 · 柔和不抢音标', Color(0xFF152854)),
+  const TrialStudioTimeMode(
+    this.label,
+    this.description,
+    this.swatchColor,
+    this.fixedTime,
+  );
 
-  /// 档位 3：一整面纯粹通透克莱因蓝（上下均匀柔和过渡，彻底消除左右割裂感）。
-  pureKlein('克莱因蓝', '整屏纯粹克莱因蓝 · 艺术馆高级感', Color(0xFF1650DA)),
-
-  /// 档位 4：原有四时段经典中性画室灰。
-  classic('经典画室', '原版中性审片灰 · 随早中晚时间流转', Color(0xFF6B6B6B));
-
-  const TrialStageTheme(this.label, this.description, this.swatchColor);
   final String label;
   final String description;
   final Color swatchColor;
+  final TrialStudioTime? fixedTime;
 
-  bool get usesKleinLighting =>
-      this == TrialStageTheme.cinemaKlein || this == TrialStageTheme.pureKlein;
+  String get shortRange => switch (this) {
+    TrialStudioTimeMode.auto => '随时间变化',
+    TrialStudioTimeMode.morning => '06-11',
+    TrialStudioTimeMode.day => '11-17',
+    TrialStudioTimeMode.evening => '17-21',
+    TrialStudioTimeMode.night => '21-06',
+  };
 }
 
 const neutralTrialStudioGradient = LinearGradient(
@@ -35,36 +52,6 @@ const neutralTrialStudioGradient = LinearGradient(
   stops: [0, .72, 1],
   colors: [Color(0xFF444444), Color(0xFF7D7D7D), Color(0xFF808080)],
 );
-
-/// 档位 1（暗夜星空）：一整面均匀柔和的午夜剧场幕布，左右 100% 一致无割裂。
-const trialMidnightStageGradient = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  stops: [0.0, 0.56, 1.0],
-  colors: [Color(0xFF161926), Color(0xFF222534), Color(0xFF2B2A36)],
-);
-
-/// 保留符号兼容：指向暗夜星空整屏渐变。
-const nordicStudioRadialGradient = trialMidnightStageGradient;
-
-/// 档位 2（深海暮蓝）：一整面沉静护眼的深海夜蓝，左右 100% 一致无割裂。
-const cinemaKleinRadialGradient = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  stops: [0.0, 0.52, 1.0],
-  colors: [Color(0xFF101E42), Color(0xFF152854), Color(0xFF0D1938)],
-);
-
-/// 档位 3（克莱因蓝）：一整面纯粹通透的克莱因蓝（垂直轻柔渐变，彻底去掉偏右聚光灯造成的左右分界）。
-const pureKleinRadialGradient = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  stops: [0.0, 0.54, 1.0],
-  colors: [Color(0xFF1A5AE6), Color(0xFF1248CA), Color(0xFF0C349E)],
-);
-
-/// 保留符号兼容：深渊海蓝。
-const abyssalKleinRadialGradient = cinemaKleinRadialGradient;
 
 const _morningGradient = LinearGradient(
   begin: Alignment.topCenter,
@@ -94,41 +81,20 @@ const _nightGradient = LinearGradient(
   colors: [Color(0xFF222026), Color(0xFF3B3639), Color(0xFF473E38)],
 );
 
-TrialStageTheme parseTrialStageTheme(String? raw) => switch (raw?.trim()) {
-  'nordic' || 'midnight' || 'night' => TrialStageTheme.nordic,
-  'cinemaKlein' || 'cinema-klein' || 'cinema' || 'deepBlue' =>
-    TrialStageTheme.cinemaKlein,
-  'pureKlein' || 'pure-klein' || 'klein' => TrialStageTheme.pureKlein,
-  'classic' || 'grey' || 'gray' => TrialStageTheme.classic,
-  _ => TrialStageTheme.nordic,
-};
+TrialStudioTimeMode parseTrialStudioTimeMode(String? raw) =>
+    switch (raw?.trim()) {
+      'morning' => TrialStudioTimeMode.morning,
+      'day' => TrialStudioTimeMode.day,
+      'evening' => TrialStudioTimeMode.evening,
+      'night' => TrialStudioTimeMode.night,
+      _ => TrialStudioTimeMode.auto,
+    };
 
-TrialStageTheme? trialStageThemePreview(Uri location) {
-  final raw =
-      location.queryParameters['stageTheme'] ?? location.queryParameters['bg'];
-  if (raw == null || raw.trim().isEmpty) return null;
-  return switch (raw.trim()) {
-    'nordic' || 'midnight' || 'night' => TrialStageTheme.nordic,
-    'cinemaKlein' || 'cinema-klein' || 'cinema' || 'deepBlue' =>
-      TrialStageTheme.cinemaKlein,
-    'pureKlein' || 'pure-klein' || 'klein' => TrialStageTheme.pureKlein,
-    'classic' || 'grey' || 'gray' => TrialStageTheme.classic,
-    _ => null,
-  };
-}
-
-/// Always honors the user's selected [theme] directly with a unified
-/// whole-screen vertical gradient (no left/right split and no silent override
-/// when an easter egg atmosphere is active).
-Gradient resolveTrialStageGradient({
-  required TrialStageTheme theme,
-  required Gradient classicStudioGradient,
-  required WeatherAtmosphereMode atmosphere,
-}) => switch (theme) {
-  TrialStageTheme.nordic => trialMidnightStageGradient,
-  TrialStageTheme.cinemaKlein => cinemaKleinRadialGradient,
-  TrialStageTheme.pureKlein => pureKleinRadialGradient,
-  TrialStageTheme.classic => classicStudioGradient,
+String trialStudioPeriodLabel(TrialStudioTime period) => switch (period) {
+  TrialStudioTime.morning => '清晨',
+  TrialStudioTime.day => '白天',
+  TrialStudioTime.evening => '傍晚',
+  TrialStudioTime.night => '夜晚',
 };
 
 TrialStudioTime? trialStudioPreview(Uri location) =>

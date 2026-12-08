@@ -562,7 +562,7 @@ class _StepTrialPageState extends State<StepTrialPage>
       haptics: _settings.haptics,
     );
     final signature =
-        '${_settings.preset}/${_settings.adaptive}/${_settings.stageTheme.name}';
+        '${_settings.preset}/${_settings.adaptive}/${_settings.studioTimeMode.name}';
     if (signature == _renderSettings) return;
     _renderSettings = signature;
     _avatar.setRenderSettings(_settings.command);

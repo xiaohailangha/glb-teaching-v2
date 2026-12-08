@@ -44,10 +44,7 @@ class SceneRuntime extends ChangeNotifier {
   late final _trialLook = TrialLookTuning();
   late final _trialRenderPreview = Uri.base.queryParameters;
   late final _studioTimePreview = trialStudioPreview(Uri.base);
-  late final _stageThemePreview = kIsWeb
-      ? trialStageThemePreview(Uri.base)
-      : null;
-  TrialStageTheme _trialStageTheme = TrialStageTheme.nordic;
+  TrialStudioTimeMode _studioTimeMode = TrialStudioTimeMode.auto;
   SpotLight? _trialRim;
   TrialStudioTime? _trialRimTime;
   RenderBudget? _trialBudget;
@@ -688,17 +685,11 @@ class SceneRuntime extends ChangeNotifier {
 
   void _applyTrialStageLightingTheme() {
     if (!centeredTrial || !_trialLook.studio) return;
-    final klein = (_stageThemePreview ?? _trialStageTheme).usesKleinLighting;
-    scene.environmentIntensity = klein ? .76 : .74;
+    scene.environmentIntensity = .74;
     final light = scene.directionalLight;
     if (light == null) return;
-    if (klein) {
-      light.color.setValues(.97, .96, .95);
-      light.intensity = 2.00;
-    } else {
-      light.color.setValues(1.0, .96, .91);
-      light.intensity = 2.05;
-    }
+    light.color.setValues(1.0, .96, .91);
+    light.intensity = 2.05;
   }
 
   void _updateTrialRim() {
@@ -706,7 +697,7 @@ class SceneRuntime extends ChangeNotifier {
     if (rim == null) return;
     final period = trialStudioTime(
       DateTime.now().hour,
-      preview: _studioTimePreview,
+      preview: _studioTimePreview ?? _studioTimeMode.fixedTime,
     );
     if (period == _trialRimTime) return;
     _trialRimTime = period;
@@ -950,9 +941,9 @@ class SceneRuntime extends ChangeNotifier {
           }
         case 'render-settings':
           if (centeredTrial) {
-            if (c['stageTheme'] case final String raw) {
-              _trialStageTheme = parseTrialStageTheme(raw);
-              _applyTrialStageLightingTheme();
+            if (c['studioTimeMode'] case final String raw) {
+              _studioTimeMode = parseTrialStudioTimeMode(raw);
+              _updateTrialRim();
             }
           }
           _applyRenderSettings(

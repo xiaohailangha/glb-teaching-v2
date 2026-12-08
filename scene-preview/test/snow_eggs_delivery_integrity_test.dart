@@ -56,14 +56,16 @@ void main() {
     });
   }
 
-  const stageThemes = {
+  const studioAndBlink = {
     'lib/core/avatar/trial_studio_light.dart':
-        '776a57f511067ac72b8b867ae77b3645767463788c45c076266ab423f5cd13a7',
-    'test/trial_stage_theme_test.dart':
-        '1b074662d05d1045aa31483789ab703d7ba02e33e473e8cbcbe733e9fdebfe67',
+        'fac4b5e3126807e1d58c941d1df54fa3dd4cb5635543987eed472987bfe55b8c',
+    'lib/core/avatar/scene/trial_reaction.dart':
+        'a4651f04316849cd4e1ee99694200f54de684443409ba08567205e2ad6fc760e',
+    'test/trial_studio_time_and_blink_test.dart':
+        'a7fdfc5c968fe33e224ca02747d6a63869ae2fb76da03228fa6d95be41236fda',
   };
-  for (final entry in stageThemes.entries) {
-    test('V48 delivery preserves ${entry.key} byte for byte', () async {
+  for (final entry in studioAndBlink.entries) {
+    test('V49 delivery preserves ${entry.key} byte for byte', () async {
       final bytes = await File(entry.key).readAsBytes();
       expect(sha256.convert(bytes).toString(), entry.value);
     });
