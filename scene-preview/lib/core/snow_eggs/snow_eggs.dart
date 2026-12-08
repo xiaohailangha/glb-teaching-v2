@@ -180,10 +180,17 @@ class SnowEggsEngine extends EggEngineBase
 
 /// Transparent full-size layer that plays one easter egg.
 class SnowEggsView extends StatefulWidget {
-  const SnowEggsView({super.key, required this.mode, this.tiltX = 0, this.paused = false});
+  const SnowEggsView({
+    super.key,
+    required this.mode,
+    this.tiltX = 0,
+    this.paused = false,
+    this.maxFps,
+  });
   final String mode;
   final double tiltX;
   final bool paused;
+  final int? maxFps;
 
   @override
   State<SnowEggsView> createState() => _SnowEggsViewState();
@@ -194,6 +201,7 @@ class _SnowEggsViewState extends State<SnowEggsView> with SingleTickerProviderSt
   late final Ticker _ticker = createTicker(_tick);
   final _repaint = ValueNotifier<int>(0);
   double _clock = 0; // ms, advanced only while running
+  double _frameBudgetMs = 0;
   Duration? _lastTick;
 
   @override
@@ -232,7 +240,17 @@ class _SnowEggsViewState extends State<SnowEggsView> with SingleTickerProviderSt
   void _tick(Duration t) {
     final prev = _lastTick;
     _lastTick = t;
-    if (prev != null) _clock += (t - prev).inMicroseconds / 1000;
+    if (prev != null) {
+      final deltaMs = (t - prev).inMicroseconds / 1000;
+      _clock += deltaMs;
+      final cap = widget.maxFps;
+      if (cap != null && cap > 0) {
+        final intervalMs = 1000.0 / cap;
+        _frameBudgetMs += deltaMs;
+        if (_frameBudgetMs < intervalMs - 1.0) return;
+        _frameBudgetMs = _frameBudgetMs % intervalMs;
+      }
+    }
     _repaint.value++;
   }
 
@@ -257,8 +275,15 @@ class _SnowEggsViewState extends State<SnowEggsView> with SingleTickerProviderSt
 /// One-shot celebration firework volley (1 hero + 2 companions from the
 /// verbatim Kamuro willow engine); stops its Ticker automatically once idle.
 class SnowEggsFireworkBurst extends StatefulWidget {
-  const SnowEggsFireworkBurst({super.key, required this.seed});
+  const SnowEggsFireworkBurst({
+    super.key,
+    required this.seed,
+    this.mobileLite = false,
+    this.maxFps,
+  });
   final int seed;
+  final bool mobileLite;
+  final int? maxFps;
 
   @override
   State<SnowEggsFireworkBurst> createState() => _SnowEggsFireworkBurstState();
@@ -271,12 +296,14 @@ class _SnowEggsFireworkBurstState extends State<SnowEggsFireworkBurst>
   final _repaint = ValueNotifier<int>(0);
   late final _EggPainter _painter = _EggPainter(engine, _repaint, () => _clock);
   double _clock = 0;
+  double _frameBudgetMs = 0;
   Duration? _lastTick;
   bool _finished = false;
 
   @override
   void initState() {
     super.initState();
+    engine.fireworkMobileLite = widget.mobileLite;
     engine.playFireworkBurst(seed: widget.seed);
   }
 
@@ -295,7 +322,17 @@ class _SnowEggsFireworkBurstState extends State<SnowEggsFireworkBurst>
   void _tick(Duration t) {
     final prev = _lastTick;
     _lastTick = t;
-    if (prev != null) _clock += (t - prev).inMicroseconds / 1000;
+    if (prev != null) {
+      final deltaMs = (t - prev).inMicroseconds / 1000;
+      _clock += deltaMs;
+      final cap = widget.maxFps;
+      if (cap != null && cap > 0) {
+        final intervalMs = 1000.0 / cap;
+        _frameBudgetMs += deltaMs;
+        if (_frameBudgetMs < intervalMs - 1.0) return;
+        _frameBudgetMs = _frameBudgetMs % intervalMs;
+      }
+    }
     if (engine.isFireworkBurstIdle) {
       _finished = true;
       _ticker.stop();

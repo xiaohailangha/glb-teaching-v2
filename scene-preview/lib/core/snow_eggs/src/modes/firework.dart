@@ -46,6 +46,12 @@ mixin FireworkMode on EggEngineBase {
   // let fwAutoTimer = 0.08;
   double fwAutoTimer = 0.08;
 
+  /// Mobile performance mode: keeps the same golden/silver Kamuro willow look
+  /// with ~55% spark count and shorter trail history so teaching + egg +
+  /// fireworks stay smooth on mobile browsers. Default false preserves 100%
+  /// desktop & pixel-gate parity.
+  bool fireworkMobileLite = false;
+
   /// Load-time top-level statements of this section, in source order.
   /// (Lines 718-722 are field initialisers above; no rand() at load time.)
   void initStaticsFirework() {
@@ -118,7 +124,7 @@ mixin FireworkMode on EggEngineBase {
     fwFlashes.add(FwFlash(x, y, 16 * scale, 0, 0.18));
 
     // 1. Outer Japanese Kamuro Willow Shell (generous grand bloom -> silky weeping willow canopy!)
-    final outerCount = jsRound(115 * scale);
+    final outerCount = jsRound((fireworkMobileLite ? 64 : 115) * scale);
     for (var i = 0; i < outerCount; i++) {
       final u = rand() * 2 - 1;
       final theta = rand() * Math.pi * 2;
@@ -138,7 +144,7 @@ mixin FireworkMode on EggEngineBase {
         ..hist = [
           [x, y]
         ]
-        ..maxHist = 13;
+        ..maxHist = fireworkMobileLite ? 8 : 13;
       sp.r = (0.48 + rand() * 0.42) * (0.8 + 0.25 * depthAlpha);
       sp.age = 0;
       sp.life = (1.75 + rand() * 0.80) * (0.88 + 0.18 * scale);
@@ -148,7 +154,7 @@ mixin FireworkMode on EggEngineBase {
       sp.isSilver = isSilver;
       sp.isPistil = false;
       sp.isSubBurst = false;
-      sp.willSplit = rand() < 0.14; // ~12-14 random willow tips burst into miniature starlets!
+      sp.willSplit = rand() < (fireworkMobileLite ? 0.08 : 0.14); // ~12-14 random willow tips burst into miniature starlets!
       sp.splitAt = 0.48 + rand() * 0.24;
       sp.splitDone = false;
       sp.twPhase = rand() * Math.pi * 2;
@@ -157,7 +163,7 @@ mixin FireworkMode on EggEngineBase {
     }
 
     // 2. Delicate inner silver-pearl pistil ring (tight crisp jewel heart that blooms & fades cleanly)
-    final innerCount = jsRound(38 * scale);
+    final innerCount = jsRound((fireworkMobileLite ? 22 : 38) * scale);
     for (var i = 0; i < innerCount; i++) {
       final u = rand() * 2 - 1;
       final theta = rand() * Math.pi * 2;

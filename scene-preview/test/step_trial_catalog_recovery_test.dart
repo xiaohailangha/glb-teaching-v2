@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/lesson/application/lesson_controller.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
+import 'package:snow_speaks/features/lesson/application/trial_atmosphere.dart';
+import 'package:snow_speaks/features/lesson/application/trial_wake_listener.dart';
+import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart';
 
 class _TrialFiles {
   final files = <String, List<int>>{};
@@ -68,10 +72,15 @@ class _TrialFiles {
     });
   }
 
-  AuthApi api({Future<http.Response?> Function(String, int)? fault}) => AuthApi(
+  AuthApi api({
+    Future<http.Response?> Function(String, int)? fault,
+    http.Response Function(http.Request)? wake,
+  }) => AuthApi(
     origin: Uri.parse('https://example.test'),
     client: MockClient((request) async {
       final fullPath = request.url.path;
+      if (fullPath.endsWith('/trial-wake') && wake != null)
+        return wake(request);
       const root = '/scene/step-trial/assets/step-trial/';
       if (!fullPath.startsWith(root)) return http.Response('{}', 404);
       final path = fullPath.substring(root.length);
@@ -83,7 +92,31 @@ class _TrialFiles {
   );
 }
 
-Future<void> _mount(WidgetTester tester, AuthApi auth) async {
+class _WelcomeCapture extends TrialWakeCapture {
+  _WelcomeCapture(super.listener);
+  var starts = 0, stops = 0;
+
+  @override
+  Future<void> start() async => starts++;
+
+  @override
+  Future<void> release() async {
+    stops++;
+    listener.dispose();
+  }
+
+  void speak() {
+    listener.add(Uint8List(21000), 0.9);
+    listener.add(Uint8List(16000), 0);
+  }
+}
+
+Future<void> _mount(
+  WidgetTester tester,
+  AuthApi auth, {
+  TrialWeather? weather,
+  TrialWakeCapture Function(TrialWakeListener)? welcomeCaptureFactory,
+}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(844, 390);
@@ -94,7 +127,12 @@ Future<void> _mount(WidgetTester tester, AuthApi auth) async {
   addTearDown(auth.dispose);
   await tester.pumpWidget(
     MaterialApp(
-      home: StepTrialPage(auth: auth, sharedController: avatar),
+      home: StepTrialPage(
+        auth: auth,
+        sharedController: avatar,
+        weather: weather,
+        welcomeCaptureFactory: welcomeCaptureFactory,
+      ),
     ),
   );
   await tester.pump(const Duration(milliseconds: 300));
@@ -106,6 +144,49 @@ Future<void> _openCourses(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'hello wake activates the egg and releases capture before selecting a course',
+    (tester) async {
+      final requests = <http.Request>[];
+      final auth = (_TrialFiles()..seed()).api(
+        wake: (request) {
+          requests.add(request);
+          return http.Response('{"egg":"rain"}', 200);
+        },
+      );
+      final weather = TrialWeather(auth, now: () => DateTime(2026, 12, 8));
+      addTearDown(weather.dispose);
+      final captures = <_WelcomeCapture>[];
+      await _mount(
+        tester,
+        auth,
+        weather: weather,
+        welcomeCaptureFactory: (listener) {
+          final capture = _WelcomeCapture(listener);
+          captures.add(capture);
+          return capture;
+        },
+      );
+      expect(find.text('hello'), findsOneWidget);
+      final capture = captures.single;
+      expect(capture.starts, 1);
+      capture.speak();
+      await tester.pump();
+      await tester.pump();
+      expect(requests.single.bodyBytes, hasLength(21000));
+      expect(weather.value, WeatherAtmosphereMode.rain);
+      await _openCourses(tester);
+      expect(capture.stops, 1);
+      capture.speak();
+      await tester.tap(find.widgetWithText(ListTile, 'U01-01'));
+      await tester.pump();
+      expect(find.byType(StepTrialPanel), findsOneWidget);
+      expect(captures, hasLength(1));
+      expect(requests, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets(
     'two ready courses stay selectable during one failure and retry only the failed course',
     (tester) async {

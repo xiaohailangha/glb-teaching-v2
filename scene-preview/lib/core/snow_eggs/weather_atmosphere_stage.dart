@@ -31,12 +31,14 @@ class WeatherAtmosphere extends StatefulWidget {
     this.paused = false,
     this.tiltX = 0.0,
     this.gustPulse = 0,
+    this.maxFps,
   });
 
   final WeatherAtmosphereMode mode;
   final bool paused;
   final double tiltX;
   final int gustPulse;
+  final int? maxFps;
 
   @override
   State<WeatherAtmosphere> createState() => _WeatherAtmosphereState();
@@ -67,6 +69,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
 
   Size _size = Size.zero;
   Duration? _lastTick;
+  double? _nextFrameUs;
   double _elapsed = 0;
   bool _gustPending = false;
 
@@ -105,6 +108,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
         widget.gustPulse > oldWidget.gustPulse) {
       _gustPending = true;
     }
+    if (oldWidget.maxFps != widget.maxFps) _nextFrameUs = null;
     _syncTicker();
   }
 
@@ -112,6 +116,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     if (_snowActive) {
       if (!_ticker.isActive) {
         _lastTick = null;
+        _nextFrameUs = null;
         _ticker.start();
       }
     } else if (_ticker.isActive) {
@@ -129,12 +134,25 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
 
   void _onTick(Duration elapsed) {
     if (!_snowActive || _size.width < 10 || _size.height < 10) return;
-    final dt = _lastTick == null
+    final cap = widget.maxFps;
+    if (cap != null && cap > 0) {
+      final now = elapsed.inMicroseconds.toDouble();
+      final interval = Duration.microsecondsPerSecond / cap;
+      final next = _nextFrameUs ?? now;
+      // Allow sub-millisecond rounding in vsync timestamps.
+      if (now + 500 < next) return;
+      _nextFrameUs = math.max(next + interval, now - 500);
+    }
+    var remaining = _lastTick == null
         ? 0.016
-        : ((elapsed - _lastTick!).inMicroseconds / 1e6).clamp(0.001, 0.05);
+        : ((elapsed - _lastTick!).inMicroseconds / 1e6).clamp(0.001, 0.15);
     _lastTick = elapsed;
-    _elapsed += dt;
-    _stepSnow(dt);
+    while (remaining > 0) {
+      final dt = math.min(remaining, 0.05);
+      _elapsed += dt;
+      _stepSnow(dt);
+      remaining -= dt;
+    }
     _repaint.value++;
   }
 
@@ -301,7 +319,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
     }
     final w = _size.width;
     final h = _size.height;
-    final tilt = widget.tiltX.clamp(-1.0, 1.0);
+    final tilt = widget.tiltX.clamp(-1.45, 1.45);
     for (var i = 0; i < _flakes.length; i++) {
       final f = _flakes[i];
       if (!f.bouncing) {
@@ -377,6 +395,7 @@ class _WeatherAtmosphereState extends State<WeatherAtmosphere>
         mode: _eggModeName(widget.mode),
         tiltX: widget.tiltX,
         paused: widget.paused,
+        maxFps: widget.maxFps,
       );
     }
     return IgnorePointer(

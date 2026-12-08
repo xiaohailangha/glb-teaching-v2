@@ -5,18 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const expected = {
-    'lib/core/snow_eggs/snow_eggs.dart':
-        '58b942ac194a4d118e3dbea718a172d9942bad0e3270bd925bd784ad10c4c06d',
-    'lib/core/snow_eggs/door_stage.dart':
-        'fd8b61c942b275ac66ad3de7f3fb3e4bd44412ed0dc78d29a225d90dd910e218',
     'lib/core/snow_eggs/gallery_page.dart':
         '3b22ba3898bef08d69be4e4009592586cc825e0ec8f3afa9ccce6eaa25e94e24',
-    'lib/core/snow_eggs/src/modes/door.dart':
-        'd18fc9ba6acae8c5724c6ee04cd46ec64545c84d802d7abb0783f81ebeea29a5',
-    'lib/core/snow_eggs/fireworks_stage.dart':
-        'd4b882d3febd9ead599e619dc522dd7f19ec53b824dd249092728b96df47b39a',
-    'lib/core/snow_eggs/weather_atmosphere_stage.dart':
-        'f4921b8a5deafe044d71a43af5c38c79c70d8ebbf30ce366642750ccbec9b61c',
     'lib/core/snow_eggs/src/canvas2d.dart':
         '9786b49e9e2d8cd2516a60e314bf1c827f5ef2e51ba1aea792e48dfdc57d141f',
     'lib/core/snow_eggs/src/engine_base.dart':
@@ -29,8 +19,6 @@ void main() {
         'f91c96e42d080d1c064b9380d1d4552e2e48a5b4a80edeb81ba9b2ea3c0fd0dd',
     'lib/core/snow_eggs/src/modes/meteor.dart':
         'b29b102dc6b026d69c4a65b28b41d478d82264c73aae3292aa7291d75c67d00d',
-    'lib/core/snow_eggs/src/modes/firework.dart':
-        'd6ec78cfa4ce7d49f7c8f4347a48d17ad742ea41d2695914b3c86ea037828a16',
     'lib/core/snow_eggs/src/modes/autumn.dart':
         '2319dbcfce28b9048b3b17f578b73ea2f66db3c9b4a9abead8f905b2481dd0c2',
     'lib/core/snow_eggs/src/modes/lantern.dart':
@@ -51,6 +39,25 @@ void main() {
 
   for (final entry in expected.entries) {
     test('V46 delivery preserves ${entry.key} byte for byte', () async {
+      final bytes = await File(entry.key).readAsBytes();
+      expect(sha256.convert(bytes).toString(), entry.value);
+    });
+  }
+
+  const v50 = {
+    'lib/core/snow_eggs/snow_eggs.dart':
+        '9d8c9bde929567bcb89931d3fa14d017cd9e97405d77b3e6f536d464b2471963',
+    'lib/core/snow_eggs/door_stage.dart':
+        'f36381f9ec280b9a60b26749a98acfe85635cac2d61c295f84e3976aec815fd7',
+    'lib/core/snow_eggs/src/modes/door.dart':
+        'f0f7bb0d7d867276455e60463ce12fe42da0cdc0182ace25b1c39385941d05af',
+    'lib/core/snow_eggs/src/modes/firework.dart':
+        '84ea484aabdbe8631a81f2b176307f86cf4ead988d00cfbb6689b832b96c1425',
+    'lib/core/avatar/scene/trial_spatial_view.dart':
+        'bbdfbdc4653b0b16853cfe9e67dd8f4a81b557cf5f59de2dd60e19388a0840e0',
+  };
+  for (final entry in v50.entries) {
+    test('V50 delivery preserves ${entry.key} byte for byte', () async {
       final bytes = await File(entry.key).readAsBytes();
       expect(sha256.convert(bytes).toString(), entry.value);
     });

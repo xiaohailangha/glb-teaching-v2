@@ -22,11 +22,12 @@ class _Sensor implements TrialOrientationSensor {
   final bool supported = true;
   void Function(TrialGravitySample)? receiver;
   int starts = 0, stops = 0, permissionRequests = 0;
+  bool allowed = true;
 
   @override
   Future<bool> requestPermission() async {
     permissionRequests++;
-    return true;
+    return allowed;
   }
 
   @override
@@ -450,36 +451,39 @@ void main() {
     expect(weights['GazeLeft'], closeTo(.19 * .48, .031));
   });
 
-  test('default-on first entry asks synchronously once, denial stays centered and preserves preference', () async {
-    SharedPreferences.setMockInitialValues({});
-    final denied = Completer<bool>();
-    var calls = 0;
-    final settings = AppSettings(
-      requestSpatialPermission: () {
-        calls++;
-        return denied.future;
-      },
-    );
-    addTearDown(settings.dispose);
-    await settings.load();
-    expect(settings.spatialView, isTrue);
-    expect(settings.spatialActive, isFalse);
-    expect(calls, 0);
-    final entry = settings.requestSpatialOnEntry();
-    expect(calls, 1);
-    await settings.requestSpatialOnEntry();
-    denied.complete(false);
-    await entry;
-    await settings.requestSpatialOnEntry();
-    expect(calls, 1);
-    expect(settings.spatialActive, isFalse);
-    expect(settings.spatialView, isTrue);
-    expect(settings.spatialViewNotice, isNull);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('lesson.spatialView'), isNull);
-    await settings.setSpatialView(false);
-    expect(prefs.getBool('lesson.spatialView'), isFalse);
-  });
+  test(
+    'default-on entry retries denial and coalesces concurrent prompts',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final denied = Completer<bool>();
+      var calls = 0;
+      final settings = AppSettings(
+        requestSpatialPermission: () {
+          calls++;
+          return denied.future;
+        },
+      );
+      addTearDown(settings.dispose);
+      await settings.load();
+      expect(settings.spatialView, isTrue);
+      expect(settings.spatialActive, isFalse);
+      expect(calls, 0);
+      final entry = settings.requestSpatialOnEntry();
+      expect(calls, 1);
+      await settings.requestSpatialOnEntry();
+      denied.complete(false);
+      await entry;
+      await settings.requestSpatialOnEntry();
+      expect(calls, 2);
+      expect(settings.spatialActive, isFalse);
+      expect(settings.spatialView, isTrue);
+      expect(settings.spatialViewNotice, isNull);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('lesson.spatialView'), isNull);
+      await settings.setSpatialView(false);
+      expect(prefs.getBool('lesson.spatialView'), isFalse);
+    },
+  );
 
   test('explicit opt-out skips entry and permission is shared across trial page instances', () async {
     SharedPreferences.setMockInitialValues({'lesson.spatialView': false});

@@ -5,6 +5,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:snow_speaks/core/snow_eggs/snow_eggs.dart';
 
 void main() {
+  test('mobile-lite budget reduces door letters and fireworks with full quality by default', () {
+    final full = SnowEggsEngine();
+    expect(full.doorMobileLite, isFalse);
+    expect(full.fireworkMobileLite, isFalse);
+
+    (int, int) door({required bool lite}) {
+      final engine = SnowEggsEngine()..doorMobileLite = lite;
+      engine.resize(844, 390);
+      engine.play('door');
+      engine.hostSetStep(4, fastWelcome: true, waitingForInit: true);
+      for (var i = 1; i <= 640; i++) {
+        final recorder = ui.PictureRecorder();
+        engine.frame(Canvas(recorder), i * 16.0);
+        recorder.endRecording().dispose();
+      }
+      return (engine.dAir.length, engine.dFloor.length);
+    }
+
+    final (fullAir, fullFloor) = door(lite: false);
+    final (liteAir, liteFloor) = door(lite: true);
+    expect(fullAir, greaterThan(liteAir));
+    expect(fullFloor, greaterThan(liteFloor));
+    expect(liteAir, greaterThan(10));
+    expect(liteFloor, greaterThan(10));
+
+    int particles(SnowEggsEngine engine) {
+      engine.resize(844, 390);
+      engine.play('firework');
+      engine.explodeHauteHanabi(420, 150, 1, false);
+      return engine.fwSparks.length;
+    }
+
+    final lite = SnowEggsEngine()..fireworkMobileLite = true;
+    expect(particles(full), 153);
+    expect(particles(lite), 86);
+  });
+
   test('romantic painters preserve the opaque midnight backdrop', () async {
     const size = Size(360, 240);
     final rect = Offset.zero & size;

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snow_speaks/core/avatar/scene/course_resources.dart';
+import 'package:snow_speaks/core/avatar/trial_studio_light.dart';
 import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/auth/auth_gate.dart';
 import 'package:snow_speaks/features/auth/door_login_stage.dart';
@@ -36,6 +37,32 @@ void main() {
     expect(requests, 0);
     resource.client.close();
   });
+
+  for (final period in TrialStudioTime.values) {
+    testWidgets(
+      'entry door uses the saved classic studio ${period.name} gradient',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'trial.studioTimeMode': period.name,
+        });
+        final api = AuthApi(
+          origin: Uri.parse('https://example.test'),
+          client: MockClient((_) async => http.Response('{}', 200)),
+        );
+        addTearDown(api.dispose);
+        await tester.pumpWidget(
+          MaterialApp(home: AuthGate(api: api, prepareScene: false)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        final stage = tester.widget<DoorLoginStage>(
+          find.byType(DoorLoginStage),
+        );
+        expect(stage.portalGradient, trialStudioGradient(12, preview: period));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      skip: !const bool.fromEnvironment('SNOW_STEP_TRIAL'),
+    );
+  }
 
   for (final courseCount in [1, 3]) {
     testWidgets(
@@ -348,6 +375,8 @@ void main() {
         await frames(125);
       }
       expect(find.byType(StepTrialPage), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 520));
+      await tester.pump();
       expect(door, findsNothing);
       expect(
         requests.where((path) => path == '/api/auth/code').length,

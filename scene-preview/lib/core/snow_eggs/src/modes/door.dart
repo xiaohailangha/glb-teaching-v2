@@ -227,6 +227,17 @@ mixin DoorMode on EggEngineBase {
   String _hostPortalName = '';
   bool _hostWaitingForInit = false;
 
+  /// Dynamic portal sky gradient synced to the live classic studio time-of-day
+  /// backdrop. Defaults to the original midnight stops so pixel-gate tests stay
+  /// bit-for-bit identical when unset.
+  List<String> doorPortalColors = const ['#161926', '#242636', '#2e2c38'];
+  List<double> doorPortalStops = const [0.0, 0.68, 1.0];
+
+  /// Mobile performance mode: keeps the same 3D letter physics & visual feel
+  /// while lowering waiting-for-init emission rate and floor carpet cap so
+  /// initialization stays smooth alongside 3D model loading on phones.
+  bool doorMobileLite = false;
+
   /// True while the open door is continuously blowing letters outward as an
   /// initialization progress visual before diving through the portal.
   bool get isWaitingForInit => _hostWaitingForInit;
@@ -1431,9 +1442,15 @@ mixin DoorMode on EggEngineBase {
 
     ctx.globalAlpha = portalReveal;
     final sky = ctx.createLinearGradient(0, Math.max(0.0, minY), 0, Math.min(H, maxY));
-    sky.addColorStop(0, '#161926');
-    sky.addColorStop(0.68, '#242636');
-    sky.addColorStop(1, '#2e2c38');
+    final colors = doorPortalColors.length >= 3
+        ? doorPortalColors
+        : const ['#161926', '#242636', '#2e2c38'];
+    final stops = doorPortalStops.length >= 3
+        ? doorPortalStops
+        : const [0.0, 0.68, 1.0];
+    sky.addColorStop(stops[0], colors[0]);
+    sky.addColorStop(stops[1], colors[1]);
+    sky.addColorStop(stops[2], colors[2]);
     ctx.fillStyle = sky;
     ctx.fillRect(Math.max(-20.0, minX - 2), Math.max(-20.0, minY - 2), Math.min(W + 40, pw + 4), Math.min(H + 40, ph + 4));
 
@@ -1545,7 +1562,7 @@ mixin DoorMode on EggEngineBase {
     } else if (dTotalT < 3.40) {
       rate = dLerp(290, 235, (dTotalT - 0.82) / 2.58);
     } else if (hostControlsSteps && _hostWaitingForInit) {
-      rate = 148;
+      rate = doorMobileLite ? 76 : 148;
       dJetTarget = 1.18;
     } else if (dTotalT < 5.20) {
       final k = dSmooth((dTotalT - 3.40) / 1.80);
@@ -1553,6 +1570,9 @@ mixin DoorMode on EggEngineBase {
       dJetTarget = dLerp(1.25, 0.78, k);
     } else {
       rate = 52;
+    }
+    if (doorMobileLite && !(hostControlsSteps && _hostWaitingForInit)) {
+      rate *= 0.58;
     }
     final warmProb = dClamp(1 - (dTotalT - 1.2) / 1.1, 0, 1);
     const warmCols = [0, 1, 2, 3, 7, 8];
@@ -1652,7 +1672,8 @@ mixin DoorMode on EggEngineBase {
 
     // Update floor letters
     final fFric = Math.exp(-4.6 * dt);
-    final excess = Math.max(0, dFloor.length - D_SOFT_FLOOR);
+    final softFloorCap = doorMobileLite ? 96 : D_SOFT_FLOOR;
+    final excess = Math.max(0, dFloor.length - softFloorCap);
     for (var i = dFloor.length - 1; i >= 0; i--) {
       final fl = dFloor[i];
       final ageRate = (excess > 0 && i < excess + 24) ? (1.0 + excess * 0.08) : 1.0;

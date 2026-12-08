@@ -9,6 +9,45 @@ import 'package:snow_speaks/features/lesson/presentation/lesson_fireworks.dart';
 import 'package:snow_speaks/features/lesson/presentation/weather_atmosphere.dart';
 
 void main() {
+  testWidgets(
+    'mobile burst restores the weather budget when it actually settles',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final effects = TrialClassroomEffects();
+      addTearDown(effects.dispose);
+      await effects.pass(newlyPassed: false);
+      final first = effects.fireworks.value!;
+      await effects.pass(newlyPassed: false);
+      final current = effects.fireworks.value!;
+      effects.finishFirework(first.seed);
+      expect(effects.fireworks.value, current);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ValueListenableBuilder(
+            valueListenable: effects.fireworks,
+            builder: (_, event, _) => event == null
+                ? const SizedBox.shrink()
+                : LessonFireworks(
+                    seed: event.seed,
+                    mobileLite: true,
+                    maxFps: 30,
+                    onFinished: () => effects.finishFirework(event.seed),
+                  ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 120; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(effects.fireworks.value, current);
+      for (var i = 0; i < 300 && effects.fireworks.value != null; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(effects.fireworks.value, isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('only a pass pulse emits the short celebratory snow gust', (
     tester,
   ) async {

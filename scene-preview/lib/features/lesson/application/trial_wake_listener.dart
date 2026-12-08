@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:record/record.dart';
+
+import '../../../core/avatar/scene/trial_capture_contract.dart';
+import '../../../core/avatar/scene/trial_capture_platform.dart';
 
 /// A local consumer of the classroom's existing VAD and PCM lease.
 class TrialWakeListener {
@@ -158,4 +162,67 @@ class TrialWakeListener {
   }
 
   void dispose() => setPaused(true);
+}
+
+/// Captures only the welcome wake stream. No scoring turn or classroom socket.
+class TrialWakeCapture {
+  TrialWakeCapture(
+    this.listener, {
+    AudioRecorder? recorder,
+    TrialNeuralVad Function(NeuralFrame, void Function(String))? vadFactory,
+  }) : _recorder = recorder ?? createTrialRecorder(),
+       _vadFactory = vadFactory ?? createTrialVad;
+
+  final TrialWakeListener listener;
+  final AudioRecorder _recorder;
+  final TrialNeuralVad Function(NeuralFrame, void Function(String)) _vadFactory;
+  TrialNeuralVad? _vad;
+  StreamSubscription<Uint8List>? _pcm;
+  Future<void>? _starting, _release;
+  bool _closed = false;
+
+  Future<void> start() => _starting ??= _start();
+
+  Future<void> _start() async {
+    try {
+      final vad = _vad = _vadFactory((pcm, probability, generation, [end]) {
+        if (!_closed && generation == 0) listener.add(pcm, probability);
+      }, (_) => unawaited(release()));
+      await vad.start();
+      if (_closed || !await _recorder.hasPermission() || _closed) return;
+      vad.reset(0);
+      final stream = await _recorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: 16000,
+          numChannels: 1,
+          autoGain: false,
+          echoCancel: true,
+          noiseSuppress: true,
+        ),
+      );
+      if (_closed) return;
+      _pcm = stream.listen(
+        (pcm) {
+          if (!_closed) vad.add(pcm, 0);
+        },
+        onError: (Object _) => unawaited(release()),
+        onDone: () => unawaited(release()),
+      );
+    } catch (_) {
+      // Denied or interrupted wake capture leaves the welcome page usable.
+      unawaited(release());
+    }
+  }
+
+  Future<void> release() {
+    if (_release case final active?) return active;
+    _closed = true;
+    listener.dispose();
+    return _release = Future.wait<void>([
+      _pcm?.cancel() ?? Future<void>.value(),
+      _recorder.dispose(),
+      _vad?.dispose() ?? Future<void>.value(),
+    ]).then<void>((_) {}, onError: (Object _) {});
+  }
 }

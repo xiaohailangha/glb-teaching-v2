@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lesson/presentation/lesson_page.dart';
 import '../lesson/presentation/step_trial_page.dart';
@@ -16,7 +17,9 @@ import '../../core/avatar/scene/trial_spatial_view.dart';
 import '../lesson/application/trial_atmosphere.dart';
 import 'auth_api.dart';
 import 'door_login_stage.dart';
-import '../../core/frame_builder.dart';
+import '../../core/avatar/scene/render_budget.dart';
+import '../../core/avatar/trial_studio_light.dart';
+import '../settings/application/app_settings.dart';
 import '../../core/snow_eggs/gallery_page.dart';
 import '../lesson/application/app_session_clock.dart';
 import 'entry_design.dart';
@@ -70,6 +73,7 @@ class _AuthGateState extends State<AuthGate> {
   String error = '', challenge = '', registrationToken = '';
   LearnerAccount? user;
   Timer? timer, _doorOpening;
+  bool _doorFadeFinished = false;
   bool _portalArrived = false, _fastWelcome = false;
   late bool _standaloneEggsGallery =
       _stepTrial &&
@@ -95,7 +99,23 @@ class _AuthGateState extends State<AuthGate> {
     phoneFocus.addListener(_focusChanged);
     codeFocus.addListener(_focusChanged);
     nameFocus.addListener(_focusChanged);
-    if (!_standaloneEggsGallery) unawaited(_restore());
+    if (!_standaloneEggsGallery) {
+      if (_stepTrial) unawaited(_loadDoorStudioTime());
+      unawaited(_restore());
+    }
+  }
+
+  Future<void> _loadDoorStudioTime() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (mounted && !inLesson) {
+        shared.studioTimeMode.value = parseTrialStudioTimeMode(
+          preferences.getString(AppSettings.studioTimeModeKey),
+        );
+      }
+    } catch (_) {
+      // Local storage may be unavailable. The door still follows local time.
+    }
   }
 
   Future<void> _restore() async {
@@ -441,6 +461,7 @@ class _AuthGateState extends State<AuthGate> {
     setState(() {
       user = null;
       inLesson = false;
+      _doorFadeFinished = false;
       waitingForScene = false;
       timer?.cancel();
       cooldown = 0;
@@ -570,7 +591,24 @@ class _AuthGateState extends State<AuthGate> {
             ),
           ),
         ),
-        if (_stepTrial && !inLesson) _trialEntry(),
+        if (_stepTrial &&
+            (!inLesson ||
+                (!_doorFadeFinished &&
+                    !MediaQuery.disableAnimationsOf(context))))
+          IgnorePointer(
+            ignoring: inLesson,
+            child: AnimatedOpacity(
+              opacity: inLesson ? 0 : 1,
+              duration: _duration(520),
+              curve: Curves.easeOutCubic,
+              onEnd: () {
+                if (mounted && inLesson && !_doorFadeFinished) {
+                  setState(() => _doorFadeFinished = true);
+                }
+              },
+              child: _trialEntry(),
+            ),
+          ),
         if (!_stepTrial)
           IgnorePointer(
             ignoring: inLesson,
@@ -812,45 +850,54 @@ class _AuthGateState extends State<AuthGate> {
   Widget _trialEntry() => Stack(
     fit: StackFit.expand,
     children: [
-      FrameBuilder(
-        builder: (_) => DoorLoginStage(
-          step: _fastWelcome
-              ? DoorLoginStep.opening
-              : switch (step) {
-                  1 => DoorLoginStep.nickname,
-                  2 => DoorLoginStep.phone,
-                  3 => DoorLoginStep.code,
-                  4 => DoorLoginStep.entering,
-                  _ => DoorLoginStep.opening,
-                },
-          phoneController: phone,
-          codeController: code,
-          nicknameController: nickname,
-          phoneFocus: phoneFocus,
-          codeFocus: codeFocus,
-          nicknameFocus: nameFocus,
-          onSubmitPhone: () {
-            if (canSend) {
-              _send();
-            } else if (!smsReady && !testMode) {
-              setState(() => error = '短信服务暂时不可用，请稍后再试');
-            }
-          },
-          onSubmitCode: _verify,
-          onSubmitNickname: _nextName,
-          onBackFromCode: _back,
-          onBackFromNickname: _back,
-          onPortalArrived: () {
-            if (step != 4 || _portalArrived) return;
-            _portalArrived = true;
-            _enterLesson();
-          },
-          returningNickname: user?.nickname,
-          fastWelcome: _fastWelcome,
-          sceneReady: shared.scenePresented,
-          busy: busy,
-          errorText: step == 0 || step == 4 ? '' : error,
-        ),
+      ValueListenableBuilder<TrialStudioTimeMode>(
+        valueListenable: shared.studioTimeMode,
+        builder: (context, timeMode, _) {
+          final preview = kIsWeb ? trialStudioPreview(Uri.base) : null;
+          return DoorLoginStage(
+            portalGradient: trialStudioGradient(
+              DateTime.now().hour,
+              preview: preview ?? timeMode.fixedTime,
+            ),
+            mobileLite: isMobileBrowser,
+            step: _fastWelcome
+                ? DoorLoginStep.opening
+                : switch (step) {
+                    1 => DoorLoginStep.nickname,
+                    2 => DoorLoginStep.phone,
+                    3 => DoorLoginStep.code,
+                    4 => DoorLoginStep.entering,
+                    _ => DoorLoginStep.opening,
+                  },
+            phoneController: phone,
+            codeController: code,
+            nicknameController: nickname,
+            phoneFocus: phoneFocus,
+            codeFocus: codeFocus,
+            nicknameFocus: nameFocus,
+            onSubmitPhone: () {
+              if (canSend) {
+                _send();
+              } else if (!smsReady && !testMode) {
+                setState(() => error = '短信服务暂时不可用，请稍后再试');
+              }
+            },
+            onSubmitCode: _verify,
+            onSubmitNickname: _nextName,
+            onBackFromCode: _back,
+            onBackFromNickname: _back,
+            onPortalArrived: () {
+              if (step != 4 || _portalArrived) return;
+              _portalArrived = true;
+              _enterLesson();
+            },
+            returningNickname: user?.nickname,
+            fastWelcome: _fastWelcome,
+            sceneReady: shared.scenePresented,
+            busy: busy,
+            errorText: step == 0 || step == 4 ? '' : error,
+          );
+        },
       ),
       if ((step == 0 || step == 4) &&
           (error.isNotEmpty || shared.error != null))

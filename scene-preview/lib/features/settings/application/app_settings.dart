@@ -16,23 +16,33 @@ class AppSettings extends ChangeNotifier {
     this.requestInitialSpatialPermission,
   });
 
+  static const studioTimeModeKey = 'trial.studioTimeMode';
+
   final Future<bool> Function()? requestSpatialPermission;
   final Future<bool> Function()? requestInitialSpatialPermission;
   bool spatialView = true;
   bool _spatialAllowed = false, _askedOnEntry = false;
   int _spatialEpoch = 0;
+  bool _entryRequestPending = false;
   bool get spatialActive => spatialView && _spatialAllowed;
   String? spatialViewNotice;
 
   Future<void> requestSpatialOnEntry() async {
     final request = requestInitialSpatialPermission ?? requestSpatialPermission;
-    if (!spatialView || _askedOnEntry || request == null || _disposed) return;
-    _askedOnEntry = true;
+    if (!spatialView ||
+        _askedOnEntry ||
+        _entryRequestPending ||
+        request == null ||
+        _disposed)
+      return;
+    _entryRequestPending = true;
     final epoch = ++_spatialEpoch;
     final allowed = await _askSpatial(request);
+    _entryRequestPending = false;
     if (_disposed || epoch != _spatialEpoch) return;
+    _askedOnEntry = allowed;
     _spatialAllowed = allowed;
-    notifyListeners();
+    if (allowed) notifyListeners();
   }
 
   Future<void> setSpatialView(bool enabled) async {
@@ -44,9 +54,9 @@ class AppSettings extends ChangeNotifier {
       await update(spatial: false);
       return;
     }
-    _askedOnEntry = true;
     final allowed = await _askSpatial(request);
     if (_disposed || epoch != _spatialEpoch) return;
+    _askedOnEntry = allowed;
     _spatialAllowed = allowed;
     await update(
       spatial: true,
@@ -105,7 +115,7 @@ class AppSettings extends ChangeNotifier {
           (isMobileBrowser ? RenderPreset.medium : RenderPreset.high);
       adaptive = store.getBool('render.adaptive') ?? true;
       studioTimeMode = parseTrialStudioTimeMode(
-        store.getString('trial.studioTimeMode'),
+        store.getString(studioTimeModeKey),
       );
       showCaptions = store.getBool('lesson.showCaptions') ?? true;
       soundEffects = store.getBool('lesson.soundEffects') ?? true;
@@ -165,7 +175,7 @@ class AppSettings extends ChangeNotifier {
             await store.setBool('lesson.spatialView', spatial);
         final savedStudioTime =
             studioTimeMode == null ||
-            await store.setString('trial.studioTimeMode', studioTimeMode.name);
+            await store.setString(studioTimeModeKey, studioTimeMode.name);
         if (!saved ||
             !savedAuto ||
             !savedCaptions ||

@@ -50,6 +50,10 @@ class TrialClassroomEffects {
     _cold = null;
   }
 
+  void finishFirework(int seed) {
+    if (!_disposed && fireworks.value?.seed == seed) fireworks.value = null;
+  }
+
   /// Persist in order when two grades settle before the previous disk write.
   Future<void> pass({required bool newlyPassed}) {
     gustPulse.value++;

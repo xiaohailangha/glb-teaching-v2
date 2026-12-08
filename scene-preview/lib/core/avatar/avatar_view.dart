@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../frame_builder.dart';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_scene/scene.dart';
 
@@ -13,6 +11,7 @@ import 'scene/scene_runtime.dart';
 import 'trial_studio_light.dart';
 import 'scene/trial_spatial_view.dart';
 import 'scene/browser_graphics.dart';
+import 'scene/render_budget.dart';
 import '../../features/lesson/presentation/lesson_layout.dart';
 import '../../features/lesson/presentation/lesson_fireworks.dart';
 import '../../features/lesson/presentation/weather_atmosphere.dart';
@@ -181,6 +180,7 @@ class _AvatarViewState extends State<AvatarView>
                         listenable: Listenable.merge([
                           spatial,
                           snow?.gustPulse,
+                          if (isMobileBrowser) effects?.fireworks,
                         ]),
                         builder: (context, _) {
                           if (MediaQuery.disableAnimationsOf(context)) {
@@ -188,17 +188,19 @@ class _AvatarViewState extends State<AvatarView>
                           }
                           final weatherPaused =
                               (paused?.value ?? false) || !_foreground;
-                          return FrameBuilder(
-                            enabled:
-                                !weatherPaused &&
-                                mode != WeatherAtmosphereMode.none &&
-                                mode != WeatherAtmosphereMode.snow,
-                            builder: (_) => WeatherAtmosphere(
-                              mode: mode,
-                              paused: weatherPaused,
-                              tiltX: spatial?.value.x ?? 0,
-                              gustPulse: snow?.gustPulse.value ?? 0,
-                            ),
+                          final rawTilt = spatial?.value.x ?? 0.0;
+                          final tilt = mode == WeatherAtmosphereMode.snow
+                              ? (rawTilt * 1.45).clamp(-1.45, 1.45)
+                              : (rawTilt * 2.25).clamp(-2.25, 2.25);
+                          final int? maxFps = isMobileBrowser
+                              ? (effects?.fireworks.value == null ? 30 : 18)
+                              : null;
+                          return WeatherAtmosphere(
+                            mode: mode,
+                            paused: weatherPaused,
+                            tiltX: tilt,
+                            gustPulse: snow?.gustPulse.value ?? 0,
+                            maxFps: maxFps,
                           );
                         },
                       );
@@ -225,6 +227,10 @@ class _AvatarViewState extends State<AvatarView>
                                   key: ValueKey(event.seed),
                                   seed: event.seed,
                                   cold: event.cold,
+                                  onFinished: () =>
+                                      effects.finishFirework(event.seed),
+                                  mobileLite: isMobileBrowser,
+                                  maxFps: isMobileBrowser ? 30 : null,
                                 ),
                         ),
                 ),

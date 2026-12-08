@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/avatar/avatar_view.dart';
 import '../../../core/avatar/scene/step_audio.dart';
+import '../../../core/avatar/scene/teaching_math.dart';
 import '../../../core/avatar/scene/trial_motion.dart';
 import '../../../core/avatar/scene/trial_spatial_view.dart';
 import '../../../core/snow_eggs/gallery_page.dart';
@@ -19,6 +20,7 @@ import '../../settings/presentation/settings_panel.dart';
 import '../application/lesson_controller.dart';
 import '../application/lesson_session.dart';
 import '../application/trial_classroom_effects.dart';
+import '../application/trial_wake_listener.dart';
 import '../application/trial_memory.dart';
 import '../application/trial_voice_capsule.dart';
 import 'weather_atmosphere.dart';
@@ -54,6 +56,7 @@ class StepTrialPage extends StatefulWidget {
     this.weather,
     this.spatialView,
     this.classroomEffects,
+    this.welcomeCaptureFactory,
   });
   final LessonController? sharedController;
   final LearnerAccount? account;
@@ -65,6 +68,7 @@ class StepTrialPage extends StatefulWidget {
   final TrialWeather? weather;
   final TrialClassroomEffects? classroomEffects;
   final TrialSpatialView? spatialView;
+  final TrialWakeCapture Function(TrialWakeListener)? welcomeCaptureFactory;
   @override
   State<StepTrialPage> createState() => _StepTrialPageState();
 }
@@ -119,11 +123,147 @@ class _StepTrialPageState extends State<StepTrialPage>
   bool _wakeHintClaimed = false;
   bool _wakePreferencesLoaded = false;
   bool get _manualWake => kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get _canWakeOnWelcome =>
+      _session == null &&
+      _wakePreferencesLoaded &&
+      _settings.wakeLeo &&
+      !_overlay &&
+      !_snowPortrait &&
+      !_snowBackground;
+  TrialWakeCapture? _welcomeWake;
+  Future<void> _welcomeReleased = Future<void>.value();
+  StepAudioPlayer? _welcomeVoice;
+  double Function()? _welcomeMouthClock;
+
+  void _syncWelcomeWake() {
+    if (!_canWakeOnWelcome) {
+      unawaited(_stopWelcomeWake());
+    } else if (!_manualWake) {
+      _startWelcomeWake();
+    }
+  }
+
+  TrialWakeCapture? _startWelcomeWake() {
+    final factory = widget.welcomeCaptureFactory;
+    if ((!kIsWeb && factory == null) || !_canWakeOnWelcome) return null;
+    final existing = _welcomeWake;
+    if (existing != null) return existing;
+    late final TrialWakeCapture capture;
+    final listener = TrialWakeListener(
+      origin: widget.auth.origin,
+      client: widget.auth.client,
+      manualOnly: _manualWake,
+      onEgg: (egg) => _applyWelcomeEgg(capture, egg),
+    );
+    _welcomeWake = capture =
+        factory?.call(listener) ?? TrialWakeCapture(listener);
+    unawaited(
+      _welcomeReleased.then((_) async {
+        if (mounted && identical(_welcomeWake, capture)) await capture.start();
+      }),
+    );
+    return capture;
+  }
+
+  void _beginWelcomeWakeHold() {
+    if (_startWelcomeWake()?.listener.beginHold() != true) return;
+    _avatar.trialReact('listening', motion: _motions.next(MotionMoment.listen));
+  }
+
+  void _endWelcomeWakeHold({required bool submit}) =>
+      _welcomeWake?.listener.endHold(submit: submit && _canWakeOnWelcome);
+
+  Future<void> _stopWelcomeWake() {
+    final capture = _welcomeWake;
+    final voice = _welcomeVoice;
+    _welcomeWake = null;
+    _welcomeVoice = null;
+    _clearWelcomeMouth();
+    if (capture == null && voice == null) return _welcomeReleased;
+    return _welcomeReleased = Future.wait<void>([
+      _welcomeReleased,
+      if (capture != null) capture.release(),
+      if (voice != null) voice.dispose(),
+    ]).then<void>((_) {}, onError: (Object _) {});
+  }
+
+  void _clearWelcomeMouth() {
+    final clock = _welcomeMouthClock;
+    _welcomeMouthClock = null;
+    if (clock != null && identical(_avatar.guidedTrackClock, clock)) {
+      _avatar.guidedTrackClock = null;
+      _avatar.setCurriculumPhase('listen');
+    }
+  }
+
+  void _applyWelcomeEgg(TrialWakeCapture capture, String egg) {
+    if (!mounted || !_canWakeOnWelcome || _welcomeWake != capture) return;
+    final mode = TrialWeather.modeForEasterEgg(egg);
+    if (mode == null) return;
+    if (mode == WeatherAtmosphereMode.snow) {
+      _weather.activateSnow();
+    } else {
+      _weather.activateAtmosphere(mode);
+    }
+    _avatar.trialReact(
+      'atmospheric-surprise',
+      motion: TrialMotion.atmosphericSurprise,
+    );
+    unawaited(
+      _playWelcomeEgg(capture, switch (mode) {
+        WeatherAtmosphereMode.snow => 'snowEasterEgg',
+        WeatherAtmosphereMode.meteor => 'wishEasterEgg',
+        _ => TrialFeedbackBank.romanticCategory,
+      }),
+    );
+  }
+
+  Future<void> _playWelcomeEgg(
+    TrialWakeCapture capture,
+    String category,
+  ) async {
+    if (_welcomeVoice != null) return;
+    final listener = capture.listener;
+    bool current() => mounted && _canWakeOnWelcome && _welcomeWake == capture;
+    StepAudioPlayer? player;
+    listener.setTeacherPlaying(true);
+    try {
+      await _feedbackBank
+          .ensureCategory(category)
+          ?.timeout(const Duration(milliseconds: 1200));
+      if (!current()) return;
+      final choice = _feedbackBank.deck?.reserve(category);
+      final audio = choice?.clip['audio'];
+      if (choice == null || audio is! Map) return;
+      final hash = audio['sha256'] as String;
+      final voice = player = _welcomeVoice = StepAudioPlayer()
+        ..useDuplexSession();
+      await voice
+          .setFeedbackMedia(hash, () => _feedbackBank.read(audio), current)
+          .timeout(const Duration(milliseconds: 1200));
+      if (!current()) return;
+      final playback = voice.playBound(hash, 0);
+      if (await playback.started && current()) {
+        choice.commit();
+        double clock() => voice.position.inMicroseconds / 1e6;
+        _welcomeMouthClock = _avatar.guidedTrackClock = clock;
+        _avatar.guidedMouthCues = MouthCue.fromJson(choice.clip['visemes']);
+        _avatar.setCurriculumPhase('demonstrate');
+      }
+      await playback.done;
+    } catch (_) {
+      // Voice feedback is optional. The atmosphere is already active.
+    } finally {
+      if (current()) _clearWelcomeMouth();
+      await player?.dispose();
+      if (identical(_welcomeVoice, player)) _welcomeVoice = null;
+      listener.setTeacherPlaying(false);
+    }
+  }
 
   Future<void> _showWakeHintOnce() async {
     if (!_wakePreferencesLoaded ||
         _wakeHintClaimed ||
-        _session == null ||
         !_settings.wakeLeo ||
         _overlay)
       return;
@@ -172,6 +312,8 @@ class _StepTrialPageState extends State<StepTrialPage>
     if (!mounted) return;
     _wakePreferencesLoaded = true;
     _session?.setWakeEnabled(_settings.wakeLeo);
+    unawaited(_settings.requestSpatialOnEntry());
+    _syncWelcomeWake();
     unawaited(_showWakeHintOnce());
   });
 
@@ -367,8 +509,14 @@ class _StepTrialPageState extends State<StepTrialPage>
   void didUpdateWidget(covariant StepTrialPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.account?.id != widget.account?.id) {
-      _session?.dispose();
+      final old = _session;
+      old?.dispose();
+      if (old != null) {
+        _welcomeReleased = old.released;
+        _snowPortrait = false;
+      }
       _session = null;
+      _syncSnow();
       _leoAddress = LeoClassroomAddress(trialMode: true);
     }
     if (oldWidget.account?.nickname != widget.account?.nickname ||
@@ -390,6 +538,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     _ensureFeedback();
     _prefetchAddress();
     final addressCache = _addressCache, addressLesson = _addressLesson;
+    final release = _stopWelcomeWake();
     final old = _session;
     final next =
         LessonSession(
@@ -428,7 +577,9 @@ class _StepTrialPageState extends State<StepTrialPage>
     old?.dispose();
     // start() unlocks audio synchronously inside this course selection gesture.
     unawaited(
-      next.start(afterRelease: old?.released).catchError((Object _) {}),
+      next
+          .start(afterRelease: old?.released ?? release)
+          .catchError((Object _) {}),
     );
   }
 
@@ -556,6 +707,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   void _applySettings() {
     _syncSpatial();
     _session?.setWakeEnabled(_wakePreferencesLoaded && _settings.wakeLeo);
+    _syncWelcomeWake();
     unawaited(_showWakeHintOnce());
     _session?.setFeedbackPreferences(
       soundEffects: _settings.soundEffects,
@@ -571,6 +723,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   void _syncSnow() {
     _snowPaused.value = _overlay || _snowBackground || _snowPortrait;
     _syncSpatial();
+    _syncWelcomeWake();
   }
 
   @override
@@ -716,6 +869,16 @@ class _StepTrialPageState extends State<StepTrialPage>
             layout: layout,
             manualWake: _manualWake,
           ),
+        if (current == null && _manualWake)
+          Positioned.fromRect(
+            rect: _wakeBlank(layout.reading, MediaQuery.sizeOf(context).width),
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onLongPress: _beginWelcomeWakeHold,
+              onLongPressEnd: (_) => _endWelcomeWakeHold(submit: true),
+              onLongPressCancel: () => _endWelcomeWakeHold(submit: false),
+            ),
+          ),
         Positioned(
           top: MediaQuery.paddingOf(context).top + 12,
           right: layout.margin,
@@ -729,9 +892,20 @@ class _StepTrialPageState extends State<StepTrialPage>
   Widget build(BuildContext context) {
     final content = Scaffold(
       backgroundColor: Colors.transparent,
-      body: LayoutBuilder(
-        builder: (context, box) => _body(
-          LessonLayout(box.biggest, safe: MediaQuery.paddingOf(context)),
+      body: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) {
+          if (_wakePreferencesLoaded &&
+              _settings.spatialView &&
+              !_settings.spatialActive) {
+            unawaited(_settings.requestSpatialOnEntry());
+          }
+          if (!_manualWake) _syncWelcomeWake();
+        },
+        child: LayoutBuilder(
+          builder: (context, box) => _body(
+            LessonLayout(box.biggest, safe: MediaQuery.paddingOf(context)),
+          ),
         ),
       ),
     );
@@ -754,6 +928,7 @@ class _StepTrialPageState extends State<StepTrialPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_stopWelcomeWake());
     _catalogView.dispose();
     _session?.dispose();
     if (widget.classroomEffects == null) {
@@ -784,6 +959,9 @@ class _StepTrialPageState extends State<StepTrialPage>
     super.dispose();
   }
 }
+
+Rect _wakeBlank(Rect lane, double width) =>
+    Rect.fromLTRB(lane.right.clamp(0.0, width), lane.top, width, lane.bottom);
 
 class _LeoCanvasGestures extends StatefulWidget {
   const _LeoCanvasGestures({
@@ -1098,12 +1276,7 @@ class StepTrialPanel extends StatelessWidget {
                 session: session,
                 avatar: layout.avatarViewport,
                 manualWake: manualWake,
-                wakeBlank: Rect.fromLTRB(
-                  lane.right,
-                  lane.top,
-                  MediaQuery.sizeOf(context).width,
-                  lane.bottom,
-                ),
+                wakeBlank: _wakeBlank(lane, MediaQuery.sizeOf(context).width),
               ),
             ),
           ],

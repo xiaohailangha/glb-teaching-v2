@@ -47,6 +47,8 @@ class DoorLoginStage extends StatefulWidget {
     this.returningNickname,
     this.fastWelcome = false,
     this.sceneReady = true,
+    this.portalGradient,
+    this.mobileLite = false,
     this.errorText = '',
     this.busy = false,
   });
@@ -71,6 +73,13 @@ class DoorLoginStage extends StatefulWidget {
   /// open doorway keeps blowing colorful 3D letters outward as a living
   /// progress effect, and dives through the door immediately once true.
   final bool sceneReady;
+
+  /// Live time-of-day classic studio gradient used inside the portal doorway
+  /// and after crossing through, so entry blends seamlessly into the stage.
+  final LinearGradient? portalGradient;
+
+  /// Enables 30fps mobile pacing and lighter letter budget during 3D init.
+  final bool mobileLite;
   final String errorText;
   final bool busy;
 
@@ -91,9 +100,32 @@ class _DoorLoginStageState extends State<DoorLoginStage>
   );
 
   double _clockMs = 0;
+  double _frameBudgetMs = 0;
   Duration? _lastTick;
   int _lastActiveBar = 0;
   bool _arrivedFired = false;
+
+  static String _hexColor(Color c) {
+    final argb = c.toARGB32();
+    final rgb = (argb & 0x00FFFFFF).toRadixString(16).padLeft(6, '0');
+    return '#$rgb';
+  }
+
+  void _syncPortalVisuals() {
+    _engine.doorMobileLite = widget.mobileLite;
+    final g = widget.portalGradient;
+    if (g != null && g.colors.length >= 3) {
+      _engine.doorPortalColors = [
+        _hexColor(g.colors[0]),
+        _hexColor(g.colors[1]),
+        _hexColor(g.colors[2]),
+      ];
+      _engine.doorPortalStops =
+          (g.stops != null && g.stops!.length >= 3)
+          ? [g.stops![0], g.stops![1], g.stops![2]]
+          : const [0.0, 0.72, 1.0];
+    }
+  }
 
   static int _barForStep(DoorLoginStep step, {required bool fastWelcome}) {
     if (fastWelcome) return 4;
@@ -110,6 +142,7 @@ class _DoorLoginStageState extends State<DoorLoginStage>
   void initState() {
     super.initState();
     _engine.hostControlsSteps = true;
+    _syncPortalVisuals();
     _engine.play('door');
 
     _engine.doorPhoneEl.onFocus = (_) => _focusLater(widget.phoneFocus);
@@ -189,6 +222,10 @@ class _DoorLoginStageState extends State<DoorLoginStage>
       oldWidget.nicknameController.removeListener(_syncControllersToEngine);
       widget.nicknameController.addListener(_syncControllersToEngine);
     }
+    if (oldWidget.portalGradient != widget.portalGradient ||
+        oldWidget.mobileLite != widget.mobileLite) {
+      _syncPortalVisuals();
+    }
     if (oldWidget.step != widget.step ||
         oldWidget.fastWelcome != widget.fastWelcome ||
         oldWidget.sceneReady != widget.sceneReady ||
@@ -206,7 +243,13 @@ class _DoorLoginStageState extends State<DoorLoginStage>
     final prev = _lastTick;
     _lastTick = elapsed;
     if (prev != null) {
-      _clockMs += (elapsed - prev).inMicroseconds / 1000.0;
+      final deltaMs = (elapsed - prev).inMicroseconds / 1000.0;
+      _clockMs += deltaMs;
+      if (widget.mobileLite) {
+        _frameBudgetMs += deltaMs;
+        if (_frameBudgetMs < 32.0) return;
+        _frameBudgetMs = _frameBudgetMs % 32.0;
+      }
     }
     _repaint.value++;
   }
@@ -442,16 +485,17 @@ class _DoorLoginStageState extends State<DoorLoginStage>
             builder: (context, _) {
               final isDark = _engine.isDoorDark;
               final gradient = isDark
-                  ? const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF161926),
-                        Color(0xFF242636),
-                        Color(0xFF2E2C38),
-                      ],
-                      stops: [0.0, 0.68, 1.0],
-                    )
+                  ? (widget.portalGradient ??
+                        const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xFF161926),
+                            Color(0xFF242636),
+                            Color(0xFF2E2C38),
+                          ],
+                          stops: [0.0, 0.68, 1.0],
+                        ))
                   : const LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
