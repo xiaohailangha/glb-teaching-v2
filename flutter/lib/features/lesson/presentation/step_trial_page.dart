@@ -89,7 +89,7 @@ class _StepTrialPageState extends State<StepTrialPage>
       widget.auth.origin.resolve(
         const String.fromEnvironment(
           'SNOW_STEP_ROOT',
-          defaultValue: '/app/assets/lessons/',
+          defaultValue: '/content/',
         ),
       );
   late final _assetReader =
@@ -104,6 +104,9 @@ class _StepTrialPageState extends State<StepTrialPage>
   Map<String, dynamic> _openRetryPools = const {};
   TrialFeedbackDeck? _openRetryDeck;
   final _lessons = <String, Map<String, dynamic>>{};
+  final _lessonHashes = <String, String>{};
+  String _globalMaintenanceMessage = '';
+  DateTime? _catalogLoadedAt;
   TrialFeedbackDeck _addressDeck = TrialFeedbackDeck({});
   late TrialAddressCache _addressCache = TrialAddressCache(widget.auth);
   Future<void>? _addressRequest;
@@ -327,12 +330,17 @@ class _StepTrialPageState extends State<StepTrialPage>
     });
   }
 
-  Future<void> _loadCatalog() async {
+  bool _isPublishedEntry(Map<String, dynamic> entry) =>
+      entry['status'] != 'maintenance' &&
+      entry['url'] is String &&
+      entry['sha256'] is String;
+
+  Future<void> _loadCatalog({bool refreshIndex = false}) async {
     if (!mounted || _catalogView.value.loading) return;
     _showCatalog(loading: true);
     var error = '';
     try {
-      if (_catalog == null) {
+      if (_catalog == null || refreshIndex) {
         final index = jsonDecode(
           utf8.decode(await _assetReader.read('index.json')),
         ) as Map;
@@ -348,29 +356,51 @@ class _StepTrialPageState extends State<StepTrialPage>
             .map((entry) => entry['id'])
             .whereType<String>()
             .toSet();
-        if (entries.isEmpty ||
-            entries.length > 3 ||
-            entries.length != ids.length) {
+        if (entries.length > 1000 || entries.length != ids.length) {
           throw const FormatException();
         }
-        _openRetryPools = Map<String, dynamic>.from(
-          index['openRetryFeedback'] as Map? ?? {},
+        final gm = index['globalMaintenance'];
+        final gmEnabled = gm is Map && gm['enabled'] == true;
+        final gmText = gm is Map ? (gm['message'] as String?)?.trim() : null;
+        _globalMaintenanceMessage = gmEnabled
+            ? (gmText != null && gmText.isNotEmpty
+                  ? gmText
+                  : '课堂正在进行课程升级维护，请稍后再来练习。')
+            : '';
+        final nextPublishedHashes = <String, String>{
+          for (final entry in entries.where(_isPublishedEntry))
+            entry['id'] as String: entry['sha256'] as String,
+        };
+        _lessons.removeWhere(
+          (id, _) =>
+              !nextPublishedHashes.containsKey(id) ||
+              (_lessonHashes.containsKey(id) &&
+                  _lessonHashes[id] != nextPublishedHashes[id]),
         );
-        _openRetryDeck = TrialFeedbackDeck(_openRetryPools);
+        _lessonHashes.removeWhere((id, _) => !_lessons.containsKey(id));
+        if (index['openRetryFeedback'] is Map) {
+          _openRetryPools = Map<String, dynamic>.from(
+            index['openRetryFeedback'] as Map,
+          );
+          _openRetryDeck ??= TrialFeedbackDeck(_openRetryPools);
+        } else {
+          _openRetryDeck ??= TrialFeedbackDeck(_openRetryPools);
+        }
         _catalog = entries;
+        _catalogLoadedAt = DateTime.now();
         final descriptor = index['feedbackPools'];
         if (descriptor is Map) _feedbackDescriptor = descriptor;
       }
       _ensureFeedback();
       await _settingsReady;
       if (!mounted) return;
-      final entries = _catalog!;
+      final publishedEntries = _catalog!.where(_isPublishedEntry).toList();
       await Future.wait(
-        entries
+        publishedEntries
             .where((entry) => !_lessons.containsKey(entry['id']))
             .map(_loadCourse),
       );
-      if (_lessons.length < entries.length) {
+      if (_lessons.length < publishedEntries.length) {
         error = _lessons.isEmpty ? '课程暂时未能加载。' : '部分课程暂时未能加载。';
       }
     } catch (_) {
@@ -395,6 +425,7 @@ class _StepTrialPageState extends State<StepTrialPage>
       final id = entry['id'] as String;
       if (!mounted || lesson['id'] != id) return;
       _lessons[id] = lesson;
+      _lessonHashes[id] = hash;
       _showCatalog(loading: true);
       _prefetchAddress();
     } catch (_) {
@@ -605,6 +636,11 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   Future<void> _courses() => _withOverlay(() async {
     _prefetchAddress();
+    final loadedAt = _catalogLoadedAt;
+    if (loadedAt != null &&
+        DateTime.now().difference(loadedAt) > const Duration(seconds: 5)) {
+      unawaited(_loadCatalog(refreshIndex: true));
+    }
     try {
       await showDialog<void>(
         context: context,
@@ -632,6 +668,16 @@ class _StepTrialPageState extends State<StepTrialPage>
                           ),
                         ),
                         IconButton(
+                          tooltip: '刷新课程',
+                          onPressed: catalog.loading
+                              ? null
+                              : () => _loadCatalog(refreshIndex: true),
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            color: Colors.white70,
+                          ),
+                        ),
+                        IconButton(
                           tooltip: '关闭',
                           onPressed: () => Navigator.pop(dialogContext),
                           icon: const Icon(Icons.close, color: Colors.white70),
@@ -639,19 +685,69 @@ class _StepTrialPageState extends State<StepTrialPage>
                       ],
                     ),
                     const SizedBox(height: 10),
+                    if (_globalMaintenanceMessage.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          _globalMaintenanceMessage,
+                          style: const TextStyle(color: Color(0xFFEEE3AA)),
+                        ),
+                      ),
                     if (catalog.loading)
                       const Text(
                         '课程正在准备…',
                         style: TextStyle(color: Colors.white70),
                       ),
                     if (catalog.error.isNotEmpty) _catalogRetry(catalog.error),
+                    if (!catalog.loading &&
+                        catalog.error.isEmpty &&
+                        _globalMaintenanceMessage.isEmpty &&
+                        (_catalog?.isEmpty ?? true))
+                      const Text(
+                        '当前暂无开放课程。',
+                        style: TextStyle(color: Colors.white70),
+                      ),
                     Flexible(
                       child: SingleChildScrollView(
                         child: Column(
                           children: [
                             for (final entry
                                 in _catalog ?? const <Map<String, dynamic>>[])
-                              if (_lessons.containsKey(entry['id']))
+                              if (entry['status'] == 'maintenance')
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  enabled: false,
+                                  title: Text(
+                                    entry['title'] as String? ??
+                                        entry['id'] as String? ??
+                                        '',
+                                    style: const TextStyle(
+                                      color: Colors.white54,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    ((entry['maintenanceMessage'] as String?)
+                                                ?.trim()
+                                                .isNotEmpty ==
+                                            true)
+                                        ? (entry['maintenanceMessage']
+                                                  as String)
+                                              .trim()
+                                        : '课程正在升级维护，请稍后再来。',
+                                    style: const TextStyle(
+                                      color: Color(0xFFEEE3AA),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  trailing: const Text(
+                                    '维护中',
+                                    style: TextStyle(
+                                      color: Color(0xFFEEE3AA),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                )
+                              else if (_lessons.containsKey(entry['id']))
                                 ListTile(
                                   contentPadding: EdgeInsets.zero,
                                   selected: _session?.courseId == entry['id'],
@@ -787,7 +883,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       Text(error, style: const TextStyle(color: Colors.white70)),
-      TextButton(onPressed: _loadCatalog, child: const Text('重试加载')),
+      TextButton(onPressed: () => _loadCatalog(), child: const Text('重试加载')),
     ],
   );
 
@@ -821,6 +917,16 @@ class _StepTrialPageState extends State<StepTrialPage>
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  if (_globalMaintenanceMessage.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      _globalMaintenanceMessage,
+                      style: const TextStyle(
+                        color: Color(0xFFEEE3AA),
+                        fontSize: 15,
+                      ),
+                    ),
+                  ],
                   if (_catalogView.value.error.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     _catalogRetry(_catalogView.value.error),

@@ -81,7 +81,7 @@ class _TrialFiles {
       final fullPath = request.url.path;
       if (fullPath.endsWith('/trial-wake') && wake != null)
         return wake(request);
-      const root = '/app/assets/lessons/';
+      const root = '/content/';
       if (!fullPath.startsWith(root)) return http.Response('{}', 404);
       final path = fullPath.substring(root.length);
       final attempt = requests.update(path, (n) => n + 1, ifAbsent: () => 1);
@@ -257,6 +257,68 @@ void main() {
       expect(files.requests[feedback], 2);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'dynamic catalog supports >3 courses, maintenance status, and hot refresh without app rebuild',
+    (tester) async {
+      final files = _TrialFiles()..seed();
+      final indexMap = jsonDecode(utf8.decode(files.files['index.json']!))
+          as Map<String, dynamic>;
+      final lessons = List<Map<String, dynamic>>.from(
+        (indexMap['lessons'] as List).map((e) => Map<String, dynamic>.from(e as Map)),
+      );
+      lessons.add({
+        'id': 'U03-01',
+        'title': '维护课样板',
+        'status': 'maintenance',
+        'maintenanceMessage': '本课语音正在升级',
+      });
+      files.add('index.json', {...indexMap, 'lessons': lessons});
+
+      final auth = files.api();
+      await _mount(tester, auth);
+      await _openCourses(tester);
+      expect(find.text('部分课程暂时未能加载。'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'U01-01'), findsOneWidget);
+      expect(find.text('维护课样板'), findsOneWidget);
+      expect(find.text('维护中'), findsOneWidget);
+      expect(find.text('本课语音正在升级'), findsOneWidget);
+
+      // Hot-publish a 4th & 5th live course on the content server
+      for (final id in ['U04-01', 'U04-02']) {
+        lessons.add({
+          ...files.add('lessons/$id.json', {
+            'schema': 'snow-speaks.step-lesson/1',
+            'id': id,
+            'title': '新发课$id',
+            'steps': [
+              {
+                'id': 's1',
+                'board': {'en': 'Hi.'},
+                'practice': {'mode': 'repeat', 'target': 'Hi.'},
+              },
+            ],
+          }),
+          'id': id,
+          'title': '新发课$id',
+          'status': 'published',
+          'url': 'lessons/$id.json',
+        });
+      }
+      files.add('index.json', {
+        ...indexMap,
+        'globalMaintenance': {'enabled': true, 'message': '今晚23点例行升级'},
+        'lessons': lessons,
+      });
+
+      await tester.tap(find.byTooltip('刷新课程'));
+      await tester.pumpAndSettle();
+      expect(find.text('新发课U04-01'), findsOneWidget);
+      expect(find.text('新发课U04-02'), findsOneWidget);
+      expect(find.text('今晚23点例行升级'), findsAtLeastNWidgets(1));
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

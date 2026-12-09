@@ -61,7 +61,7 @@ void main() {
     skip: !const bool.fromEnvironment('SNOW_STEP_TRIAL', defaultValue: true),
   );
 
-  for (final courseCount in [1, 3]) {
+  for (final courseCount in [1, 3, 5]) {
     testWidgets(
       'returning trial login opens a $courseCount-course trial without touching formal history',
       (tester) async {
@@ -106,7 +106,7 @@ void main() {
               ],
             }),
           );
-          files['/app/assets/lessons/lessons/$id.json'] = bytes;
+          files['/content/lessons/$id.json'] = bytes;
           entries.add({
             'id': id,
             'title': '样板课$i',

@@ -22,15 +22,6 @@ try {
         & ./tools/flutter-scene.ps1 build web --release --no-pub --base-href=/app/ --no-web-resources-cdn --no-wasm-dry-run "--output=$candidate"
         if ($LASTEXITCODE -ne 0) { throw 'Flutter build failed' }
 
-        $stepMediaSource = Resolve-Path -LiteralPath (Join-Path (Split-Path -Parent (Get-Location)) 'leo-speak-media\public')
-        $stepMediaDest = Join-Path $candidate 'assets\lessons'
-        New-Item -ItemType Directory -Path $stepMediaDest -Force | Out-Null
-        Copy-Item -Path (Join-Path $stepMediaSource.ProviderPath '*') -Destination $stepMediaDest -Recurse -Force
-        if (-not (Test-Path -LiteralPath (Join-Path $stepMediaDest 'index.json')) -or
-            -not (Test-Path -LiteralPath (Join-Path $stepMediaDest 'feedback-pools.json'))) {
-            throw 'Leo Speak 3-lesson media staging failed'
-        }
-
         if (Test-Path -LiteralPath $webOutput) {
             Get-ChildItem -LiteralPath $webOutput -File -Filter 'index.*.html' |
                 Where-Object { $_.Name -match '^index\.[a-f0-9]{16}\.html$' } |
