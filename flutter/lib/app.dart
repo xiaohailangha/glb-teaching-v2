@@ -8,7 +8,7 @@ class SnowSpeaksApp extends StatelessWidget {
   const SnowSpeaksApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Snow Speaks · 开口说英语',
+    title: 'Leo Speak · 开口说英语',
     debugShowCheckedModeBanner: false,
     scrollBehavior: const MaterialScrollBehavior().copyWith(scrollbars: false),
     theme: ThemeData(

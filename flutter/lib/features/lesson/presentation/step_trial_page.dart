@@ -30,7 +30,7 @@ import '../application/step_asset_reader.dart';
 import '../application/step_player.dart';
 import '../application/trial_feedback_bank.dart';
 import '../application/trial_atmosphere.dart';
-import 'guided_classroom_panel.dart' show GuidedModelAnswerText;
+import 'guided_model_answer_text.dart' show GuidedModelAnswerText;
 import 'ipa_text.dart';
 import 'landscape_classroom.dart';
 import 'learning_text.dart';

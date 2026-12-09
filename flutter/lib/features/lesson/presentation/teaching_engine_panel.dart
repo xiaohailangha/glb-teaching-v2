@@ -10,7 +10,6 @@ import '../application/guided_track_controller.dart';
 import '../domain/ipa_units.dart';
 import 'ipa_text.dart';
 import 'learning_text.dart';
-import 'teaching_objects.dart';
 import 'trial_presentation.dart';
 
 const _mint = Color(0xFFBDE5DD), _amber = Color(0xFFFFD4A3);
@@ -387,10 +386,8 @@ class TeachingEnginePanel extends StatelessWidget {
     final notes = items.where((b) => b['kind'] == 'note').toList();
     for (final item in items) {
       final kind = item['kind'];
-      if (kind == 'note') continue;
-      if (kind == 'objects') {
-        add(TeachingObjects(block: item, size: t.compact ? 68 : 94 * t.scale));
-      } else if (kind == 'pronunciations') {
+      if (kind == 'note' || kind == 'objects') continue;
+      if (kind == 'pronunciations') {
         add(focusGroup(item, notes, t));
       } else if (kind == 'pair') {
         add(pair(item, t), section: true);
@@ -506,10 +503,6 @@ class TeachingEnginePanel extends StatelessWidget {
           ? t.headerRow + t.gap + 1.5 + (c.reviewPage == 0 ? 10 : 13)
           : t.header;
       final board = card?['board'] as List? ?? const [];
-      final objectScene =
-          card?['repair'] == null &&
-          board.length == 1 &&
-          board.first['kind'] == 'objects';
       if (c is! LessonSession) configureVocabulary(context, box.biggest, c);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -570,9 +563,7 @@ class TeachingEnginePanel extends StatelessWidget {
                     summaryReview: summaryReview,
                   )
                 : Align(
-                    alignment: objectScene
-                        ? Alignment.center
-                        : Alignment.topLeft,
+                    alignment: Alignment.topLeft,
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(
                         'board-entrance-${card['id']}-${card['repair'] != null}',
@@ -597,15 +588,6 @@ class TeachingEnginePanel extends StatelessWidget {
                         children: [
                           if (card['repair'] != null)
                             repairView(card, t)
-                          else if (objectScene)
-                            TeachingObjects(
-                              block: board.first,
-                              centered: true,
-                              size: math.min(
-                                (box.maxHeight - t.header) * .76,
-                                math.min(box.maxWidth * .35, 228.0),
-                              ),
-                            )
                           else
                             ...blocks(board, t),
                         ],

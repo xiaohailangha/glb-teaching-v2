@@ -1792,7 +1792,7 @@ mixin DoorMode on EggEngineBase {
         ctx.font = '500 14px "SF Mono", Menlo, Consolas, monospace';
         ctx.fillStyle = isDark ? 'rgba(138,198,255,0.42)' : 'rgba(98,164,224,0.58)';
         ctx.fillText('When words open the door,', 0, 15);
-        ctx.fillText('Snow Speaks.', 0, 35);
+        ctx.fillText('Leo Speak.', 0, 35);
         ctx.restore();
       }
 

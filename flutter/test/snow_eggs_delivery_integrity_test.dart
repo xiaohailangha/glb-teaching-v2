@@ -50,7 +50,7 @@ void main() {
     'lib/core/snow_eggs/door_stage.dart':
         'f36381f9ec280b9a60b26749a98acfe85635cac2d61c295f84e3976aec815fd7',
     'lib/core/snow_eggs/src/modes/door.dart':
-        'f0f7bb0d7d867276455e60463ce12fe42da0cdc0182ace25b1c39385941d05af',
+        '21810f410af0b0b99974da8b5dc5f50c0a91babe01c47583b67d9da80aa09189',
     'lib/core/snow_eggs/src/modes/firework.dart':
         '84ea484aabdbe8631a81f2b176307f86cf4ead988d00cfbb6689b832b96c1425',
     'lib/core/avatar/scene/trial_spatial_view.dart':
