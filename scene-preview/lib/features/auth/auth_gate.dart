@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../lesson/presentation/lesson_page.dart';
 import '../lesson/presentation/step_trial_page.dart';
 import '../../core/avatar/scene/trial_spatial_view.dart';
 import '../lesson/application/trial_atmosphere.dart';
@@ -525,7 +524,7 @@ class _AuthGateState extends State<AuthGate> {
                           : null,
                     ),
                   ),
-                if (inLesson && _stepTrial)
+                if (inLesson)
                   StepTrialPage(
                     key: ValueKey(user?.id ?? 'guest'),
                     account: user,
@@ -536,14 +535,6 @@ class _AuthGateState extends State<AuthGate> {
                     weather: _trialWeather,
                     spatialView: _trialSpatial,
                     classroomEffects: _trialEffects,
-                  ),
-                if (inLesson && !_stepTrial)
-                  LessonPage(
-                    key: ValueKey(user?.id ?? 'guest'),
-                    account: user,
-                    auth: api,
-                    onLeave: _leave,
-                    sharedController: shared,
                   ),
               ],
             ),

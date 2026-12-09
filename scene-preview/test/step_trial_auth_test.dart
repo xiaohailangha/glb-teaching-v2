@@ -13,7 +13,6 @@ import 'package:snow_speaks/features/auth/auth_api.dart';
 import 'package:snow_speaks/features/auth/auth_gate.dart';
 import 'package:snow_speaks/features/auth/door_login_stage.dart';
 import 'package:snow_speaks/features/lesson/domain/course_catalog.dart';
-import 'package:snow_speaks/features/lesson/presentation/lesson_page.dart';
 import 'package:snow_speaks/features/lesson/presentation/step_trial_page.dart';
 
 void main() {
@@ -158,7 +157,6 @@ void main() {
           await tester.pump(const Duration(milliseconds: 250));
         }
         expect(find.byType(StepTrialPage), findsOneWidget);
-        expect(find.byType(LessonPage), findsNothing);
         expect(find.byTooltip('课程'), findsOneWidget);
         expect(find.byTooltip('设置'), findsOneWidget);
         await tester.tap(find.byTooltip('课程'));
