@@ -31,17 +31,18 @@ void main() {
     expect(parseTrialStudioTimeMode('night'), TrialStudioTimeMode.night);
   });
 
-  test('AppSettings persists studioTimeMode and emits it in command', () async {
-    SharedPreferences.setMockInitialValues({});
+  test('AppSettings keeps studioTimeMode fixed to automatic clock', () async {
+    SharedPreferences.setMockInitialValues({'trial.studioTimeMode': 'evening'});
     final settings = AppSettings();
+    await settings.load();
     expect(settings.studioTimeMode, TrialStudioTimeMode.auto);
     await settings.update(studioTimeMode: TrialStudioTimeMode.evening);
-    expect(settings.studioTimeMode, TrialStudioTimeMode.evening);
-    expect(settings.command['studioTimeMode'], 'evening');
+    expect(settings.studioTimeMode, TrialStudioTimeMode.auto);
+    expect(settings.command['studioTimeMode'], 'auto');
 
     final reloaded = AppSettings();
     await reloaded.load();
-    expect(reloaded.studioTimeMode, TrialStudioTimeMode.evening);
+    expect(reloaded.studioTimeMode, TrialStudioTimeMode.auto);
   });
 
   test('TrialReaction partitions Blink + EmotionBlink <= 1.0 on all motions', () {

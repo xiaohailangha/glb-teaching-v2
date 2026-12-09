@@ -280,7 +280,8 @@ class _AvatarViewState extends State<AvatarView>
     ValueListenable<WeatherAtmosphereMode>? weather,
     Widget stage,
   ) {
-    if (weather == null || !const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
+    if (weather == null ||
+        !const bool.fromEnvironment('SNOW_STEP_TRIAL', defaultValue: true)) {
       return DecoratedBox(
         decoration: BoxDecoration(gradient: _studioGradient),
         child: stage,

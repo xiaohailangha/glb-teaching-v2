@@ -69,7 +69,7 @@ void main() {
     'lib/core/avatar/scene/trial_reaction.dart':
         'a4651f04316849cd4e1ee99694200f54de684443409ba08567205e2ad6fc760e',
     'test/trial_studio_time_and_blink_test.dart':
-        'a7fdfc5c968fe33e224ca02747d6a63869ae2fb76da03228fa6d95be41236fda',
+        '86a8f9d63755b038bf047b8bec294b490680793967523591ade5460557db66fd',
   };
   for (final entry in studioAndBlink.entries) {
     test('V49 delivery preserves ${entry.key} byte for byte', () async {

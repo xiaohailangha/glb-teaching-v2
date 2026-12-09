@@ -497,7 +497,7 @@ class LessonController extends ChangeNotifier {
   };
   void setRenderSettings(Map<String, Object?> value) {
     _renderSettings = Map.of(value);
-    if (const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
+    if (const bool.fromEnvironment('SNOW_STEP_TRIAL', defaultValue: true)) {
       if (value['studioTimeMode'] case final String raw) {
         studioTimeMode.value = parseTrialStudioTimeMode(raw);
       }

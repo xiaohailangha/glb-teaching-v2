@@ -114,42 +114,9 @@ void main() {
       );
       expect(store.containsKey('trial.studioTimeMode'), false);
       expect(settings.studioTimeMode, TrialStudioTimeMode.auto);
-      final studioHeading = find.text('画室时段');
-      if (const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
-        expect(studioHeading, findsOneWidget);
-        await tester.ensureVisible(studioHeading);
-        await tester.pumpAndSettle();
-        Finder card(TrialStudioTimeMode mode) =>
-            find.byKey(ValueKey('studio-time-${mode.name}'));
-        for (final mode in TrialStudioTimeMode.values) {
-          expect(card(mode), findsOneWidget);
-          expect(tester.getSize(card(mode)).height, 40);
-        }
-        final auto = tester.getRect(card(TrialStudioTimeMode.auto));
-        final morning = tester.getRect(card(TrialStudioTimeMode.morning));
-        final day = tester.getRect(card(TrialStudioTimeMode.day));
-        final evening = tester.getRect(card(TrialStudioTimeMode.evening));
-        final night = tester.getRect(card(TrialStudioTimeMode.night));
-        expect(auto.left, morning.left);
-        expect(auto.right, day.right);
-        expect(auto.bottom, lessThan(morning.top));
-        expect(morning.top, day.top);
-        expect(evening.top, night.top);
-        expect(morning.left, evening.left);
-        expect(day.left, night.left);
-        expect(morning.bottom, lessThan(evening.top));
-        for (final mode in [
-          ...TrialStudioTimeMode.values.skip(1),
-          TrialStudioTimeMode.auto,
-        ]) {
-          await tester.ensureVisible(card(mode));
-          await tester.tap(card(mode));
-          await tester.pumpAndSettle();
-          expect(settings.studioTimeMode, mode);
-          expect(store.getString('trial.studioTimeMode'), mode.name);
-        }
-      } else {
-        expect(studioHeading, findsNothing);
+      expect(find.text('画室时段'), findsNothing);
+      for (final mode in TrialStudioTimeMode.values) {
+        expect(find.byKey(ValueKey('studio-time-${mode.name}')), findsNothing);
       }
       expect(find.textContaining('Flutter Scene'), findsNothing);
       expect(find.text('重新连接麦克风'), findsNothing);

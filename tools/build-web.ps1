@@ -22,8 +22,14 @@ try {
         & ./tools/flutter-scene.ps1 build web --release --no-pub --base-href=/scene/ --no-web-resources-cdn --no-wasm-dry-run "--output=$candidate"
         if ($LASTEXITCODE -ne 0) { throw 'Flutter build failed' }
 
-        & node tools/stage-formal-media.mjs $candidate
-        if ($LASTEXITCODE -ne 0) { throw 'Canonical formal media staging failed' }
+        $stepMediaSource = Resolve-Path -LiteralPath (Join-Path (Split-Path -Parent (Get-Location)) 'media\trial-releases\step-trial-20261201-v50\media')
+        $stepMediaDest = Join-Path $candidate 'assets\step-trial'
+        New-Item -ItemType Directory -Path $stepMediaDest -Force | Out-Null
+        Copy-Item -Path (Join-Path $stepMediaSource.ProviderPath '*') -Destination $stepMediaDest -Recurse -Force
+        if (-not (Test-Path -LiteralPath (Join-Path $stepMediaDest 'index.json')) -or
+            -not (Test-Path -LiteralPath (Join-Path $stepMediaDest 'feedback-pools.json'))) {
+            throw 'V50 3-lesson step media staging failed'
+        }
 
         if (Test-Path -LiteralPath $webOutput) {
             Get-ChildItem -LiteralPath $webOutput -File -Filter 'index.*.html' |

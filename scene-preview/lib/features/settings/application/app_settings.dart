@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/avatar/scene/render_budget.dart';
 import '../../../core/avatar/trial_studio_light.dart'
-    show TrialStudioTimeMode, parseTrialStudioTimeMode;
+    show TrialStudioTimeMode;
 
 enum RenderPreset { high, medium, low }
 
@@ -114,9 +114,7 @@ class AppSettings extends ChangeNotifier {
           RenderPreset.values.where((p) => p.name == saved).firstOrNull ??
           (isMobileBrowser ? RenderPreset.medium : RenderPreset.high);
       adaptive = store.getBool('render.adaptive') ?? true;
-      studioTimeMode = parseTrialStudioTimeMode(
-        store.getString(studioTimeModeKey),
-      );
+      studioTimeMode = TrialStudioTimeMode.auto;
       showCaptions = store.getBool('lesson.showCaptions') ?? true;
       soundEffects = store.getBool('lesson.soundEffects') ?? true;
       haptics = store.getBool('lesson.haptics') ?? true;
@@ -141,7 +139,7 @@ class AppSettings extends ChangeNotifier {
   }) async {
     preset = quality ?? preset;
     adaptive = automatic ?? adaptive;
-    this.studioTimeMode = studioTimeMode ?? this.studioTimeMode;
+    this.studioTimeMode = TrialStudioTimeMode.auto;
     showCaptions = captions ?? showCaptions;
     this.soundEffects = soundEffects ?? this.soundEffects;
     this.haptics = haptics ?? this.haptics;
@@ -173,17 +171,13 @@ class AppSettings extends ChangeNotifier {
             spatial == null ||
             requestSpatialPermission == null ||
             await store.setBool('lesson.spatialView', spatial);
-        final savedStudioTime =
-            studioTimeMode == null ||
-            await store.setString(studioTimeModeKey, studioTimeMode.name);
         if (!saved ||
             !savedAuto ||
             !savedCaptions ||
             !savedSounds ||
             !savedHaptics ||
             !savedWake ||
-            !savedSpatial ||
-            !savedStudioTime) {
+            !savedSpatial) {
           throw StateError('save failed');
         }
       } catch (_) {

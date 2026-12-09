@@ -81,7 +81,7 @@ class _TrialFiles {
       final fullPath = request.url.path;
       if (fullPath.endsWith('/trial-wake') && wake != null)
         return wake(request);
-      const root = '/scene/step-trial/assets/step-trial/';
+      const root = '/scene/assets/step-trial/';
       if (!fullPath.startsWith(root)) return http.Response('{}', 404);
       final path = fullPath.substring(root.length);
       final attempt = requests.update(path, (n) => n + 1, ifAbsent: () => 1);

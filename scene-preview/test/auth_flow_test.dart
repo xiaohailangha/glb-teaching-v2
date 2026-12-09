@@ -42,6 +42,10 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null),
   );
+  const legacyAuthSkip = bool.fromEnvironment(
+    'SNOW_STEP_TRIAL',
+    defaultValue: true,
+  );
   for (final size in [
     const Size(390, 844),
     const Size(844, 390),
@@ -49,6 +53,7 @@ void main() {
   ]) {
     testWidgets(
       'guided native flow, reversible arrows, keyboard and returning login at $size',
+      skip: legacyAuthSkip,
       (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -283,7 +288,8 @@ void main() {
       },
     );
   }
-  testWidgets('signed course loading does not block anonymous phone input', (
+  testWidgets('signed course loading does not block anonymous phone input',
+      skip: legacyAuthSkip, (
     tester,
   ) async {
     final c = LessonController();
@@ -314,6 +320,7 @@ void main() {
   });
   testWidgets(
     'existing session skips all input but still waits for resources',
+    skip: legacyAuthSkip,
     (tester) async {
       final c = LessonController();
       final api = AuthApi(

@@ -38,40 +38,38 @@ void main() {
     resource.client.close();
   });
 
-  for (final period in TrialStudioTime.values) {
-    testWidgets(
-      'entry door uses the saved classic studio ${period.name} gradient',
-      (tester) async {
-        SharedPreferences.setMockInitialValues({
-          'trial.studioTimeMode': period.name,
-        });
-        final api = AuthApi(
-          origin: Uri.parse('https://example.test'),
-          client: MockClient((_) async => http.Response('{}', 200)),
-        );
-        addTearDown(api.dispose);
-        await tester.pumpWidget(
-          MaterialApp(home: AuthGate(api: api, prepareScene: false)),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-        final stage = tester.widget<DoorLoginStage>(
-          find.byType(DoorLoginStage),
-        );
-        expect(stage.portalGradient, trialStudioGradient(12, preview: period));
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-      skip: !const bool.fromEnvironment('SNOW_STEP_TRIAL'),
-    );
-  }
+  testWidgets(
+    'entry door ignores stale saved studioTimeMode and uses live local-clock gradient',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'trial.studioTimeMode': 'night',
+      });
+      final api = AuthApi(
+        origin: Uri.parse('https://example.test'),
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+      addTearDown(api.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: AuthGate(api: api, prepareScene: false)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final stage = tester.widget<DoorLoginStage>(
+        find.byType(DoorLoginStage),
+      );
+      expect(stage.portalGradient, trialStudioGradient(DateTime.now().hour));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    skip: !const bool.fromEnvironment('SNOW_STEP_TRIAL', defaultValue: true),
+  );
 
   for (final courseCount in [1, 3]) {
     testWidgets(
       'returning trial login opens a $courseCount-course trial without touching formal history',
       (tester) async {
         expect(
-          const bool.fromEnvironment('SNOW_STEP_TRIAL'),
+          const bool.fromEnvironment('SNOW_STEP_TRIAL', defaultValue: true),
           true,
-          reason: 'Run with --dart-define=SNOW_STEP_TRIAL=true',
+          reason: 'Formal /scene/ defaults SNOW_STEP_TRIAL to true',
         );
         tester.view.physicalSize = const Size(844, 390);
         tester.view.devicePixelRatio = 1;
@@ -109,7 +107,7 @@ void main() {
               ],
             }),
           );
-          files['/scene/step-trial/assets/step-trial/lessons/$id.json'] = bytes;
+          files['/scene/assets/step-trial/lessons/$id.json'] = bytes;
           entries.add({
             'id': id,
             'title': '样板课$i',
@@ -177,16 +175,19 @@ void main() {
         );
         final preferences = await SharedPreferences.getInstance();
         expect(preferences.getString(historyKey), history);
+        expect(find.byTooltip('彩蛋'), findsNothing);
+        expect(find.byTooltip('课程'), findsOneWidget);
+        expect(find.byTooltip('设置'), findsOneWidget);
         expect(preferences.getBool('formal723-local-history-reset'), isNull);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
         api.dispose();
       },
-      skip: !const bool.fromEnvironment('SNOW_STEP_TRIAL'),
+      skip: !const bool.fromEnvironment('SNOW_STEP_TRIAL', defaultValue: true),
     );
   }
 
-  const trial = bool.fromEnvironment('SNOW_STEP_TRIAL');
+  const trial = bool.fromEnvironment('SNOW_STEP_TRIAL', defaultValue: true);
   testWidgets('slow restore starts the phone shard assembly exactly once', (
     tester,
   ) async {

@@ -69,10 +69,13 @@ class SceneRuntime extends ChangeNotifier {
   SceneRuntime(
     this.controller, {
     this.presentStage,
-    this.centeredTrial = const bool.fromEnvironment('SNOW_STEP_TRIAL'),
+    this.centeredTrial = const bool.fromEnvironment(
+      'SNOW_STEP_TRIAL',
+      defaultValue: true,
+    ),
     this.feedbackDelay = const Duration(milliseconds: 1900),
   }) {
-    if (const bool.fromEnvironment('SNOW_STEP_TRIAL')) {
+    if (const bool.fromEnvironment('SNOW_STEP_TRIAL', defaultValue: true)) {
       unawaited(warmTrialVadResources());
     }
     if (presentStage == null) scene = _measuredScene();
