@@ -1,6 +1,6 @@
 param(
     [switch]$Dart,
-    [string]$WorkingDirectory = 'scene-preview',
+    [string]$WorkingDirectory = 'flutter',
     [Parameter(Position=0,ValueFromRemainingArguments=$true)][string[]]$FlutterArgs
 )
 $ErrorActionPreference = 'Stop'

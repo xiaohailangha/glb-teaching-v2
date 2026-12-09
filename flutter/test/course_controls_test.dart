@@ -1,0 +1,86 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:leo_speak/features/lesson/application/lesson_controller.dart';
+import 'package:leo_speak/features/lesson/domain/course_lexicon.dart';
+import 'package:leo_speak/features/lesson/domain/ipa_sounds.dart';
+import 'package:leo_speak/features/lesson/domain/pronunciation_feedback.dart';
+import 'package:leo_speak/features/lesson/presentation/ipa_text.dart';
+import 'package:leo_speak/features/lesson/presentation/lesson_navigation.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'all course and explanation IPA sounds resolve to independent recordings',
+    () {
+      final pack = jsonDecode(
+        File('test/fixtures/content/phonetic-reference.json')
+            .readAsStringSync(),
+      ) as Map;
+      final units = pack['assets'] as Map;
+      final transcriptions = jsonDecode(
+        File('test/fixtures/content/standard-ipa.json').readAsStringSync(),
+      ) as List;
+      final texts = [
+        ...courseLexicon.values.map((v) => v.ipa),
+        ...wordGuide.values,
+        ...phoneNames.values.map((s) => '/$s/'),
+        ...transcriptions.cast<String>(),
+      ];
+      final sounds = ipaSounds.keys.toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+      for (final text in texts) {
+        for (final match in RegExp(r'/[^/\n]+/').allMatches(text)) {
+          var body = match[0]!.replaceAll(RegExp(r'[/ˈˌ. ]'), '');
+          while (body.isNotEmpty) {
+            final matches = sounds.where(body.startsWith);
+            expect(matches, isNotEmpty, reason: body);
+            final symbol = matches.first,
+                unit = units['phoneme_${ipaSounds[symbol]}'];
+            expect(unit['source']['language'], 'en-GB');
+            expect(unit['source']['publisher'], 'Cambridge Dictionary');
+            expect(unit['source']['recordingType'], 'human-isolated-phoneme');
+            body = body.substring(symbol.length);
+          }
+        }
+      }
+    },
+  );
+  testWidgets(
+    'explanation IPA is tappable, diphthongs remain intact, arrows have no button chrome',
+    (tester) async {
+      final c = LessonController()
+        ..ready = true
+        ..courseMode = true
+        ..coursePosition = 4;
+      final commands = <Map<String, Object?>>[];
+      c.attach(commands.add);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                IpaText('听 /aɪ/、/eɪ/ 和 /ən/。', controller: c),
+                LessonNavigation(controller: c),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('aɪ'));
+      expect(commands.last['clip'], 'phoneme_ay');
+      expect(commands.last['type'], 'course-sound');
+      expect(find.text('a'), findsNothing);
+      expect(find.text('ɪ'), findsNothing);
+      await tester.tap(find.byIcon(Icons.east_rounded));
+      expect(commands.last['direction'], 1);
+      await tester.tap(find.byIcon(Icons.west_rounded));
+      expect(commands.last['direction'], -1);
+      expect(find.byType(ElevatedButton), findsNothing);
+      expect(find.byType(IconButton), findsNothing);
+      c.dispose();
+    },
+  );
+}

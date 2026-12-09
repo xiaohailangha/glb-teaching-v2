@@ -19,16 +19,16 @@ try {
     try {
         & ./tools/flutter-scene.ps1 pub get
         if ($LASTEXITCODE -ne 0) { throw 'Flutter dependencies failed' }
-        & ./tools/flutter-scene.ps1 build web --release --no-pub --base-href=/scene/ --no-web-resources-cdn --no-wasm-dry-run "--output=$candidate"
+        & ./tools/flutter-scene.ps1 build web --release --no-pub --base-href=/app/ --no-web-resources-cdn --no-wasm-dry-run "--output=$candidate"
         if ($LASTEXITCODE -ne 0) { throw 'Flutter build failed' }
 
-        $stepMediaSource = Resolve-Path -LiteralPath (Join-Path (Split-Path -Parent (Get-Location)) 'media\trial-releases\step-trial-20261201-v50\media')
-        $stepMediaDest = Join-Path $candidate 'assets\step-trial'
+        $stepMediaSource = Resolve-Path -LiteralPath (Join-Path (Split-Path -Parent (Get-Location)) 'leo-speak-media\trial-releases\step-trial-20261201-v50\media')
+        $stepMediaDest = Join-Path $candidate 'assets\lessons'
         New-Item -ItemType Directory -Path $stepMediaDest -Force | Out-Null
         Copy-Item -Path (Join-Path $stepMediaSource.ProviderPath '*') -Destination $stepMediaDest -Recurse -Force
         if (-not (Test-Path -LiteralPath (Join-Path $stepMediaDest 'index.json')) -or
             -not (Test-Path -LiteralPath (Join-Path $stepMediaDest 'feedback-pools.json'))) {
-            throw 'V50 3-lesson step media staging failed'
+            throw 'Leo Speak 3-lesson media staging failed'
         }
 
         if (Test-Path -LiteralPath $webOutput) {
@@ -36,7 +36,7 @@ try {
                 Where-Object { $_.Name -match '^index\.[a-f0-9]{16}\.html$' } |
                 ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $candidate }
         }
-        & node tools/package-scene-web.mjs scene-preview $candidate
+        & node tools/package-scene-web.mjs flutter $candidate
         if ($LASTEXITCODE -ne 0) { throw 'Web packaging failed' }
 
         if (Test-Path -LiteralPath $webOutput) {

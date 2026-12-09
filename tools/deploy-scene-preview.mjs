@@ -15,7 +15,8 @@ const uploaded='/root/snow-scene-preview-'+Date.now()+'.tar.gz';
 await upload([[archive,uploaded]]);
 console.log(await remote(`#!/bin/bash
 set -eu
-webroot=/opt/glb-teaching/build/web/scene
+webroot=/opt/glb-teaching/build/web/app
+mkdir -p "$webroot"
 stage=$(mktemp -d /opt/snow-scene-preview-XXXXXX)
 backup=/opt/snow-scene-preview-backup-$(date +%s)
 tar -xzf ${uploaded} -C "$stage"
@@ -25,8 +26,8 @@ rollback() { cp -a "$backup/web/." "$webroot/"; }
 trap rollback ERR
 cp -a "$stage/"* "$webroot/"
 chown -R glbapp:glbapp "$webroot"
-curl -fsS https://www.pillrill.com/scene/ | grep -Fq "${release.bootstrapFile}"
-curl -fsS https://www.pillrill.com/scene/scene-release.json | grep -Fq "${release.mainSha256}"
+curl -fsS https://www.pillrill.com/app/ | grep -Fq "${release.bootstrapFile}"
+curl -fsS https://www.pillrill.com/app/scene-release.json | grep -Fq "${release.mainSha256}"
 trap - ERR
 printf 'Published scene-preview. Backup: %s\n' "$backup"
 `,'snow-scene-preview-deploy'));

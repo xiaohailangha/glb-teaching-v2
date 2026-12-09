@@ -7,7 +7,7 @@ import {gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {webOutput} from './local-paths.mjs';
 
-export function packageSceneWeb(app,revision,dir=path.join(app,'build/web'),baseHref='/scene/'){
+export function packageSceneWeb(app,revision,dir=path.join(app,'build/web'),baseHref='/app/'){
  const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
  const main=fs.readFileSync(path.join(dir,'main.dart.js')),mainSha256=hash(main);
  const mainFile=`main.${mainSha256.slice(0,16)}.dart.js`;
@@ -53,7 +53,7 @@ export function packageSceneWeb(app,revision,dir=path.join(app,'build/web'),base
  return {...release,bootstrapFile,indexFile};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const app=process.argv[2]||fileURLToPath(new URL('../scene-preview',import.meta.url));
+ const app=process.argv[2]||fileURLToPath(new URL('../flutter',import.meta.url));
  const revision=JSON.parse(fs.readFileSync(new URL('../release.json',import.meta.url))).revision;
  const dir=process.argv[3]||(!process.argv[2]?webOutput:undefined);
  console.log(JSON.stringify(packageSceneWeb(path.resolve(app),revision,dir)));
