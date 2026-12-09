@@ -15,7 +15,7 @@ const uploaded='/root/snow-scene-preview-'+Date.now()+'.tar.gz';
 await upload([[archive,uploaded]]);
 console.log(await remote(`#!/bin/bash
 set -eu
-webroot=/opt/glb-teaching/build/web/app
+webroot=/opt/leo-speak-server/build/web/app
 mkdir -p "$webroot"
 stage=$(mktemp -d /opt/snow-scene-preview-XXXXXX)
 backup=/opt/snow-scene-preview-backup-$(date +%s)
