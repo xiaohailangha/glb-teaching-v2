@@ -22,7 +22,7 @@ try {
         & ./tools/flutter-scene.ps1 build web --release --no-pub --base-href=/app/ --no-web-resources-cdn --no-wasm-dry-run "--output=$candidate"
         if ($LASTEXITCODE -ne 0) { throw 'Flutter build failed' }
 
-        $stepMediaSource = Resolve-Path -LiteralPath (Join-Path (Split-Path -Parent (Get-Location)) 'leo-speak-media\trial-releases\step-trial-20261201-v50\media')
+        $stepMediaSource = Resolve-Path -LiteralPath (Join-Path (Split-Path -Parent (Get-Location)) 'leo-speak-media\public')
         $stepMediaDest = Join-Path $candidate 'assets\lessons'
         New-Item -ItemType Directory -Path $stepMediaDest -Force | Out-Null
         Copy-Item -Path (Join-Path $stepMediaSource.ProviderPath '*') -Destination $stepMediaDest -Recurse -Force
