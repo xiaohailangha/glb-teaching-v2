@@ -16,6 +16,7 @@ import '../../../core/avatar/scene/trial_spatial_view.dart';
 import '../../auth/auth_api.dart';
 import '../../settings/application/app_settings.dart';
 import '../../settings/presentation/settings_panel.dart';
+import '../application/learning_sync.dart';
 import '../application/lesson_controller.dart';
 import '../application/lesson_session.dart';
 import '../application/trial_classroom_effects.dart';
@@ -115,6 +116,8 @@ class _StepTrialPageState extends State<StepTrialPage>
   bool _addressesComplete = false;
   var _leoAddress = LeoClassroomAddress(trialMode: true);
   LessonSession? _session;
+  LearningSync? _learningSync;
+  Map<String, Map<String, dynamic>> _courseProgress = const {};
   bool _overlay = false;
   bool _snowPortrait = false, _snowBackground = false;
   late final _snowPaused = widget.snowfallPaused ?? ValueNotifier<bool>(false);
@@ -306,8 +309,58 @@ class _StepTrialPageState extends State<StepTrialPage>
     _spatial.onUnavailable = _spatialUnavailable;
     _settings.addListener(_applySettings);
     _weather.start();
+    _bindLearningSync();
     unawaited(_settingsReady);
     unawaited(_loadCatalog());
+  }
+
+  void _bindLearningSync() {
+    _learningSync?.dispose();
+    _learningSync = null;
+    _courseProgress = const {};
+    final accountId = widget.account?.id.trim() ?? '';
+    if (accountId.isEmpty) return;
+    final sync = _learningSync = LearningSync.forAccount(
+      accountId,
+      api: widget.auth,
+      controller: _avatar,
+    );
+    unawaited(sync.start());
+    unawaited(_refreshLearnerProgress());
+  }
+
+  void _syncLearningActivity() {
+    final session = _session;
+    final active =
+        session != null &&
+        session.phase != LessonPhase.complete &&
+        !_overlay &&
+        !_snowBackground &&
+        !_snowPortrait;
+    _learningSync?.updateClassroomState(
+      active: active,
+      courseId: session?.courseId ?? '',
+    );
+  }
+
+  Future<void> _refreshLearnerProgress() async {
+    final accountId = widget.account?.id.trim() ?? '';
+    if (!mounted || accountId.isEmpty) return;
+    try {
+      final result = await widget.auth.request('learning/progress');
+      if (!mounted || widget.account?.id != accountId) return;
+      final courses = (result['courses'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item));
+      setState(() {
+        _courseProgress = {
+          for (final row in courses)
+            if (row['course'] is String) row['course'] as String: row,
+        };
+      });
+    } catch (_) {
+      // Progress decoration is optional and never blocks classroom usage.
+    }
   }
 
   late final _settingsReady = _settings.load().whenComplete(() {
@@ -540,12 +593,14 @@ class _StepTrialPageState extends State<StepTrialPage>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.account?.id != widget.account?.id) {
       final old = _session;
+      old?.removeListener(_syncLearningActivity);
       old?.dispose();
       if (old != null) {
         _welcomeReleased = old.released;
         _snowPortrait = false;
       }
       _session = null;
+      _bindLearningSync();
       _syncSnow();
       _leoAddress = LeoClassroomAddress(trialMode: true);
     }
@@ -563,19 +618,109 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   late final _trialMemory = TrialMemory();
 
-  void _select(Map<String, dynamic> lesson) {
+  int _resolveStartIndex(
+    Map<String, dynamic> lesson, {
+    int? explicitIndex,
+    String? explicitStepId,
+  }) {
+    final steps = (lesson['steps'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    if (steps.isEmpty) return 0;
+    if (explicitIndex != null) return explicitIndex.clamp(0, steps.length - 1);
+    if (explicitStepId != null && explicitStepId.isNotEmpty) {
+      final idx = steps.indexWhere((s) => s['id'] == explicitStepId);
+      if (idx >= 0) return idx;
+    }
+    final courseId = lesson['id'] as String? ?? '';
+    final saved = _courseProgress[courseId];
+    if (saved != null && saved['completed'] != true) {
+      final lastStep = saved['lastStep'] as String? ?? '';
+      if (lastStep.isNotEmpty) {
+        final idx = steps.indexWhere((s) => s['id'] == lastStep);
+        if (idx > 0) return idx;
+      }
+    }
+    return 0;
+  }
+
+  String? _courseStatusSubtitle(String courseId) {
+    final saved = _courseProgress[courseId];
+    if (saved == null) return null;
+    final reviews = (saved['reviewSteps'] as List? ?? const []).length;
+    final passedCount =
+        (saved['passedSteps'] as List? ?? const []).length +
+        (saved['supportedSteps'] as List? ?? const []).length;
+    final completed = saved['completed'] == true;
+    final parts = <String>[
+      if (completed)
+        '已完成'
+      else if ((saved['resumeStepIndex'] as int? ?? 0) > 0)
+        '上次学到第 ${(saved['resumeStepIndex'] as int) + 1} 步',
+      if (passedCount > 0) '通过 $passedCount 题',
+      if (reviews > 0) '$reviews 项待复习',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  Widget? _courseSubtitleWidget(String courseId) {
+    final text = _courseStatusSubtitle(courseId);
+    if (text == null) return null;
+    return Text(
+      text,
+      style: const TextStyle(color: Colors.white60, fontSize: 12),
+    );
+  }
+
+  void _select(
+    Map<String, dynamic> lesson, {
+    int? initialStepIndex,
+    String? initialStepId,
+  }) {
     unawaited(_settings.requestSpatialOnEntry());
     _ensureFeedback();
     _prefetchAddress();
     final addressCache = _addressCache, addressLesson = _addressLesson;
     final release = _stopWelcomeWake();
     final old = _session;
+    old?.removeListener(_syncLearningActivity);
+    final courseId = lesson['id'] as String;
+    final lessonVersion =
+        (lesson['packageVersion'] as String?) ?? _lessonHashes[courseId] ?? '';
+    final startIndex = _resolveStartIndex(
+      lesson,
+      explicitIndex: initialStepIndex,
+      explicitStepId: initialStepId,
+    );
     final next =
         LessonSession(
           avatar: _avatar,
           api: widget.auth,
           root: _root,
           lesson: lesson,
+          initialStepIndex: startIndex,
+          onStepEntered: (stepId, {required initial}) {
+            if (initial) {
+              _learningSync?.courseStarted(courseId, stepId, lessonVersion);
+            } else {
+              _learningSync?.stepEntered(courseId, stepId, lessonVersion);
+            }
+          },
+          onStepSkipped: (stepId, mode) {
+            _learningSync?.stepSkipped(courseId, stepId, lessonVersion, mode);
+          },
+          onCourseCompleted: () {
+            final lastStep =
+                ((lesson['steps'] as List?)?.lastOrNull as Map?)?['id']
+                    as String? ??
+                'complete';
+            _learningSync?.courseFinished(courseId, lastStep, lessonVersion);
+            _syncLearningActivity();
+            unawaited(_refreshLearnerProgress());
+          },
+          onPracticeSettled: () {
+            unawaited(_refreshLearnerProgress());
+          },
           feedbackBank: _feedbackBank,
           motionDeck: _motions,
           classroomEffects: _classroomEffects,
@@ -602,7 +747,9 @@ class _StepTrialPageState extends State<StepTrialPage>
           soundEffects: _settings.soundEffects,
           haptics: _settings.haptics,
         );
+    next.addListener(_syncLearningActivity);
     setState(() => _session = next);
+    _syncLearningActivity();
     unawaited(_showWakeHintOnce());
     old?.dispose();
     // start() unlocks audio synchronously inside this course selection gesture.
@@ -636,6 +783,11 @@ class _StepTrialPageState extends State<StepTrialPage>
 
   Future<void> _courses() => _withOverlay(() async {
     _prefetchAddress();
+    unawaited(
+      (_learningSync?.flush() ?? Future<void>.value()).whenComplete(
+        _refreshLearnerProgress,
+      ),
+    );
     final loadedAt = _catalogLoadedAt;
     if (loadedAt != null &&
         DateTime.now().difference(loadedAt) > const Duration(seconds: 5)) {
@@ -754,9 +906,41 @@ class _StepTrialPageState extends State<StepTrialPage>
                                   selectedColor: accent,
                                   textColor: Colors.white,
                                   title: Text(entry['title'] as String),
-                                  trailing: _session?.courseId == entry['id']
-                                      ? const Icon(Icons.check, color: accent)
-                                      : null,
+                                  subtitle: _courseSubtitleWidget(
+                                    entry['id'] as String,
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if ((_courseProgress[entry['id']]?['completed'] !=
+                                              true) &&
+                                          ((_courseProgress[entry['id']]?['resumeStepIndex']
+                                                      as int?) ??
+                                                  0) >
+                                              0)
+                                        TextButton(
+                                          onPressed: () {
+                                            final lesson =
+                                                _lessons[entry['id']];
+                                            if (lesson == null) return;
+                                            Navigator.pop(dialogContext);
+                                            _select(
+                                              lesson,
+                                              initialStepIndex: 0,
+                                            );
+                                          },
+                                          child: const Text(
+                                            '重头学',
+                                            style: TextStyle(
+                                              color: Colors.white70,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      if (_session?.courseId == entry['id'])
+                                        const Icon(Icons.check, color: accent),
+                                    ],
+                                  ),
                                   onTap: () {
                                     final lesson = _lessons[entry['id']];
                                     if (lesson == null) return;
@@ -786,15 +970,16 @@ class _StepTrialPageState extends State<StepTrialPage>
       lesson: _avatar,
       account: widget.account,
       onLeave: widget.onLeave,
-      loadSummary: () async => <String, dynamic>{
-        'learningMs': 0,
-        'averageDailyHours': 0,
-        'chapters': 0,
-        'courses': 0,
-        'confirmedWords': 0,
-        'completedCourses': 0,
-        'learningDays': 0,
-        'trend': <Map<String, dynamic>>[],
+      loadSummary: () async {
+        await _learningSync?.flush();
+        return await widget.auth.request('learning/summary');
+      },
+      onOpenReviewItem: (courseId, stepId) {
+        final lesson = _lessons[courseId];
+        if (lesson == null) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _select(lesson, initialStepId: stepId);
+        });
       },
     );
   }, reason: 'settings');
@@ -819,6 +1004,7 @@ class _StepTrialPageState extends State<StepTrialPage>
     _snowPaused.value = _overlay || _snowBackground || _snowPortrait;
     _syncSpatial();
     _syncWelcomeWake();
+    _syncLearningActivity();
   }
 
   @override
@@ -1001,7 +1187,9 @@ class _StepTrialPageState extends State<StepTrialPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_stopWelcomeWake());
+    _learningSync?.dispose();
     _catalogView.dispose();
+    _session?.removeListener(_syncLearningActivity);
     _session?.dispose();
     if (widget.classroomEffects == null) {
       _classroomEffects.dispose();

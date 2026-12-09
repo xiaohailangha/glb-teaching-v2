@@ -11,28 +11,53 @@ import 'app_session_clock.dart';
 
 const learningEpoch = 'formal723-reset-20261125';
 
-/// Account-bound, local-first queue. Guest and management preview are excluded.
+/// Account-bound, local-first queue. Guest and unauthenticated views are excluded.
 class LearningSync with WidgetsBindingObserver {
-  LearningSync(this.controller, {AuthApi? api, this.trackActivity = true})
-    : api = api ?? AuthApi();
+  LearningSync(
+    this.controller, {
+    AuthApi? api,
+    this.trackActivity = true,
+    String? accountIdOverride,
+  }) : api = api ?? AuthApi(),
+       _accountOverride = accountIdOverride;
+
+  factory LearningSync.forAccount(
+    String accountId, {
+    required AuthApi api,
+    LessonController? controller,
+    bool trackActivity = true,
+  }) => LearningSync(
+    controller ?? LessonController(),
+    api: api,
+    trackActivity: trackActivity,
+    accountIdOverride: accountId,
+  );
+
   final LessonController controller;
   final AuthApi api;
   final bool trackActivity;
+  final String? _accountOverride;
   final String session =
       '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 30)}';
   final stopwatch = Stopwatch()..start();
   final intervals = <Map<String, dynamic>>[];
   final events = <Map<String, dynamic>>[];
   String curriculumCourse = '';
+  bool activeClassroom = false;
   Timer? timer;
   bool visible = true, sending = false, disposed = false, initialized = false;
   int lastTick = 0,
       lastWall = DateTime.now().millisecondsSinceEpoch,
       lastInteraction = 0,
       sequence = 0;
-  late final String account = controller.accountId;
+
+  late final String account = (_accountOverride ?? controller.accountId).trim();
   String get key => 'account:$account:$learningEpoch:learning-upload';
   bool get enabled => trackActivity && account.isNotEmpty;
+
+  String get _currentAccount =>
+      (_accountOverride ?? controller.accountId).trim();
+
   Future<void> start() async {
     if (!enabled) return;
     WidgetsBinding.instance.addObserver(this);
@@ -66,6 +91,18 @@ class LearningSync with WidgetsBindingObserver {
     unawaited(flush());
   }
 
+  void updateClassroomState({
+    required bool active,
+    required String courseId,
+  }) {
+    if (!enabled || disposed) return;
+    if (activeClassroom != active || curriculumCourse != courseId) {
+      tick();
+      activeClassroom = active;
+      curriculumCourse = courseId;
+    }
+  }
+
   void interact() {
     lastInteraction = stopwatch.elapsedMilliseconds;
   }
@@ -77,14 +114,42 @@ class LearningSync with WidgetsBindingObserver {
     const {'guided': true, 'independentMastery': false},
   );
 
+  void courseStarted(String course, String stepId, String lessonVersion) =>
+      _queueEvent(course, stepId, 'start', {
+        if (lessonVersion.isNotEmpty) 'lessonVersion': lessonVersion,
+      });
+
+  void stepEntered(String course, String stepId, String lessonVersion) =>
+      _queueEvent(course, stepId, 'stage', {
+        if (lessonVersion.isNotEmpty) 'lessonVersion': lessonVersion,
+      });
+
+  void stepSkipped(
+    String course,
+    String stepId,
+    String lessonVersion,
+    String mode,
+  ) => _queueEvent(course, stepId, 'skip', {
+    'mode': mode,
+    if (lessonVersion.isNotEmpty) 'lessonVersion': lessonVersion,
+  });
+
+  void courseFinished(String course, String stepId, String lessonVersion) {
+    _queueEvent(course, stepId, 'finish', {
+      if (lessonVersion.isNotEmpty) 'lessonVersion': lessonVersion,
+    });
+    tick();
+    unawaited(flush());
+  }
+
   void _queueEvent(
     String course,
     String stage,
     String type,
     Map<String, dynamic> detail,
   ) {
-    if (!enabled || disposed) return;
-    if (['start', 'help', 'skip', 'pass', 'correct'].contains(type)) interact();
+    if (!enabled || disposed || course.isEmpty) return;
+    if (['start', 'stage', 'help', 'skip', 'finish'].contains(type)) interact();
     events.add({
       'id': '$session-e${sequence++}',
       'at': DateTime.now().millisecondsSinceEpoch,
@@ -100,9 +165,7 @@ class LearningSync with WidgetsBindingObserver {
     final now = DateTime.now().millisecondsSinceEpoch,
         elapsed = stopwatch.elapsedMilliseconds,
         delta = elapsed - lastTick;
-    // Every logged-in app page counts. Persist short slices for idempotent upload.
-    // Independent device/session slices are summed by the account on the server.
-    if (initialized && !disposed && delta >= 0 && now > lastWall) {
+    if (initialized && !disposed && visible && delta >= 0 && now > lastWall) {
       var start = lastWall;
       while (start < now) {
         final end = min(start + 20000, now);
@@ -111,8 +174,8 @@ class LearningSync with WidgetsBindingObserver {
           'session': session,
           'start': start,
           'end': end,
-          'active': true,
-          'course': curriculumCourse,
+          'active': activeClassroom,
+          'course': activeClassroom ? curriculumCourse : '',
         });
         start = end;
       }
@@ -125,7 +188,6 @@ class LearningSync with WidgetsBindingObserver {
   Future<void> persist() async {
     if (!initialized) return;
     final prefs = await SharedPreferences.getInstance();
-    // Bound local storage while retaining roughly 30 days of ordinary use.
     if (intervals.length > 30000) {
       intervals.removeRange(0, intervals.length - 30000);
     }
@@ -137,23 +199,26 @@ class LearningSync with WidgetsBindingObserver {
   }
 
   Future<void> flush() async {
-    if (sending ||
-        !enabled ||
-        !initialized ||
-        controller.accountId != account) {
+    if (sending || !enabled || !initialized || _currentAccount != account) {
       return;
     }
+    tick();
+    if (intervals.isEmpty && events.isEmpty) return;
     sending = true;
     try {
-      final me = await api.me();
-      if (me?.id != account) return;
-      if (intervals.isNotEmpty || events.isNotEmpty) {
+      while ((intervals.isNotEmpty || events.isNotEmpty) &&
+          !disposed &&
+          _currentAccount == account) {
         final batch = intervals.take(500).toList(),
             actions = events.take(100).toList();
         await api.request(
           'learning/batch',
           method: 'POST',
-          data: {'epoch': learningEpoch, 'intervals': batch, 'events': actions},
+          data: {
+            'epoch': learningEpoch,
+            'intervals': batch,
+            'events': actions,
+          },
         );
         final ids = batch.map((r) => r['id']).toSet(),
             eids = actions.map((r) => r['id']).toSet();
@@ -162,7 +227,7 @@ class LearningSync with WidgetsBindingObserver {
         await persist();
       }
     } catch (_) {
-      /* Retry only while authenticated as the queue owner. */
+      /* Retain local queue for next retry while authenticated. */
     } finally {
       sending = false;
     }

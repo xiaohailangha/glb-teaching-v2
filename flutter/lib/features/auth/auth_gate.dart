@@ -103,10 +103,9 @@ class _AuthGateState extends State<AuthGate> {
       authReady = true;
       if (results[1]['user'] is Map) {
         user = LearnerAccount.fromJson(results[1]['user'] as Map);
+        AppSessionClock.begin(user!.id);
         if (_stepTrial) {
           _fastWelcome = true;
-        } else {
-          AppSessionClock.begin(user!.id);
         }
         unawaited(_prepareContent());
       }
@@ -149,8 +148,7 @@ class _AuthGateState extends State<AuthGate> {
 
   void _go(int value, {bool backwards = false}) {
     if (value == 4) unawaited(_prepareContent());
-    if (!_stepTrial && value == 4 && user != null)
-      AppSessionClock.begin(user!.id);
+    if (value == 4 && user != null) AppSessionClock.begin(user!.id);
     final transferFocus =
         !_stepTrial &&
         value != 4 &&

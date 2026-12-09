@@ -91,6 +91,11 @@ class LessonSession extends LessonController {
     bool manualWake = false,
     this.idleNudgeDelay = const Duration(milliseconds: 7500),
     this.wordPlaybackGap = const Duration(milliseconds: 800),
+    this.initialStepIndex = 0,
+    this.onStepEntered,
+    this.onStepSkipped,
+    this.onCourseCompleted,
+    this.onPracticeSettled,
     StepPlayer Function(StepBoardState)? playerFactory,
     SpeakingSession Function(
       void Function(SpeakingResult),
@@ -174,6 +179,12 @@ class LessonSession extends LessonController {
   final ValueChanged<WeatherAtmosphereMode>? onAtmosphereEasterEgg;
   final TrialClassroomEffects? classroomEffects;
   final Duration idleNudgeDelay, wordPlaybackGap;
+  final int initialStepIndex;
+  final void Function(String stepId, {required bool initial})? onStepEntered;
+  final void Function(String stepId, String mode)? onStepSkipped;
+  final VoidCallback? onCourseCompleted;
+  final VoidCallback? onPracticeSettled;
+  bool _enteredOnce = false, _completedOnce = false;
   final _nudgesByStep = <String, int>{};
   Timer? _idleNudge, _idleBeatTimer, _pokeThrottle;
   final _idleRandom = math.Random();
@@ -423,7 +434,10 @@ class LessonSession extends LessonController {
       await afterRelease;
     });
     classroomEffects?.resetPresentation();
-    return _go(0);
+    final startAt = steps.isEmpty
+        ? 0
+        : initialStepIndex.clamp(0, steps.length - 1);
+    return _go(startAt);
   }
 
   Future<bool> _playClip(
@@ -1089,6 +1103,10 @@ class LessonSession extends LessonController {
       phase = LessonPhase.complete;
       reviewPage = 0;
       boardState.board.value = {'en': 'Thank you.', 'zh': '本次练习结束'};
+      if (!_completedOnce) {
+        _completedOnce = true;
+        onCourseCompleted?.call();
+      }
       final ready = _summaryAudioReady = _prepareSummaryAudio(generation);
       notifyListeners();
       lessonReview.show();
@@ -1103,6 +1121,9 @@ class LessonSession extends LessonController {
       unawaited(_requestReview());
     }
     final current = currentStep;
+    final initialVisit = !_enteredOnce;
+    _enteredOnce = true;
+    onStepEntered?.call(current['id'] as String, initial: initialVisit);
     boardState.show(current);
     if (current['audio'] == null &&
         (current['board']?['en'] as String? ?? '').isNotEmpty) {
@@ -1379,6 +1400,7 @@ class LessonSession extends LessonController {
     } else {
       deferred.add(id);
     }
+    onPracticeSettled?.call();
     speaking.cancel();
     final reply = (lesson['replyClips'] as Map?)?[result.replyKey];
     final generation = ++_generation;
@@ -1973,7 +1995,11 @@ class LessonSession extends LessonController {
     if (direction > 0 &&
         currentStep['practice'] != null &&
         !passed.contains(currentStep['id'])) {
-      skipped.add(currentStep['id'] as String);
+      final skippedId = currentStep['id'] as String;
+      final mode = (currentStep['practice']?['mode'] as String?) ?? 'repeat';
+      if (skipped.add(skippedId)) {
+        onStepSkipped?.call(skippedId, mode);
+      }
       _consecutive = _onceStreak = 0;
     }
     unawaited(_go(_stepIndex + direction.sign));

@@ -129,6 +129,45 @@ void main() {
                   'phoneMasked': '199****0000',
                 },
               };
+            } else if (request.url.path == '/api/auth/learning/progress') {
+              response = {
+                'epoch': 'formal723-reset-20261125',
+                'courses': [
+                  {
+                    'course': 'sample-0',
+                    'completed': false,
+                    'lastStep': 's01',
+                    'resumeStepIndex': 0,
+                    'passedSteps': ['s01'],
+                    'supportedSteps': <String>[],
+                    'reviewSteps': <String>['s01'],
+                  },
+                ],
+                'reviewItems': <Map<String, dynamic>>[],
+              };
+            } else if (request.url.path == '/api/auth/learning/batch') {
+              response = {'accepted': 1};
+            } else if (request.url.path == '/api/auth/learning/summary') {
+              response = {
+                'learningMs': 7200000,
+                'averageDailyHours': 0.5,
+                'chapters': 1,
+                'courses': 1,
+                'confirmedWords': 6,
+                'completedCourses': 1,
+                'learningDays': 3,
+                'resolvedReviews': 1,
+                'reviewItems': [
+                  {
+                    'course': 'sample-0',
+                    'courseTitle': '样板课0',
+                    'stepId': 's01',
+                    'target': 'pen',
+                    'promptZh': '笔',
+                  },
+                ],
+                'trend': <Map<String, dynamic>>[],
+              };
             } else if (request.url.path.endsWith('/index.json')) {
               response = {
                 'schema': 'snow-speaks.step-catalog/1',
@@ -164,13 +203,32 @@ void main() {
         for (var i = 0; i < courseCount; i++) {
           expect(find.text('样板课$i'), findsOneWidget);
         }
+        expect(find.text('通过 1 题 · 1 项待复习'), findsOneWidget);
         expect(find.text('hello'), findsOneWidget);
         expect(
-          requests.where(
-            (path) => path.contains('/learning/') || path.endsWith('/content'),
-          ),
+          requests.contains('/api/auth/learning/progress'),
+          isTrue,
+        );
+        expect(
+          requests.where((path) => path.endsWith('/content')),
           isEmpty,
         );
+        if (courseCount == 1) {
+          await tester.tap(find.byTooltip('关闭'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('设置'));
+          await tester.pumpAndSettle();
+          expect(find.text('2.00'), findsOneWidget);
+          expect(find.text('已完成 1 节课'), findsOneWidget);
+          expect(find.text('待复习表达'), findsOneWidget);
+          expect(find.text('pen'), findsOneWidget);
+          await tester.ensureVisible(find.text('去复习'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('去复习'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.byType(StepTrialPanel), findsOneWidget);
+        }
         final preferences = await SharedPreferences.getInstance();
         expect(preferences.getString(historyKey), history);
         expect(find.byTooltip('彩蛋'), findsNothing);

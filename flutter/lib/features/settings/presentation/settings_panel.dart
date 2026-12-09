@@ -21,6 +21,7 @@ Future<bool?> showLearningSettings(
   LearnerAccount? account,
   Future<void> Function()? onLeave,
   Future<Map<String, dynamic>> Function()? loadSummary,
+  void Function(String courseId, String stepId)? onOpenReviewItem,
   bool showClassroomFeedback = false,
 }) => Navigator.of(context).push<bool>(
   PageRouteBuilder<bool>(
@@ -34,6 +35,7 @@ Future<bool?> showLearningSettings(
         : const Duration(milliseconds: 200),
     pageBuilder: (_, _, _) => MyLearningPage(
       loadSummary: loadSummary,
+      onOpenReviewItem: onOpenReviewItem,
       settings: settings,
       lesson: lesson,
       account: account,
@@ -207,6 +209,7 @@ class MyLearningPage extends StatefulWidget {
     this.account,
     this.onLeave,
     this.loadSummary,
+    this.onOpenReviewItem,
     this.showClassroomFeedback = false,
   });
   final AppSettings settings;
@@ -214,6 +217,7 @@ class MyLearningPage extends StatefulWidget {
   final LearnerAccount? account;
   final Future<void> Function()? onLeave;
   final Future<Map<String, dynamic>> Function()? loadSummary;
+  final void Function(String courseId, String stepId)? onOpenReviewItem;
   final bool showClassroomFeedback;
   @override
   State<MyLearningPage> createState() => _MyLearningPageState();
@@ -419,6 +423,7 @@ class _MyLearningPageState extends State<MyLearningPage> {
               ],
             ),
           ),
+          _reviewSection(data),
         ] else ...[
           const SizedBox(height: 20),
           const Text(
@@ -427,6 +432,110 @@ class _MyLearningPageState extends State<MyLearningPage> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _reviewSection(Map<String, dynamic> data) {
+    final reviews = (data['reviewItems'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+    final resolvedCount = (data['resolvedReviews'] as num?)?.toInt() ?? 0;
+    if (reviews.isEmpty && resolvedCount == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  '待复习表达',
+                  style: TextStyle(color: _ink, fontSize: 14),
+                ),
+              ),
+              if (resolvedCount > 0)
+                Text(
+                  '已攻克 $resolvedCount 项',
+                  style: const TextStyle(color: _muted, fontSize: 12),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (reviews.isEmpty)
+            const Text(
+              '当前没有待复习项，继续保持。',
+              style: TextStyle(color: _muted, fontSize: 12),
+            )
+          else
+            for (final item in reviews.take(12))
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .06),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (item['target'] as String?)?.isNotEmpty == true
+                                ? item['target'] as String
+                                : (item['courseTitle'] as String? ??
+                                      item['course'] as String? ??
+                                      ''),
+                            style: const TextStyle(
+                              color: _ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if ((item['promptZh'] as String?)?.isNotEmpty ==
+                                  true)
+                                item['promptZh'] as String,
+                              item['courseTitle'] as String? ??
+                                  item['course'] as String? ??
+                                  '',
+                            ].where((s) => s.isNotEmpty).join(' · '),
+                            style: const TextStyle(color: _muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (widget.onOpenReviewItem != null &&
+                        (item['course'] as String?)?.isNotEmpty == true)
+                      TextButton(
+                        onPressed: () {
+                          final course = item['course'] as String;
+                          final stepId = item['stepId'] as String? ?? '';
+                          Navigator.pop(context);
+                          widget.onOpenReviewItem!(course, stepId);
+                        },
+                        child: const Text(
+                          '去复习',
+                          style: TextStyle(
+                            color: Color(0xFFA8CFC4),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+        ],
+      ),
     );
   }
 
